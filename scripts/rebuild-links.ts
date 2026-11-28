@@ -38,6 +38,8 @@ const TABLES: Record<string, AnyTable> = {
   boards: schema.boards as unknown as AnyTable,
   tables: schema.tables as unknown as AnyTable,
   beats: schema.beats as unknown as AnyTable,
+  arcs: schema.arcs as unknown as AnyTable,
+  themes: schema.themes as unknown as AnyTable,
 }
 
 const COLLECTIONS = Object.keys(TABLES)
