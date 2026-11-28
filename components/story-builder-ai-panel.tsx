@@ -21,6 +21,7 @@ import {
   runStoryHelperAction,
   generateWhatIfWrongCardsAction,
   acceptWhatIfCardAction,
+  detectRelativeTimingLinksAction,
 } from "@/lib/ai/actions";
 import { acceptBeatCardAction } from "@/lib/story-builder/popup-actions";
 import { HELPER_KINDS, HELPER_LABELS, type HelperKind, type WhatIfCard } from "@/lib/ai/story-helper-kinds";
@@ -205,6 +206,23 @@ export function StoryAiPanel({ writingId, storyId, storyCode }: { writingId: num
     });
   }
 
+  // Step B3: queues ai_proposals rows (kind "relationship"), reviewed in the AI inbox like every
+  // other proposal -- nothing to show inline here, since nothing is created until accepted there.
+  function checkRelativeTiming() {
+    startTransition(async () => {
+      const result = await detectRelativeTimingLinksAction(storyCode);
+      if (!result.ok) {
+        toast.error(result.error ?? "Could not check relative timing.");
+        return;
+      }
+      if (!result.created) {
+        toast.info("No new timing links found.");
+        return;
+      }
+      toast.success(`Found ${result.created} timing link${result.created === 1 ? "" : "s"} -- review in the AI inbox.`);
+    });
+  }
+
   const currentSuggestion = writingSuggestions && writingSuggestions.length > 0
     ? writingSuggestions[Math.min(writingIndex, writingSuggestions.length - 1)]
     : null;
@@ -234,6 +252,9 @@ export function StoryAiPanel({ writingId, storyId, storyCode }: { writingId: num
         ))}
         <Button type="button" size="sm" variant={activeTool === "whatif" ? "default" : "outline"} disabled={pending} onClick={askWhatIfWrong}>
           What if it went wrong
+        </Button>
+        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={checkRelativeTiming}>
+          Check relative timing
         </Button>
       </div>
 

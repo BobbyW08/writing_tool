@@ -2016,10 +2016,45 @@ gets its own browser check (per `CLAUDE.md`), not just `tsc --noEmit` and `npm r
       want here share the identical `runStoryHelper` code path already verified for the other three
       and were not separately browser-clicked. Test beats and the one link row they created were
       deleted after verification. `tsc --noEmit` and `npm run build` both clean.
-- [ ] **B3. Relative timing links.** Let "two years after the arrival" be recorded as a link between
+- [x] **B3. Relative timing links.** Let "two years after the arrival" be recorded as a link between
       two events with an offset, so the later event's year can be derived from or checked against
       the earlier one. See "Relative timing" under the Writing Studio features. Needs a schema
       change, so propose the shape to Bobby before generating a migration.
+      Done: no migration was needed -- `relationships.offsetYears` and the `follows` relationship
+      type already existed in the schema and the live database, unused. Added the manual half
+      (`lib/world/actions.ts`'s `createRelationshipAction`/`updateRelationshipAction` take an
+      `offsetYears` param; `components/relationship-editor.tsx` shows a "Years after (offset)"
+      number input only when the relationship type is `follows`, on both the Add form and the
+      inline edit row; the three entity pages that render `RelationshipEditor` thread `offsetYears`
+      through). Asked Bobby how the AI side should propose a new one: continuity's existing
+      new_record auto-apply pattern, or the pending `aiProposals` accept/reject table -- he chose
+      `aiProposals`, so `ProposalKind`/`ProposedValue` (`lib/ai/types.ts`) gained a `'relationship'`
+      case, and `lib/ai/relative-timing.ts` is a new detection module: scoped to one story's own
+      writing plus the events already linked to it in the link index, it asks Claude for "N years
+      after/before <event>" findings, verifies every quote verbatim against the writing
+      (`lib/continuity/text.ts`'s `verbatim()`) and every event code against the known list before
+      queuing a pending `aiProposals` row -- it never applies itself. `detectRelativeTimingLinksAction`
+      (`lib/ai/actions.ts`) wraps it for a new "Check relative timing" chip in
+      `components/story-builder-ai-panel.tsx` (toasts a count; results land in the inbox, not
+      inline). `acceptProposalAction` gained a `'relationship'` branch: unlike the other three kinds,
+      this one creates a brand-new relationship row via `createRelationshipAction` rather than
+      patching the record at `targetId` (which is only the later event, kept for the inbox's own
+      link display), and tags that new row -- not the event -- UNK + AI suggested, with a
+      `reviewNote` carrying the quote. `components/ai-proposal-card.tsx` got a matching display
+      block. Browser-verified live (Playwright): the manual offset field appears only for `follows`
+      and round-trips through both add and edit; linked S1 to E1 and E2 via the sanctioned
+      `storyInvolves` table (same write path a future SB5 merge would use) and added a temporary
+      "Three years after the Arrival of the Asharan Empire, Sero finally underwent the Ritual."
+      sentence to W2's `plainText` directly (not through the editor, to avoid touching Bobby's real
+      prose through the UI) -- `detectRelativeTimingLinks('S1')` correctly found it, verified the
+      quote, and queued one proposal; it rendered correctly in `/ai-inbox` ("E1 follows E2, 3 years
+      after" plus the quote); Accept created relationships row X25 with `offsetYears: 3`, tagged
+      UNK + AI suggested, and left E1 itself untouched (confirmed via SQL). All test data (the
+      `storyInvolves` rows, the resynced links, the accepted relationship, the manual test
+      relationship, the proposal row) removed afterward. `npx tsc --noEmit` and `npm run build`
+      both clean. Known gap, not fixed in this pass: the graph-view relationship editor
+      (`components/relationship-view.tsx` / `app/api/relationships/[code]/route.ts`) does not have
+      an offset field -- only `RelationshipEditor` (the list-style editor on entity pages) does.
 - [ ] **B4. Locations year field on the Story Builder canvas.** Locations are undated on the canvas
       today (SB step notes). Needs a migration: get Bobby's go-ahead on it before generating it.
 - [ ] **B5. Era band background images on the timeline.** `eras` has `color` only. Add an `imageId`
@@ -2301,6 +2336,46 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-11-28: step B3, relative timing links
+
+Branch `claude/phase-10-backlog`, same session as B1/B2. First checked whether this step's assumed
+schema change was actually needed, and found it was not: `relationships.offsetYears` and the
+`follows` relationship type were already in `db/schema.ts` and the live database, sitting unused.
+Asked Bobby via AskUserQuestion how the AI side should propose a new relative-timing link --
+extend the continuity check's existing new_record auto-apply pattern, or use the pending
+`aiProposals` accept/reject table (step S4/S6's mechanism). He chose `aiProposals`. Built the
+manual half first: `createRelationshipAction`/`updateRelationshipAction` in `lib/world/actions.ts`
+take an optional `offsetYears`, and `components/relationship-editor.tsx` shows a "Years after
+(offset)" number input -- on both the Add form and the inline edit row -- only when the selected
+type is `follows`; threaded `offsetYears` through the three entity pages that render
+`RelationshipEditor` (`app/(app)/events/[slug]/page.tsx`, `app/(app)/stories/[code]/page.tsx`,
+`app/(app)/[entityType]/[slug]/page.tsx`). Then the AI half: `lib/ai/types.ts` gained a
+`'relationship'` `ProposalKind`/`ProposedValue`; new `lib/ai/relative-timing.ts` scopes to one
+story's own writing plus the events the link index already connects to it, asks Claude for "N
+years after/before <event>" findings, and keeps only the ones whose quote verifies verbatim
+(`lib/continuity/text.ts`'s `verbatim()`) and whose event codes are both in the known list --
+hard rule 1's standard, since this never writes directly, only queues a pending proposal.
+`detectRelativeTimingLinksAction` wraps it for a new "Check relative timing" chip in
+`components/story-builder-ai-panel.tsx`. `acceptProposalAction`'s new `'relationship'` branch
+needed its own control-flow path: unlike the other three proposal kinds, which patch the record at
+`targetId`, this one creates a brand-new relationship row (`createRelationshipAction`) and tags
+*that* row -- not the event at `targetId`, which the proposal only carries for the inbox's own
+link display -- UNK + AI suggested, with the quote in its `reviewNote`. Added a matching display
+block to `components/ai-proposal-card.tsx`. Browser-verified live: the manual offset field
+round-tripped through add and edit on a real event (E1). For the AI half, since no story in the
+live data yet has two linked events (the Story Builder canvas that would normally create that link
+is step SB, not built), linked S1 to E1 and E2 via the sanctioned `storyInvolves` join table --
+the same write path a future SB5 merge would use -- and ran the detector against a temporary
+sentence appended directly to W2's `plainText` (not through the editor, to keep Bobby's own prose
+in the Lexical UI untouched); it found the link, verified the quote, and queued one proposal, which
+rendered correctly in `/ai-inbox` and, on Accept, created a correctly-tagged relationship with
+`offsetYears: 3` while leaving E1 itself untouched (confirmed via direct SQL both times). Removed
+all test data (the `storyInvolves` rows and their resynced links, the created and accepted
+relationships, the proposal row) afterward. `npx tsc --noEmit` and `npm run build` both clean.
+Noted, not fixed: the graph-view relationship editor (`relationship-view.tsx` / the
+`/api/relationships/[code]` route) has no offset field yet, only the list-style
+`RelationshipEditor` does.
 
 ### Session 2026-11-28: step B2, more Story Builder AI helper chips
 

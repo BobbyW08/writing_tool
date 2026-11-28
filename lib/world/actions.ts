@@ -34,6 +34,7 @@ const WORLD_TABLE_MAP: Record<string, AnyTable> = {
   beats: schema.beats as unknown as AnyTable,
   arcs: schema.arcs as unknown as AnyTable,
   themes: schema.themes as unknown as AnyTable,
+  relationships: schema.relationships as unknown as AnyTable,
 }
 
 function getTable(collection: string) {
@@ -653,7 +654,8 @@ export async function createRelationshipAction(
   type: string,
   notes?: string,
   startYear?: number | null,
-  endYear?: number | null
+  endYear?: number | null,
+  offsetYears?: number | null
 ): Promise<{ ok: boolean; id?: number; error?: string }> {
   try {
     const fromCollection = PREFIX_TO_SLUG[fromCode[0]]
@@ -696,6 +698,7 @@ export async function createRelationshipAction(
       notes: notes ?? null,
       startYear: startYear ?? null,
       endYear: endYear ?? null,
+      offsetYears: offsetYears ?? null,
       title,
     }).returning({ id: schema.relationships.id })
 
@@ -715,7 +718,7 @@ export async function createRelationshipAction(
 export async function updateRelationshipAction(
   id: number,
   myCode: string,
-  patch: { type?: string; otherCode?: string; startYear?: number | null; endYear?: number | null; notes?: string | null }
+  patch: { type?: string; otherCode?: string; startYear?: number | null; endYear?: number | null; offsetYears?: number | null; notes?: string | null }
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const rows = await appDb.select().from(schema.relationships).where(eq(schema.relationships.id, id)).limit(1)
@@ -749,6 +752,7 @@ export async function updateRelationshipAction(
     if (patch.type !== undefined) updateData.type = patch.type
     if (patch.startYear !== undefined) updateData.startYear = patch.startYear
     if (patch.endYear !== undefined) updateData.endYear = patch.endYear
+    if (patch.offsetYears !== undefined) updateData.offsetYears = patch.offsetYears
     if (patch.notes !== undefined) updateData.notes = patch.notes
 
     if (patch.type !== undefined || patch.otherCode !== undefined) {
