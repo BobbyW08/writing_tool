@@ -84,12 +84,20 @@ production is finally serving Story Builder and the full AR layer, and the new `
 auto-migrate script ran clean on a real production build. Worth keeping an eye on after the next
 merge, in case auto-promotion is still not fully reliable for this project.
 
+## Phase 9 is skipped
+
+Bobby decided to skip Phase 9 (Cartographer Studio design pass) rather than build it. A first slice
+(design tokens, DM Sans, a warm-paper manuscript surface) was built and verified live in a browser
+this session, then reverted at his request before it was pushed -- nothing from it is in the
+codebase or in `master`. Its checklist in `traveler-wiki-build-plan.md` is back to fully unchecked.
+Do not restart it without Bobby asking again.
+
 ## Do this first
 
-Start Phase 9 (Cartographer Studio design pass) -- see its own checklist section in the plan, and
-read its "Before starting" list first.
+Phase 9 was the last item in the plan's "Build order" table -- nothing else is defined after it.
+Ask Bobby what he wants to work on next, rather than inventing new scope.
 
 ## Do not
 
-Do not touch anything SB, S, UX, or AR1-to-AR8-related -- all done, merged, live-verified, and now
-live in production.
+Do not touch anything SB, S, UX, or AR1-to-AR8-related -- all done, merged, live-verified, and live
+in production. Do not restart Phase 9 without being asked.

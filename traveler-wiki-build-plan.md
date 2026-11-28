@@ -96,7 +96,7 @@ local is the working tree's uncommitted changes below.
 - UX6b (Timeline tab on entry pages, board 10) done 2026-11-23: see the Step UX checklist and the
   working-log entry for that date. UX1 to UX6b -- the full authorized scope -- is now closed.
 
-**Not started:** Phase 9.
+**Skipped:** Phase 9, at Bobby's request 2026-11-28 -- it was the last item in the build order.
 
 Story Builder canvas (step SB) is done and merged. Story architecture (step AR, decided 2026-11-12)
 is authorized and under way: AR1 to AR8 are all built on branch `claude/step-ar` (`tsc --noEmit` and
@@ -1960,7 +1960,7 @@ canvas". AR is "Story architecture". G, W, U and P0 have their own sections.
 | 12 | UX1 to UX6b | Start flow and page redesign (home launcher, type page, stories, review, editor, entry header, entry timeline tab). All done -- UX1, UX2, UX3, UX5 and UX6 on 2026-11-21, UX4 and UX6b on 2026-11-23 |
 | 13 | SB | Story Builder canvas (SB1 to SB8). Replaces the vertical beats lane as the visual home for beats. SB1 to SB8 done, SB8 live-verified and Gate SB checked off 2026-11-27 (two bugs found and fixed same session: keyboard-move drift, and Fit View's `minZoom` clamp). Merged to `master` via PR #1 2026-11-28. **Next: step AR is held until Bobby says go** |
 | 14 | AR | Arcs, themes, motifs. Bobby said go 2026-11-28. AR1 to AR8 all built on branch `claude/step-ar`, blocked on Bobby applying migration `0018_groovy_taskmaster.sql` by hand before it is safe to merge |
-| 15 | Phase 9 | Cartographer studio design. Only after every item above is closed |
+| 15 | Phase 9 | Cartographer studio design. **Skipped at Bobby's request 2026-11-28** -- this was the last item in the build order; nothing is defined after it |
 
 Items 1 to 10 stay in this order. Bobby may reorder items 11 to 14. SB1 to SB5 only need the link index (done)
 and a minimal `boards` table with the `story_canvas` kind. UX3's "Use the Story Builder" card links to the
@@ -2402,6 +2402,17 @@ afterward: production now points at `dpl_83PkP8fqBDFbxw5M2UXbfAqTGbof`, commit `
 the new `vercel-build` auto-migrate script has now run clean on an actual production build. Worth
 re-checking after the next merge in case auto-promotion is still not fully reliable for this
 project.
+
+With Step AR fully closed out, started Phase 9 (design tokens, DM Sans, a warm-paper manuscript
+surface, reusing the existing shadcn CSS variable names so the new palette reached every view with
+no per-component changes) and verified a first slice live in a browser -- see the Phase 9 checklist
+and the error log entry dated 2026-11-28 for what it covered, including a real cascade bug it found
+and fixed in `editor.tsx`'s own long-standing manuscript `<style>` tag. Bobby then asked to skip
+Phase 9 rather than continue it, since it was the last item in the build order and nothing is
+defined after it. Reverted the whole slice with `git reset --hard` before it was ever pushed (it
+was a single local, unpushed commit, so nothing was lost from `master` or production) and marked
+Phase 9 "Skipped" rather than "Not started" or "Done." Its checklist is back to fully unchecked in
+case it's picked up again later.
 
 ### Session 2026-11-26 (fourth): step SB7, AI helpers
 
