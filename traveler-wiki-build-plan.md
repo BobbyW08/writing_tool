@@ -1976,11 +1976,20 @@ Bobby asked on 2026-11-28 for these to be scheduled as the next work after Phase
 They are independent of each other. Build them in this order unless Bobby reorders them. Each step
 gets its own browser check (per `CLAUDE.md`), not just `tsc --noEmit` and `npm run build`.
 
-- [ ] **B1. World tree drag-to-reparent bug.** `world-tree.tsx` calls
+- [x] **B1. World tree drag-to-reparent bug.** `world-tree.tsx` calls
       `updateFieldAction(collection, id, 'parent', targetId)`, but the column is `parentId`, so the
       move likely does not save and `isLinkRelevantField` skips the link resync (error log,
       2026-11-28). Confirm in the browser first, then fix to `'parentId'` and verify the move
       persists and "What links here" updates. Shared sidebar code, so check every collection.
+      Done 2026-11-28: reproduced live first (dragged C35 onto C36 via a dispatched native
+      DragEvent sequence in the browser, confirmed via direct SQL that `parent_id` stayed `null`),
+      fixed the single `'parent'` → `'parentId'` call site, then re-verified live: `parent_id` set
+      correctly, the `links` row (`source: 'parent'`) synced, the sidebar nested C35 under C36, and
+      C36's "What links here" and "Sub-items" both showed the new relationship. `parentId` is a
+      shared column from `worldSharedCols()`, so the one fix covers every collection the sidebar
+      handles (characters, locations, items, cultures, factions, races, languages, lore). Test
+      data reverted (`parent_id` back to null, stale `links` row deleted). `tsc --noEmit` and
+      `npm run build` both clean.
 - [ ] **B2. More Story Builder AI helper chips.** Only "Ask AI anything" is built (step SB7). Add the
       rest of the "More helper ideas" list from the Story Builder section: Loose ends and open
       promises (reads the claims ledger), Ripple effects of this choice (walks the link index),
@@ -2273,6 +2282,20 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-11-28: step B1, world tree drag-to-reparent fix
+
+Branch `claude/phase-10-backlog`. Reproduced the bug live before touching code: started the dev
+server, logged into the running app with Playwright, and since Playwright's `dragTo` never
+triggered the row's native HTML5 `dragstart`/`drop` handlers (no server-action POST fired at all),
+dispatched the drag/drop `DragEvent` sequence directly via `page.evaluate` instead. Confirmed with
+a direct Neon query that `characters.parent_id` stayed `null` after the drop even though the UI
+reported success -- matching the error-log entry's prediction. Fixed `world-tree.tsx`'s one call
+site (`'parent'` -> `'parentId'`), confirmed `parentId` is a shared column from `worldSharedCols()`
+so no other shared-sidebar collection needs a separate fix, then re-ran the same drag live:
+`parent_id` set correctly, `links` picked up the new `source: 'parent'` row, the sidebar nested the
+dragged entry, and the target's "Sub-items" and "What links here" both showed it. Reverted the test
+reparent and deleted the one stale `links` row afterward. `tsc --noEmit` and `npm run build` clean.
 
 ### Session 2026-11-27: step SB8, polish
 
@@ -3010,7 +3033,7 @@ Errors are logged here when found and again when fixed.
 |---|---|---|---|
 | 2026-11-28 | `LinkedPicker`'s `linkHref` prop was a plain function, passed from two server components (`app/(app)/arcs/[slug]/page.tsx` and `app/(app)/events/[slug]/page.tsx`) into this client component -- React Server Components only allow a Server Action reference across that boundary, not an arbitrary closure, so visiting either page threw "Functions cannot be passed directly to Client Components" in the browser console. `tsc`/`npm run build` never catch this; it only showed up once the live app was actually opened in a browser after the AR1 migration was applied. The `onAdd`/`onRemove` props (inline arrow functions wrapping a server action call, e.g. `(themeId, stance) => setArcThemeAction(doc.id, themeId, stance)`) had the identical problem one prop later in the same object, just not yet reached by the renderer's first thrown error. | 2026-11-28 | Replaced `linkHref: (code) => string` with a plain string prop (`hrefBase`), since it was only ever display-formatting logic with no reason to cross the boundary as a function at all. Replaced the server-component `onAdd`/`onRemove` closures with `.bind(null, doc.id)` partial application directly on the exported server actions -- Next.js specially serializes a *bound* Server Action reference, just not an inline wrapper closure around one. The Story Builder popup's two `LinkedPicker` usages (`components/story-builder-box-popup.tsx`) needed only the `hrefBase` rename, since that whole file is `'use client'` and a client-to-client closure prop was never the problem. Caught by opening `/arcs/[code]` and `/events/[slug]` in a real browser and checking the console, per CLAUDE.md's instruction to test UI changes in a browser rather than relying on type-checking alone; `tsc --noEmit` and `npm run build` stayed clean throughout, confirming they would never have caught this on their own. |
 | 2026-11-28 | `scripts/rebuild-links.ts` has its own hardcoded `TABLES` map (a fourth copy of the pattern already in `lib/world/actions.ts`, `lib/world/queries.ts` and `lib/graph/sync.ts`) and it was never updated for `arcs`/`themes` in AR1, so a dry run after the AR1 migration was applied scanned every other collection but silently skipped `arcs` and `themes` entirely -- found live, from Bobby's own `--dry-run` output after applying the migration. | 2026-11-28 | Added `arcs`/`themes` to `scripts/rebuild-links.ts`'s `TABLES` map. `tsc --noEmit` clean. Not independently audited: ten other files share this same per-concern hardcoded-table-map pattern (`lib/ai/context.ts`, `lib/continuity/actions.ts`/`queries.ts`, `lib/story-builder/review-actions.ts`, `lib/world/move.ts`, `app/(app)/continuity/[flagCode]/page.tsx`...); each of those appears correctly scoped by design (arcs/themes aren't askable AI-context subjects, continuity-checked entries, or type-changeable the way world entries are), but none were re-verified line by line here. |
-| 2026-11-28 | `world-tree.tsx`'s drag-to-reparent calls `updateFieldAction(collection, id, 'parent', targetId)`, but the real column is `parentId` (every schema table, `extractParentLink()`, and `isLinkRelevantField()` all use `parentId`) -- `'parent'` matches no column, so the `.set({ parent: ... })` call likely has no effect, and `isLinkRelevantField` would return `false` for it even if it did, skipping the link resync. Found reading this code before writing `setArcParentAction` (`lib/arcs/actions.ts`) for AR2's tree, which uses the correct `'parentId'` field name instead of copying this pattern. | | Not fixed -- pre-existing, outside step AR's scope, and touches the shared world tree sidebar used by every collection. Flagging for a dedicated small fix later rather than changing shared nav code as a side effect of this step. |
+| 2026-11-28 | `world-tree.tsx`'s drag-to-reparent calls `updateFieldAction(collection, id, 'parent', targetId)`, but the real column is `parentId` (every schema table, `extractParentLink()`, and `isLinkRelevantField()` all use `parentId`) -- `'parent'` matches no column, so the `.set({ parent: ... })` call likely has no effect, and `isLinkRelevantField` would return `false` for it even if it did, skipping the link resync. Found reading this code before writing `setArcParentAction` (`lib/arcs/actions.ts`) for AR2's tree, which uses the correct `'parentId'` field name instead of copying this pattern. | 2026-11-28 | Confirmed live first: dragging one character onto another left `parent_id` `null` in the database despite the UI reporting success. Changed the one call site to `updateFieldAction(dragged.collection, dragged.id, 'parentId', targetId)`. `parentId` comes from the shared `worldSharedCols()`, so this single fix covers every collection the sidebar handles. Re-verified live: `parent_id` set, the `links` row synced, the sidebar nested the entry, and the target's "Sub-items"/"What links here" both showed it. Step B1, branch `claude/phase-10-backlog`. |
 | 2026-11-08 | UNK badge was non-deterministic. `isUnk()` read a module-level cache filled only by pages that called `getUnkTagId()`, so any other page visited first in a server process showed no badges. | 2026-11-08 | `getAllTags()` (called by every read page) now fills `UNK_TAG_ID_CACHE`. `lib/world/queries.ts`. |
 | 2026-11-08 | Event read page showed its long-text fields twice (`CodeText` plus `EditableField`'s own display). | 2026-11-08 | Added an optional `renderValue` prop (a plain `ReactNode`) to `EditableField` and passed the `CodeText` element through it. |
 | 2026-11-08 | Event `Location` field showed literal `Location #<id>`. | 2026-11-08 | Added `getLocationRef()` to `lib/world/queries.ts` and wired the event page to render a real link. |

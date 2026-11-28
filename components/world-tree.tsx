@@ -228,7 +228,7 @@ export function WorldTree({ nodes }: WorldTreeProps) {
       return
     }
 
-    const result = await updateFieldAction(dragged.collection, dragged.id, 'parent', targetId)
+    const result = await updateFieldAction(dragged.collection, dragged.id, 'parentId', targetId)
     if (result.ok) {
       router.refresh()
     } else {
