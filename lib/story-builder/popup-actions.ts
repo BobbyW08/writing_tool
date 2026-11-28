@@ -7,6 +7,7 @@ import * as schema from '@/db/schema'
 import {
   getEntryByCode, getStoryInvolvesResolved, getEventsForStory, buildCodeMap,
 } from '@/lib/world/queries'
+import { getAllArcs, getAllThemesWithInverse, getStoryArcsAndThemes, type StoryArcRef, type StoryThemeRef } from '@/lib/arcs/queries'
 import { getWritingByCode, getWritingListByStory, getStoryList, type WritingRecord } from '@/lib/studio/queries'
 import { createWriting } from '@/lib/studio/actions'
 import { getCheckSummary, listHistoryForWriting } from '@/lib/continuity/queries'
@@ -27,6 +28,10 @@ export type StoryQuestionsData = {
   items: EntryRef[]
   lore: EntryRef[]
   events: EntryRef[]
+  arcs: StoryArcRef[]
+  themes: StoryThemeRef[]
+  allArcs: EntryRef[]
+  allThemes: EntryRef[]
 }
 
 export type BoxPopupData =
@@ -54,12 +59,15 @@ async function buildStoryQuestions(storyId: number): Promise<StoryQuestionsData>
     yearLabel: schema.stories.yearLabel, summary: schema.stories.summary,
   }).from(schema.stories).where(eq(schema.stories.id, storyId))
 
-  const [characters, locations, items, lore, events] = await Promise.all([
+  const [characters, locations, items, lore, events, arcsAndThemes, allArcs, allThemes] = await Promise.all([
     getStoryInvolvesResolved(storyId, 'characters'),
     getStoryInvolvesResolved(storyId, 'locations'),
     getStoryInvolvesResolved(storyId, 'items'),
     getStoryInvolvesResolved(storyId, 'lore'),
     getEventsForStory(storyId).then((evts) => evts.map((e) => ({ id: e.id, code: e.code, name: e.name }))),
+    getStoryArcsAndThemes(storyId),
+    getAllArcs(),
+    getAllThemesWithInverse(),
   ])
 
   return {
@@ -69,6 +77,10 @@ async function buildStoryQuestions(storyId: number): Promise<StoryQuestionsData>
     yearLabel: story?.yearLabel ?? null,
     summary: story?.summary ?? null,
     characters, locations, items, lore, events,
+    arcs: arcsAndThemes.arcs,
+    themes: arcsAndThemes.themes,
+    allArcs: allArcs.map(a => ({ id: a.id, code: a.code, name: a.name })),
+    allThemes: allThemes.map(t => ({ id: t.id, code: t.code, name: t.name })),
   }
 }
 

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { movedTo } from "@/lib/codes-history";
 import { getEventByCode, getEventBySlug, getRelationshipsByCode, buildCodeMap, isUnk, getLocationRef, getEventPins } from "@/lib/world/queries";
+import { getAllArcs, getAllThemesWithInverse, getEventArcs, getEventThemes } from "@/lib/arcs/queries";
+import { setEventArcAction, removeEventArcAction, setEventThemeAction, removeEventThemeAction } from "@/lib/arcs/actions";
 import { CodeText } from "@/components/code-text";
 import { EditableField } from "@/components/editable-field";
 import { RelationshipEditor } from "@/components/relationship-editor";
@@ -9,6 +11,7 @@ import { RecordActions } from "@/components/record-actions";
 import { WhatLinksHere } from "@/components/what-links-here";
 import { RelationshipView } from "@/components/relationship-view";
 import { EventPinsEditor, type EventPinRef } from "@/components/event-pins-editor";
+import { LinkedPicker } from "@/components/linked-picker";
 import { nodeKindFor } from "@/lib/nodeKinds";
 import { AiAssistBar } from "@/components/ai-assist-bar";
 
@@ -38,6 +41,7 @@ type EventDoc = {
   eventType?: string | null;
   importance?: string | null;
   lane?: number | null;
+  scope?: string | null;
   updatedAt: Date | string;
 };
 
@@ -71,6 +75,26 @@ const IMPORTANCE_OPTIONS = [
   { label: "Important", value: "important" },
 ];
 
+const SCOPE_OPTIONS = [
+  { label: "Large", value: "large" },
+  { label: "Small", value: "small" },
+];
+
+const ROLE_OPTIONS = [
+  { label: "Setup", value: "setup" },
+  { label: "Pressure", value: "pressure" },
+  { label: "Choice", value: "choice" },
+  { label: "Cost", value: "cost" },
+  { label: "Echo", value: "echo" },
+  { label: "Turn", value: "turn" },
+];
+
+const POLARITY_OPTIONS = [
+  { label: "Expresses", value: "expresses" },
+  { label: "Inverts", value: "inverts" },
+  { label: "Unresolved", value: "unresolved" },
+];
+
 export default async function EventReadPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
 
@@ -88,6 +112,9 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
 
   const rels = code ? await getRelationshipsByCode(code) : { from: [], to: [] };
   const pins = await getEventPins(doc.id);
+  const [eventArcs, eventThemes, allArcs, allThemes] = await Promise.all([
+    getEventArcs(doc.id), getEventThemes(doc.id), getAllArcs(), getAllThemesWithInverse(),
+  ]);
 
   const allTexts = [doc.whatHappened, doc.whyItHappened, doc.whatItCaused, doc.whatWasLearned];
   const codeMap = await buildCodeMap(allTexts);
@@ -192,7 +219,33 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
           <p className="text-xs font-semibold text-muted-foreground">Timeline lane</p>
           <EditableField collection="events" docId={doc.id} fieldName="lane" value={doc.lane} kind="number" placeholder="0" />
         </div>
+        <div>
+          <p className="text-xs font-semibold text-muted-foreground">Scope</p>
+          <EditableField collection="events" docId={doc.id} fieldName="scope" value={doc.scope} kind="select" options={SCOPE_OPTIONS} placeholder="Click to set" />
+        </div>
       </div>
+
+      <LinkedPicker
+        title="Arcs"
+        current={eventArcs.map(a => ({ id: a.id, code: a.code, name: a.name, tag: a.role }))}
+        options={allArcs.map(a => ({ id: a.id, code: a.code, name: a.name }))}
+        tagOptions={ROLE_OPTIONS}
+        tagLabel="Role"
+        linkHref={(c) => `/arcs/${c}`}
+        onAdd={(arcId, role) => setEventArcAction(doc.id, arcId, role)}
+        onRemove={(arcId) => removeEventArcAction(doc.id, arcId)}
+      />
+
+      <LinkedPicker
+        title="Themes"
+        current={eventThemes.map(t => ({ id: t.id, code: t.code, name: t.name, tag: t.polarity }))}
+        options={allThemes.map(t => ({ id: t.id, code: t.code, name: t.name }))}
+        tagOptions={POLARITY_OPTIONS}
+        tagLabel="Polarity"
+        linkHref={(c) => `/themes#${c}`}
+        onAdd={(themeId, polarity) => setEventThemeAction(doc.id, themeId, polarity)}
+        onRemove={(themeId) => removeEventThemeAction(doc.id, themeId)}
+      />
 
       <div className="space-y-1">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Still to decide</p>

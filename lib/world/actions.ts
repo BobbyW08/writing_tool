@@ -610,8 +610,18 @@ export async function deleteEntityAction(
     } else if (collection === 'events') {
       await appDb.delete(schema.eventInvolves).where(eq(schema.eventInvolves.eventId, id))
       await appDb.delete(schema.eventPins).where(eq(schema.eventPins.eventId, id))
+      await appDb.delete(schema.eventArcs).where(eq(schema.eventArcs.eventId, id))
+      await appDb.delete(schema.eventThemes).where(eq(schema.eventThemes.eventId, id))
     } else if (collection === 'beats') {
       await appDb.delete(schema.beatInvolves).where(eq(schema.beatInvolves.beatId, id))
+    } else if (collection === 'arcs') {
+      await appDb.delete(schema.eventArcs).where(eq(schema.eventArcs.arcId, id))
+      await appDb.delete(schema.arcThemes).where(eq(schema.arcThemes.arcId, id))
+      await appDb.update(schema.arcs).set({ parentId: null }).where(eq(schema.arcs.parentId, id))
+    } else if (collection === 'themes') {
+      await appDb.delete(schema.arcThemes).where(eq(schema.arcThemes.themeId, id))
+      await appDb.delete(schema.eventThemes).where(eq(schema.eventThemes.themeId, id))
+      await appDb.update(schema.themes).set({ inverseThemeId: null }).where(eq(schema.themes.inverseThemeId, id))
     } else if (collection === 'maps') {
       const pins = await appDb.select({ id: schema.mapPins.id, code: schema.mapPins.code })
         .from(schema.mapPins).where(eq(schema.mapPins.mapId, id))

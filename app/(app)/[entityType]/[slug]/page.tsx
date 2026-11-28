@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { movedTo } from "@/lib/codes-history";
 import { getEntryByCode, getEntryBySlug, getSubItems, getRelationshipsByCode, getEventsInvolving, getErasList, buildCodeMap, isUnk, getMapsForLocation, getMapByCode } from "@/lib/world/queries";
+import { getMotifEvents } from "@/lib/arcs/queries";
 import { EntryTimelineTab, type EntryTimelineItem, type EntryTimelineEra } from "@/components/entry-timeline-tab";
 import { MapCanvas, type MapData } from "@/components/map-canvas";
 import { StatusBadge } from "@/components/status-badge";
@@ -49,6 +50,7 @@ type EntryDoc = {
   status?: string | null;
   gapPrompt?: string | null;
   details?: { label: string; value?: string | null; inInfobox?: boolean | null; id?: string | null }[] | null;
+  category?: string | null;
   body?: string | null;
   tagIds?: number[] | null;
   tags?: ResolvedTag[] | null;
@@ -101,6 +103,8 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
     getErasList(),
   ]);
   const firstLocationMap = locationMaps[0] ? await getMapByCode(locationMaps[0].code) : null;
+  const isMotif = entityType === "lore" && doc.category === "motif";
+  const motifEvents = isMotif ? await getMotifEvents(doc.id) : [];
 
   const answers = sheetAnswers(doc.details);
   const sheet = SHEET_TEMPLATES[entityType] ?? null;
@@ -246,6 +250,38 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Still to decide</p>
                   <EditableField collection={entityType} docId={doc.id} fieldName="gapPrompt" value={doc.gapPrompt} kind="textarea" placeholder="What still needs deciding?" className="text-sm" />
                 </div>
+
+                {isMotif && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Motif trace</p>
+                    {motifEvents.length === 0 && <p className="text-sm italic text-muted-foreground">Not linked to any event yet.</p>}
+                    {(() => {
+                      type EraDoc = { code: string; name: string; startYear: number | null; endYear: number | null };
+                      const eras = eraDocs as EraDoc[];
+                      const eraFor = (year: number | null) =>
+                        year == null ? null : eras.find(e => e.startYear != null && e.endYear != null && year >= e.startYear && year <= e.endYear) ?? null;
+                      const groups = new Map<string, typeof motifEvents>();
+                      for (const ev of motifEvents) {
+                        const key = eraFor(ev.startYear)?.name ?? "No era";
+                        if (!groups.has(key)) groups.set(key, []);
+                        groups.get(key)!.push(ev);
+                      }
+                      return [...groups.entries()].map(([eraName, evs]) => (
+                        <div key={eraName}>
+                          <p className="text-xs font-semibold text-muted-foreground">{eraName}</p>
+                          <ul className="ml-2 space-y-0.5">
+                            {evs.map(ev => (
+                              <li key={ev.id} className="text-sm">
+                                <Link href={`/events/${ev.code}`} className="hover:underline">{ev.name}</Link>
+                                {ev.arcNames.length > 0 && <span className="ml-2 text-xs text-muted-foreground">({ev.arcNames.join(", ")})</span>}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                )}
 
                 {collFields.length > 0 && (
                   <div className="space-y-3">

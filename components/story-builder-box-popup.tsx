@@ -15,6 +15,19 @@ import {
 } from "@/lib/world/actions";
 import { WritingEditor } from "@/app/(app)/write/[code]/editor";
 import { StoryAiPanel } from "@/components/story-builder-ai-panel";
+import { LinkedPicker } from "@/components/linked-picker";
+import {
+  addArcToStoryEventsAction, addThemeToStoryEventsAction,
+  removeArcFromStoryEventsAction, removeThemeFromStoryEventsAction,
+} from "@/lib/arcs/actions";
+
+const ROLE_OPTIONS = [
+  { label: "Setup", value: "setup" }, { label: "Pressure", value: "pressure" }, { label: "Choice", value: "choice" },
+  { label: "Cost", value: "cost" }, { label: "Echo", value: "echo" }, { label: "Turn", value: "turn" },
+];
+const POLARITY_OPTIONS = [
+  { label: "Expresses", value: "expresses" }, { label: "Inverts", value: "inverts" }, { label: "Unresolved", value: "unresolved" },
+];
 
 export type BoxPopupTarget =
   | { kind: "entry"; collection: string; code: string; name: string; label: string }
@@ -229,8 +242,49 @@ function EventsQuestion({ storyId, entries }: { storyId: number; entries: Chip[]
   );
 }
 
+// Step AR8: "Themes and arc" (large arc or small arc, human development, human decency and their
+// inverses) -- a story has no arc/theme link of its own (rule 22), so this bulk-applies to every
+// event the story currently dramatizes, through the real event_arcs/event_themes link, same as the
+// event edit view's own pickers (AR4). Per-event removal or a different role on one event still
+// happens on that event's own page.
+function ThemesAndArcQuestion({
+  storyId, arcs, themes, allArcs, allThemes,
+}: {
+  storyId: number
+  arcs: import("@/lib/story-builder/popup-actions").StoryQuestionsData["arcs"]
+  themes: import("@/lib/story-builder/popup-actions").StoryQuestionsData["themes"]
+  allArcs: { id: number; code: string; name: string }[]
+  allThemes: { id: number; code: string; name: string }[]
+}) {
+  return (
+    <div className="space-y-3">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Themes and arc</p>
+      <LinkedPicker
+        title="Arc (large or small)"
+        current={arcs.map((a) => ({ id: a.id, code: a.code, name: a.name, tag: a.scale }))}
+        options={allArcs}
+        tagOptions={ROLE_OPTIONS}
+        tagLabel="Role"
+        linkHref={(c) => `/arcs/${c}`}
+        onAdd={(arcId, role) => addArcToStoryEventsAction(storyId, arcId, role)}
+        onRemove={(arcId) => removeArcFromStoryEventsAction(storyId, arcId)}
+      />
+      <LinkedPicker
+        title="Theme (development, decency, or their inverses)"
+        current={themes.map((t) => ({ id: t.id, code: t.code, name: t.name, tag: "linked" }))}
+        options={allThemes}
+        tagOptions={POLARITY_OPTIONS}
+        tagLabel="Polarity"
+        linkHref={(c) => `/themes#${c}`}
+        onAdd={(themeId, polarity) => addThemeToStoryEventsAction(storyId, themeId, polarity)}
+        onRemove={(themeId) => removeThemeFromStoryEventsAction(storyId, themeId)}
+      />
+    </div>
+  );
+}
+
 // Step SB6: "Story details" / "Story questions" panel (plan, "Expanded box (popup)"). Themes and
-// arc stays hidden until step AR exists, per the plan's own note.
+// arc went live in step AR8.
 function StoryQuestionsPanel({ initial }: { initial: import("@/lib/story-builder/popup-actions").StoryQuestionsData }) {
   const { storyId } = initial;
   const [startYear, setStartYear] = useState(initial.startYear?.toString() ?? "");
@@ -275,6 +329,7 @@ function StoryQuestionsPanel({ initial }: { initial: import("@/lib/story-builder
       <EventsQuestion storyId={storyId} entries={initial.events} />
       <InvolvesQuestion storyId={storyId} collection="items" entries={initial.items} />
       <InvolvesQuestion storyId={storyId} collection="lore" entries={initial.lore} />
+      <ThemesAndArcQuestion storyId={storyId} arcs={initial.arcs} themes={initial.themes} allArcs={initial.allArcs} allThemes={initial.allThemes} />
     </div>
   );
 }

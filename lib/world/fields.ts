@@ -153,6 +153,20 @@ export const COLLECTION_FIELDS: Record<string, FieldDef[]> = {
     { name: 'floating', label: 'Floating (no fixed year)', kind: 'checkbox' },
     { name: 'gapPrompt', label: 'Gap prompt', kind: 'textarea' },
   ],
+  arcs: [
+    ...COMMON,
+    { name: 'scale', label: 'Scale', kind: 'select', options: opts(['era', 'arc', 'story']) },
+    { name: 'claim', label: 'Claim', kind: 'textarea', description: 'Where does Sero stand on the theme here, and what does it cost him?' },
+    // No 'parent' field here: the arcs tree (AR2) sets parentId directly, by "+ Add" at a node
+    // (passed as a query param, not typed) or by drag-and-drop (setArcParentAction) -- not through
+    // the generic 'relationship' field kind, which submits an unresolved code string under a
+    // 'parent' key that matches no column (see the error log entry dated 2026-11-28).
+  ],
+  themes: [
+    ...COMMON,
+    { name: 'question', label: 'Question', kind: 'textarea' },
+    { name: 'strand', label: 'Strand', kind: 'select', options: opts(['development', 'decency', 'pressure', 'custom']) },
+  ],
 }
 
 // Relationship types live in lib/relationshipTypes.ts
