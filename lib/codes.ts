@@ -21,6 +21,8 @@ export const ENTITY_PREFIXES = {
   tables: 'N', // interactive tables (step W6)
   compilations: 'A', // ordered events and entries, assembled into one Markdown export (Phase 7)
   beats: 'B', // planned story beats (step S5)
+  arcs: 'V', // era, arc and story scales, one tree (step AR)
+  themes: 'Z', // a question with an inverse (step AR)
 } as const
 
 export type EntitySlug = keyof typeof ENTITY_PREFIXES
@@ -49,7 +51,7 @@ export const PREFIX_TO_SLUG: Record<string, string> = {
 
 // Every letter a code can start with. The single place to touch when a prefix is added -
 // CODE_REGEX and the single-code matcher in lib/world/queries.ts both build off this.
-export const CODE_PREFIX_CHARS = 'CLEIFRGKSWXQTUABYMPHDN'
+export const CODE_PREFIX_CHARS = 'CLEIFRGKSWXQTUABYMPHDNVZ'
 
 // Finds codes like C10, L4, E27 inside any block of text. Whole tokens only, so "C10" matches
 // but "ABC10", "C10x" and "C3PO" do not.

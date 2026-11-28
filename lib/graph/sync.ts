@@ -30,6 +30,8 @@ const WORLD_TABLE_MAP: Record<string, AnyTable> = {
   tables: schema.tables as unknown as AnyTable,
   compilations: schema.compilations as unknown as AnyTable,
   beats: schema.beats as unknown as AnyTable,
+  arcs: schema.arcs as unknown as AnyTable,
+  themes: schema.themes as unknown as AnyTable,
 }
 
 function getTable(collection: string) {
@@ -243,6 +245,64 @@ async function extractChronicleMapPeriodsLinks(
   )
 }
 
+// Step AR: an event's role in an arc's claim. fieldName carries the role (setup/pressure/choice/
+// cost/echo/turn) per row, unlike the fixed-type joins above, since it varies row to row.
+async function extractEventArcsLinks(ownerCode: string, eventId: number): Promise<PendingLink[]> {
+  const rows = await appDb.select({ arcId: schema.eventArcs.arcId, role: schema.eventArcs.role })
+    .from(schema.eventArcs).where(eq(schema.eventArcs.eventId, eventId))
+  const links: PendingLink[] = []
+  for (const r of rows) {
+    const toCode = await codeForId('arcs', r.arcId)
+    if (!toCode) continue
+    links.push({
+      key: linkKey('field', ownerCode, 'arc', ownerCode, toCode),
+      fromCode: ownerCode, fromCollection: 'events',
+      toCode, toCollection: 'arcs',
+      source: 'field', type: 'arc', fieldName: r.role,
+      ownerCode, directed: true, startYear: null, endYear: null,
+    })
+  }
+  return links
+}
+
+// Step AR: which side of a theme's question an arc argues. fieldName carries the stance.
+async function extractArcThemesLinks(ownerCode: string, arcId: number): Promise<PendingLink[]> {
+  const rows = await appDb.select({ themeId: schema.arcThemes.themeId, stance: schema.arcThemes.stance })
+    .from(schema.arcThemes).where(eq(schema.arcThemes.arcId, arcId))
+  const links: PendingLink[] = []
+  for (const r of rows) {
+    const toCode = await codeForId('themes', r.themeId)
+    if (!toCode) continue
+    links.push({
+      key: linkKey('field', ownerCode, 'arcTheme', ownerCode, toCode),
+      fromCode: ownerCode, fromCollection: 'arcs',
+      toCode, toCollection: 'themes',
+      source: 'field', type: 'arcTheme', fieldName: r.stance,
+      ownerCode, directed: true, startYear: null, endYear: null,
+    })
+  }
+  return links
+}
+
+// Step AR: which side of a theme's question an event's beat argues. fieldName carries the polarity.
+async function extractEventThemesLinks(ownerCode: string, eventId: number): Promise<PendingLink[]> {
+  const rows = await appDb.select({ themeId: schema.eventThemes.themeId, polarity: schema.eventThemes.polarity })
+    .from(schema.eventThemes).where(eq(schema.eventThemes.eventId, eventId))
+  const links: PendingLink[] = []
+  for (const r of rows) {
+    const toCode = await codeForId('themes', r.themeId)
+    if (!toCode) continue
+    links.push({
+      key: linkKey('field', ownerCode, 'eventTheme', ownerCode, toCode),
+      fromCode: ownerCode, fromCollection: 'events',
+      toCode, toCollection: 'themes',
+      source: 'field', type: 'eventTheme', fieldName: r.polarity,
+      ownerCode, directed: true, startYear: null, endYear: null,
+    })
+  }
+  return links
+}
+
 // ─── parent: the `parentId` ("Part of") field ────────────────────────────────
 // Always within the owner's own collection (characters' parent is a character, an event's parent
 // is an event, and so on) — matches lib/world/queries.ts's resolveParent().
@@ -393,7 +453,10 @@ export async function computeOwnedLinks(collection: string, id: number): Promise
   if (collection === 'events') {
     pending.push(...await extractEventInvolvesLinks(ownerCode, record.id as number))
     pending.push(...await extractEventPinsLinks(ownerCode, record.id as number))
+    pending.push(...await extractEventArcsLinks(ownerCode, record.id as number))
+    pending.push(...await extractEventThemesLinks(ownerCode, record.id as number))
   }
+  if (collection === 'arcs') pending.push(...await extractArcThemesLinks(ownerCode, record.id as number))
   if (collection === 'stories') {
     pending.push(...await extractStoryInvolvesLinks(ownerCode, record.id as number))
     pending.push(...await extractStoryDramatizesLinks(ownerCode, record.id as number))

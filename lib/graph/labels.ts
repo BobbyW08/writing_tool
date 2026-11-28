@@ -28,6 +28,10 @@ export const FIELD_LABELS: Record<string, FieldLabel> = {
   showsMap: { label: 'Shows map', inverse: 'Shown by chronicle' },
   partOfStory: { label: 'Part of story', inverse: 'Has beat' },
   promotedTo: { label: 'Promoted to', inverse: 'Promoted from' },
+  // Step AR. The row's role/stance/polarity rides along as the link's fieldName.
+  arc: { label: 'Part of arc', inverse: 'Includes event' },
+  arcTheme: { label: 'Expresses theme', inverse: 'Expressed by arc' },
+  eventTheme: { label: 'Expresses theme', inverse: 'Expressed by event' },
 }
 
 export function fieldLabel(type: string): FieldLabel {

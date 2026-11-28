@@ -206,7 +206,55 @@ export async function buildAiContext(rawCode: string): Promise<AiContext | null>
   }
 
   const standing = standingForRecord(own.status, await isUnkTagged(own.tagIds))
-  return { code, name: own.name, collection, standing, facts: own.facts, connections }
+
+  // Step AR8: when an event or story belongs to an arc, pull in the arc's own claim, its parent
+  // chain (era > arc > story) and its linked themes with stance -- one hop further than the link
+  // index's own event<->arc edge goes, so the model sees what the arc is arguing, not just its name.
+  const facts = [...own.facts]
+  if (collection === 'events' || collection === 'stories') {
+    for (const conn of connections) {
+      if (conn.collection !== 'arcs') continue
+      const arcFacts = await loadArcClaimContext(conn.code)
+      facts.push(...arcFacts)
+    }
+  }
+
+  return { code, name: own.name, collection, standing, facts, connections }
+}
+
+// Standing is not tracked per arc/theme the way world records are (they carry only `status`, no
+// UNK review flow of their own) -- 'locked' unless still in_development, matching standingForRecord
+// with unk forced false.
+async function loadArcClaimContext(arcCode: string): Promise<ContextFact[]> {
+  const [arc] = await appDb.select().from(schema.arcs).where(eq(schema.arcs.code, arcCode)).limit(1)
+  if (!arc) return []
+  const standing = standingForRecord(arc.status, false)
+  const facts: ContextFact[] = []
+
+  if (arc.claim) facts.push({ label: `Arc claim (${arc.code} ${arc.name})`, value: arc.claim, standing })
+
+  const chain: string[] = [arc.name]
+  let parentId = arc.parentId
+  const allArcs = await appDb.select({ id: schema.arcs.id, name: schema.arcs.name, parentId: schema.arcs.parentId }).from(schema.arcs)
+  while (parentId != null) {
+    const parent = allArcs.find(a => a.id === parentId)
+    if (!parent) break
+    chain.unshift(parent.name)
+    parentId = parent.parentId
+  }
+  if (chain.length > 1) {
+    facts.push({ label: `Arc parent chain (${arc.code})`, value: chain.join(' > '), standing })
+  }
+
+  const themeLinks = await appDb
+    .select({ name: schema.themes.name, stance: schema.arcThemes.stance })
+    .from(schema.arcThemes).innerJoin(schema.themes, eq(schema.themes.id, schema.arcThemes.themeId))
+    .where(eq(schema.arcThemes.arcId, arc.id))
+  for (const t of themeLinks) {
+    facts.push({ label: `Arc theme (${arc.code})`, value: `${t.name} — ${t.stance}`, standing })
+  }
+
+  return facts
 }
 
 // Renders a context into text for a prompt. Every fact and connection is referenced by code, per

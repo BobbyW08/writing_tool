@@ -26,6 +26,8 @@ export const NODE_KINDS: Record<string, NodeKind> = {
   tables: { color: '#0369a1', icon: 'Table' },
   compilations: { color: '#78716c', icon: 'BookMarked' },
   beats: { color: '#db2777', icon: 'ListTodo' },
+  arcs: { color: '#1d4ed8', icon: 'Waypoints' },
+  themes: { color: '#b45309', icon: 'Compass' },
 }
 
 export const DEFAULT_NODE_KIND: NodeKind = { color: '#71717a', icon: 'Circle' }

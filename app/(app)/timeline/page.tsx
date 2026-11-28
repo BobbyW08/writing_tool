@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getEventsList, getErasList, getConvergenceCandidates, getTimelineSettings, getEntryByCode, getEventsInvolving, getEventsForStory } from "@/lib/world/queries";
+import { getArcEvents, getThemeEvents } from "@/lib/arcs/queries";
 import { PREFIX_TO_SLUG } from "@/lib/codes";
 import { TimelineView } from "@/components/timeline-view";
 import { EraManager } from "@/components/era-manager";
@@ -18,7 +19,10 @@ async function resolveHighlight(code: string | undefined): Promise<{ name: strin
   const entry = await getEntryByCode(collection, code) as { id: number; name: string; startYear?: number | null; endYear?: number | null } | null
   if (!entry) return null
 
-  const events = collection === 'stories' ? await getEventsForStory(entry.id) : await getEventsInvolving(collection, entry.id)
+  const events = collection === 'stories' ? await getEventsForStory(entry.id)
+    : collection === 'arcs' ? await getArcEvents(entry.id)
+    : collection === 'themes' ? await getThemeEvents(entry.id)
+    : await getEventsInvolving(collection, entry.id)
   const years = [
     ...(entry.startYear != null ? [entry.startYear] : []),
     ...(entry.endYear != null ? [entry.endYear] : []),

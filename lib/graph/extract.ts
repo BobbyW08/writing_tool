@@ -39,6 +39,8 @@ export const TEXT_FIELDS: Record<string, TextFieldSource[]> = {
   boards: WORLD_TEXT_FIELDS,
   tables: [...WORLD_TEXT_FIELDS, { kind: 'rows' }],
   beats: WORLD_TEXT_FIELDS,
+  arcs: [...WORLD_TEXT_FIELDS, { kind: 'plain', field: 'claim' }],
+  themes: [...WORLD_TEXT_FIELDS, { kind: 'plain', field: 'question' }],
   // compilations.items (the ordered code list) is never indexed here -- same as a board's query,
   // it orders existing records rather than asserting a relationship (see db/schema.ts). Only a
   // code mentioned in its own summary/body free text gets indexed, same as every other collection.

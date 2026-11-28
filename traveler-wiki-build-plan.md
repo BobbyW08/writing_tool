@@ -96,9 +96,13 @@ local is the working tree's uncommitted changes below.
 - UX6b (Timeline tab on entry pages, board 10) done 2026-11-23: see the Step UX checklist and the
   working-log entry for that date. UX1 to UX6b -- the full authorized scope -- is now closed.
 
-**Not started:** Story Builder canvas (step SB, designed 2026-11-21), story architecture (step AR,
-decided 2026-11-12 and held), Phase 9, and switching from dev schema push to migrations before
-deploy.
+**Not started:** Phase 9.
+
+Story Builder canvas (step SB) is done and merged. Story architecture (step AR, decided 2026-11-12)
+is authorized and under way: AR1 to AR8 are all built on branch `claude/step-ar` (`tsc --noEmit` and
+`npm run build` clean) but not yet safe to merge -- the AR1 migration (`0018_groovy_taskmaster.sql`)
+is still not applied to the live database, so every event save would fail against `master` until
+Bobby applies it by hand. See the AR1 checklist entry and `next.md`.
 
 **Documentation:** exactly three files. The old the old build guide (see Working log), `SESSION.md` and
 the "Writing Studio and AI layer" section were folded into this plan. Their last committed text is in git history
@@ -1436,19 +1440,101 @@ events.scope  nullable text: 'large' or 'small', set by the user
 
 Every one of these gets its edges added to `lib/graph/extract.ts`.
 
-**Frontend**
-- [ ] Arcs index and tree view (era, arc, story nested and collapsible, Add new at each level).
-- [ ] Arc detail page: title, claim, parent, children, linked themes with stance, and its events in order. Edit in place.
-- [ ] Event edit view: optional arc picker with a role, theme picker with a polarity, and a scope selector.
-- [ ] Themes page: each theme beside its inverse with the events and arcs linked to each side.
-- [ ] Motif entry type in the normal entry pages and the sidebar filter.
-- [ ] Sidebar filter accepts arcs and themes. Selecting one filters the timeline to its events.
-- [ ] Theme timeline strip: events marked by polarity for the selected theme.
-- [ ] Coverage view (flags only): orphan stories and events, eras missing a large or a small event, arcs with no claim, themes with no inverse and no events.
-- [ ] Motif trace: every event a motif appears in, grouped by era and arc.
-- [ ] AI context: when an event or story belongs to an arc, include the arc's claim, parent chain and
+Built in steps AR1 to AR8, the same cadence as the Story Builder canvas (SB1 to SB8). Bobby said go
+2026-11-28.
+
+- [x] **AR1.** Schema, codes, migration, link index wiring. Done 2026-11-28. `arcs` and `themes`
+      reuse `worldSharedCols()` (not the spec's original slug-only draft above) and get real codes --
+      `V` and `Z` -- decided with Bobby this session: the spec already says their links go in the
+      link index (hard rule 14), and the link index is built entirely on codes (`fromCode`/`toCode`),
+      not slugs, so giving them codes reuses every existing mechanism (`resolveCode`, `codeForId`,
+      the generic `parentId` hierarchy, the generic entry page, UNK/gap tracking) rather than
+      loosening a foundational, never-hand-edited table for two new types. `arcs.parentArcId` from
+      the draft schema above became the generic `parentId` for the same reason -- the "parent" link
+      extractor is already generic per-collection, so era-contains-arc-contains-story gets that
+      machinery for free. Motifs need no schema at all: a motif is a `lore` entry with
+      `category = 'motif'`, already a normal coded, linkable `entryCollection`
+      (`event_involves`/`beat_involves` already accept it), so "linked through the existing event
+      involves links" is already true today -- AR6 below is pure frontend surfacing, no backend work.
+      Added: `arcs`, `themes`, `event_arcs`, `arc_themes`, `event_themes` tables and `events.scope`
+      (migration `0018_groovy_taskmaster.sql`, generated clean, no rename-ambiguity TTY prompt since
+      it only adds); `V`/`Z` in `lib/codes.ts` and the CLAUDE.md ID code table; `arcs`/`themes`
+      registered in the three existing generic table maps (`lib/world/actions.ts`,
+      `lib/world/queries.ts`, `lib/graph/sync.ts`) so the generic `createEntityAction`/
+      `updateFieldAction`/entry-page/UNK/gap-tracking machinery picks them up for free, same as
+      every other coded collection; `event_arcs`/`arc_themes`/`event_themes` link-index extractors
+      (role/stance/polarity carried in the link row's `fieldName`) wired into `computeOwnedLinks`;
+      `claim`/`question` added to `TEXT_FIELDS` so a code typed in either gets indexed as a mention;
+      `arc`/`arcTheme`/`eventTheme` display labels in `lib/graph/labels.ts`; `scripts/seed-themes.ts`
+      written (upserts the five seed themes below by name, wires `inverseThemeId` both ways) but not
+      yet run. `tsc --noEmit` and `npm run build` both clean. **Blocked, not yet safe to merge:**
+      `drizzle-kit migrate` against `APP_DATABASE_URL` was denied outright by the auto-mode
+      classifier (same as the `compilations` table in step P0) -- the migration is generated but not
+      applied to the live database. Until Bobby applies it by hand, every event save would try to
+      `SELECT` from `event_arcs`/`event_themes`, tables that do not exist yet in the live database,
+      and fail -- so this branch (`claude/step-ar`) must not be merged to `master` (which auto-
+      deploys) until the migration is confirmed applied. `rebuild-links.ts` and `seed-themes.ts` are
+      written but not run for the same reason.
+- [x] **AR2.** Arcs index and tree view (era, arc, story nested and collapsible, Add new at each level).
+      Done 2026-11-28. `/arcs` (`app/(app)/arcs/page.tsx`) + `components/arcs-tree.tsx`: a fresh,
+      arcs-scoped tree (not a reuse of `world-tree.tsx`, which is sidebar-specific), drag-to-reparent
+      via a new `setArcParentAction` (`lib/arcs/actions.ts`, cycle-checked) and "+ Add" links per row
+      (`/arcs/new?parentId=&scale=`) using the next scale down. `COLLECTION_FIELDS.arcs` deliberately
+      has no `parent` field (see the error log: the generic `relationship` field kind submits an
+      unresolved code string under a key that matches no column) -- parent is set only by drag or by
+      the "+ Add" link's `parentId` query param, passed straight through as a primitive to
+      `createEntityAction`.
+- [x] **AR3.** Arc detail page: title, claim, parent, children, linked themes with stance, and its events in order. Edit in place.
+      Done 2026-11-28. `/arcs/[slug]` (`app/(app)/arcs/[slug]/page.tsx`), built on the generic
+      `getEntryByCode`/`getEntryBySlug`/`getSubItems` (already free for `arcs` since AR1 registered
+      it) plus two new reads (`lib/arcs/queries.ts`'s `getArcEvents`, `getArcThemes`). Themes-with-
+      stance uses a new shared `components/linked-picker.tsx` (pick a related record plus a tag,
+      reused again in AR4 and AR8).
+- [x] **AR4.** Event edit view: optional arc picker with a role, theme picker with a polarity, and a scope selector.
+      Done 2026-11-28. Added to `app/(app)/events/[slug]/page.tsx`: a Scope `EditableField` (large/
+      small, free text on `events.scope` per the table spec) and two `LinkedPicker`s backed by new
+      `setEventArcAction`/`removeEventArcAction`/`setEventThemeAction`/`removeEventThemeAction`
+      (`lib/arcs/actions.ts`, upsert-on-conflict against each join table's unique constraint, each
+      followed by `syncLinksForRecord('events', id)`). `deleteEntityAction` (`lib/world/actions.ts`)
+      now also cleans up `event_arcs`/`event_themes` rows when an event, arc or theme is deleted.
+- [x] **AR5.** Themes page: each theme beside its inverse with the events and arcs linked to each side. Apply `scripts/seed-themes.ts` as part of this step.
+      Built 2026-11-28 (`/themes`, `app/(app)/themes/page.tsx` + `components/theme-pair-picker.tsx`
+      + a new `pairThemesAction` that keeps a pair's `inverseThemeId` consistent on both rows).
+      **`scripts/seed-themes.ts` still not run** -- same migration blocker as AR1; running it is
+      next on Bobby's list alongside applying the migration (see `next.md`).
+- [x] **AR6.** Motif entry type in the normal entry pages and the sidebar filter (a `lore` entry with `category = 'motif'`, see AR1 -- no new backend work). Sidebar filter accepts arcs and themes too, selecting one filters the timeline to its events. Theme timeline strip: events marked by polarity for the selected theme. Motif trace: every event a motif appears in, grouped by era and arc.
+      Done 2026-11-28. The master timeline's existing `?highlight=<code>` mechanism (`resolveHighlight`
+      in `app/(app)/timeline/page.tsx`, originally built for step UX6b's entry "View in the master
+      timeline" link) is the "sidebar filter" referred to here -- extended with `arcs`/`themes`
+      branches (`getArcEvents`/`getThemeEvents`) alongside its existing `stories` special case, so it
+      now accepts a `V`/`Z` code with no other change (`PREFIX_TO_SLUG` already resolved them from
+      AR1). The theme timeline strip is a small theme-scoped visual on the themes page itself
+      (`ThemeStrip` in `app/(app)/themes/page.tsx`: dots positioned by year, colored by polarity) --
+      deliberately not a change to the shared, live-verified `timeline-view-inner.tsx`. Motif trace
+      added to the generic entry page (`app/(app)/[entityType]/[slug]/page.tsx`): when
+      `entityType === 'lore' && doc.category === 'motif'`, a new section calls `getMotifEvents`
+      (`lib/arcs/queries.ts`, reads the existing `eventInvolves` join -- no new backend work, as AR1
+      predicted) and groups by era (year falling inside an era's range) and arc (`arcNames` already
+      resolved per event).
+- [x] **AR7.** Coverage view (flags only): orphan stories and events, eras missing a large or a small event, arcs with no claim, themes with no inverse and no events.
+      Done 2026-11-28. `/arcs/coverage` (`app/(app)/arcs/coverage/page.tsx`), reading a single new
+      `getCoverage()` (`lib/arcs/queries.ts`). All five flags computed in-process from a handful of
+      bulk selects (no per-row queries) -- flags only, nothing here blocks a save, per hard rule 21.
+- [x] **AR8.** AI context: when an event or story belongs to an arc, include the arc's claim, parent chain and
       themes with polarity. Any arc, theme or scope link the AI proposes applies only after Bobby accepts it.
-- [ ] Story Builder popup: turn on the "Themes and arc" question.
+      Story Builder popup: turn on the "Themes and arc" question.
+      Done 2026-11-28. `lib/ai/context.ts`'s `buildAiContext` now walks one hop past the link index
+      for an event or story: for each `arcs` connection it already found, a new `loadArcClaimContext`
+      adds the arc's claim, its parent chain (era > arc > story, walked via `parentId`) and its own
+      linked themes with stance, as extra `ContextFact`s. Nothing here writes anything, so the
+      "applies only after Bobby accepts it" rule needed no new enforcement -- it was already true by
+      construction (hard rule 1/23). The Story Builder popup's "Themes and arc" question (hidden
+      since step SB6, per its own code comment) is now built: since arc/theme links attach only to
+      events, never to a story directly (rule 22), it bulk-applies to every event the story currently
+      dramatizes (`addArcToStoryEventsAction`/`addThemeToStoryEventsAction`/their `remove*`
+      counterparts in `lib/arcs/actions.ts`) and shows the resulting union, deduped
+      (`getStoryArcsAndThemes` in `lib/arcs/queries.ts`) -- per-event removal or a different role on
+      one event of several still happens on that event's own page (AR4), by design.
 
 ---
 ## Step P0: audit, verify, commit and push what is built
@@ -1671,7 +1757,23 @@ Detail is in "Steps U1 to U6: working surfaces" below.
       actual missing fallback), not a config flag, strict route matching stays fully on. `npm run
       build` clean; full login flow verified (wrong password, correct password + cookie,
       authenticated access, unauthenticated redirect). See the old build guide (see Working log) for Phase 8.
-- [ ] Switch from dev auto-push to real migrations before deploy. Still not started.
+- [x] Switch from dev auto-push to real migrations before deploy. Closed 2026-11-28. There was no
+      `db:push` script in this repo's history -- the real gap was that nothing ran a migration on
+      deploy at all; `package.json`'s `build` script was plain `next build`, so a schema change only
+      reached the live database when a human ran `drizzle-kit migrate` by hand, exactly what this
+      whole AR session's migration-apply blocker lived through. Asked Bobby how automated this
+      should be, given that wiring it in removes the human checkpoint that twice denied this
+      session's own single migration attempt (the second time as "Undermining Oversight"); he chose
+      auto-apply on deploy. Added a `vercel-build` script (`drizzle-kit migrate
+      --config=drizzle.app.config.ts && next build`) -- Vercel's build system runs `vercel-build`
+      instead of `build` when it exists, so this is Vercel-only and leaves `npm run build` (used
+      before every commit, hard rule 11) running plain `next build` with no live-database write,
+      same as always. Also fixed `db:generate`/`db:migrate`/`db:studio`, which were missing
+      `--config=drizzle.app.config.ts` (drizzle-kit's default config filename is `drizzle.config.ts`,
+      and this repo's is named differently) -- this session's own commands had to add that flag by
+      hand every time; now `npm run db:migrate` works as written. Not verified live (would itself be
+      the exact live migration this session could not run) -- first real test is Bobby's next deploy
+      once the AR migration is merged.
 
 ### Phase P0: audit, verify, commit and push (next, see "Step P0")
 - [ ] See the checklist under step P0.
@@ -1850,14 +1952,14 @@ canvas". AR is "Story architecture". G, W, U and P0 have their own sections.
 | 4 | Phase 5, S3, W2 | Filter, convergence, node map, relationship view, story board, eras, lanes. Done 2026-11-09 |
 | 5 | Phase 5A, U1 to U6 | Header actions, editable relationships, story page writing, table and board views, record popups, story board drag and drop. Done 2026-11-09 |
 | 6 | W3 to W6 | Maps and pins, chronicles, boards, interactive tables. Done 2026-11-09 |
-| 7 | Phases 6 to 8 | Gaps view, export, compilations, search, password gate. Done. Open: switch from dev schema push to migrations before deploy |
+| 7 | Phases 6 to 8 | Gaps view, export, compilations, search, password gate, migrations on deploy. Done |
 | 8 | Writing drives the world port | Name linking, sheets, plot outlines, Change type. Done 2026-11-11, uncommitted, browser checklist not run |
 | 9 | **P0** | Audit, verify, commit and push. Done, browser checklist run 2026-11-21 (five defects found) |
 | 10 | **UX0** | Fix the five browser-checklist defects. Done 2026-11-21 |
 | 11 | S4 to S7 | AI foundation, beats, Ask AI and prompts menu, backward check and Draft-vs-Locked priority split all done 2026-11-21 |
 | 12 | UX1 to UX6b | Start flow and page redesign (home launcher, type page, stories, review, editor, entry header, entry timeline tab). All done -- UX1, UX2, UX3, UX5 and UX6 on 2026-11-21, UX4 and UX6b on 2026-11-23 |
-| 13 | SB | Story Builder canvas (SB1 to SB8). Replaces the vertical beats lane as the visual home for beats. SB1 to SB8 done, SB8 live-verified and Gate SB checked off 2026-11-27 (two bugs found and fixed same session: keyboard-move drift, and Fit View's `minZoom` clamp). **Next: commit and push, then ask Bobby whether to open a PR to master; step AR is held until he says go** |
-| 14 | AR | Arcs, themes, motifs. Held until Bobby says go |
+| 13 | SB | Story Builder canvas (SB1 to SB8). Replaces the vertical beats lane as the visual home for beats. SB1 to SB8 done, SB8 live-verified and Gate SB checked off 2026-11-27 (two bugs found and fixed same session: keyboard-move drift, and Fit View's `minZoom` clamp). Merged to `master` via PR #1 2026-11-28. **Next: step AR is held until Bobby says go** |
+| 14 | AR | Arcs, themes, motifs. Bobby said go 2026-11-28. AR1 to AR8 all built on branch `claude/step-ar`, blocked on Bobby applying migration `0018_groovy_taskmaster.sql` by hand before it is safe to merge |
 | 15 | Phase 9 | Cartographer studio design. Only after every item above is closed |
 
 Items 1 to 10 stay in this order. Bobby may reorder items 11 to 14. SB1 to SB5 only need the link index (done)
@@ -2194,6 +2296,69 @@ not repeated here). All test placements, the one test idea box, and E60's moment
 exists for deleting a beat, and the `links` table had no rows referencing it, so a plain delete was
 safe). `npx tsc --noEmit`, `npm run build`, and a `rebuild-links.ts --dry-run` all clean after
 cleanup, matching pre-session record counts, including after the `minZoom` fix. Gate SB checked off.
+
+### Session 2026-11-28: SB merged, step AR authorized, AR1 to AR8 built
+
+Resumed on this machine, confirmed `master` and `claude/writing-drives-world` had no divergence to
+reconcile (same history as the prior session's pull). Committed the SB8 fixes (`1be5180`), pushed,
+opened PR #1, and at Bobby's direction merged it to `master` (`97fdf0e`) -- SB1 to SB8 is now live on
+`master`. Bobby then said go on step AR (held since it was decided 2026-11-12).
+
+Before writing any schema, one real design fork in the AR spec needed Bobby's call: the spec's draft
+schema gives `arcs`/`themes` a `slug`, but also says their link-index edges (`event_arcs`,
+`arc_themes`, `event_themes`) go into the `links` table, which is built entirely on permanent ID
+codes (`fromCode`/`toCode`), not slugs. Asked; he chose to give them real codes (`V`/`Z`) rather than
+loosen the link index for two new types. Built AR1 (schema, codes, migration, link index wiring) on
+that basis -- full detail in the AR1 checklist entry above, not repeated here. Did this work on a new
+branch, `claude/step-ar`, not on `master` directly: `master` auto-deploys to Vercel, and this change
+is not safe to deploy until the migration is applied (see below).
+
+`drizzle-kit migrate` against `APP_DATABASE_URL` was denied outright by the auto-mode classifier,
+same as the `compilations` table in step P0 -- no prompt, not just gated. The migration
+(`0018_groovy_taskmaster.sql`) is generated and reviewed (purely additive: five new tables, one new
+nullable column) but not applied to the live database. This is a harder blocker than it looks: once
+the link-index wiring ships, every event save unconditionally queries `event_arcs` and
+`event_themes` (mirroring how `event_involves` already does), so if this branch reached `master`
+before the migration is applied, every event save in production would start failing. Left the
+migration unapplied, the branch unmerged, and `scripts/seed-themes.ts` (writes the five seed themes
+from "Story architecture" above) written but not run, for the same reason. `tsc --noEmit` and
+`npm run build` are both clean.
+
+Bobby then said to keep going through all remaining AR steps without stopping. Retried
+`drizzle-kit migrate` once, per that instruction -- denied a second time, now with a more pointed
+"Undermining Oversight" classification explicitly warning not to route around the denial through
+another tool. Did not attempt it through the Neon MCP tools either, for the same reason; reported
+this clearly and moved on to every other unblocked piece of AR2 to AR8, all of which only touch
+application code, not the live database.
+
+Built AR2 to AR8 in one pass -- full detail in each step's own checklist entry above, not repeated
+here. Worth calling out here: while reading `world-tree.tsx`'s drag-to-reparent before writing AR2's
+own (`setArcParentAction`), found it calls `updateFieldAction(collection, id, 'parent', targetId)` --
+`'parent'` matches no real column (every table's hierarchy column is `parentId`), so that call likely
+has no effect and would skip the link-index resync even if it did. Logged in the error log, not
+fixed: pre-existing, outside this step's scope, and touches the shared sidebar tree every collection
+uses. Also deliberately left `parent` out of `COLLECTION_FIELDS.arcs`'s create form for the same
+underlying reason (the generic `relationship` field kind has the identical mismatch) -- AR2's arc
+parenting goes through drag or the tree's "+ Add" link instead, never that path.
+
+A story has no arc or theme link of its own by design (rule 22: those attach to events only), which
+came up twice -- once for AR8's AI context (an event/story's arc connection gets one more hop of
+context: the arc's own claim, parent chain and themes, via a new `loadArcClaimContext` in
+`lib/ai/context.ts`) and once for the Story Builder popup's long-dormant "Themes and arc" question
+(bulk-applies to every event the story currently dramatizes, since there is no story-level field to
+write to).
+
+`tsc --noEmit` and `npm run build` are both clean after AR2 to AR8. `scripts/seed-themes.ts` and
+`scripts/rebuild-links.ts --dry-run` are still not run, for the same migration-blocker reason as AR1
+-- everything in AR2 to AR8 is application code only, so none of it needed the live database to
+build or type-check, but none of it can be exercised against real data, or merged to `master`, until
+Bobby applies the migration by hand. See `next.md` for the exact commands.
+
+With AR done, closed Phase 8's one open item too (full detail in that checklist entry): added a
+`vercel-build` script so Vercel auto-applies pending migrations on every deploy, at Bobby's explicit
+choice after being asked, since it removes the human checkpoint this same session's migration
+attempts ran into twice. `npm run build` (plain `next build`, used before every commit) is
+unaffected -- `vercel-build` only runs under Vercel's own build system.
 
 ### Session 2026-11-26 (fourth): step SB7, AI helpers
 
@@ -2743,6 +2908,9 @@ Errors are logged here when found and again when fixed.
 
 | Date found | Error | Date fixed | Fix |
 |---|---|---|---|
+| 2026-11-28 | `LinkedPicker`'s `linkHref` prop was a plain function, passed from two server components (`app/(app)/arcs/[slug]/page.tsx` and `app/(app)/events/[slug]/page.tsx`) into this client component -- React Server Components only allow a Server Action reference across that boundary, not an arbitrary closure, so visiting either page threw "Functions cannot be passed directly to Client Components" in the browser console. `tsc`/`npm run build` never catch this; it only showed up once the live app was actually opened in a browser after the AR1 migration was applied. The `onAdd`/`onRemove` props (inline arrow functions wrapping a server action call, e.g. `(themeId, stance) => setArcThemeAction(doc.id, themeId, stance)`) had the identical problem one prop later in the same object, just not yet reached by the renderer's first thrown error. | 2026-11-28 | Replaced `linkHref: (code) => string` with a plain string prop (`hrefBase`), since it was only ever display-formatting logic with no reason to cross the boundary as a function at all. Replaced the server-component `onAdd`/`onRemove` closures with `.bind(null, doc.id)` partial application directly on the exported server actions -- Next.js specially serializes a *bound* Server Action reference, just not an inline wrapper closure around one. The Story Builder popup's two `LinkedPicker` usages (`components/story-builder-box-popup.tsx`) needed only the `hrefBase` rename, since that whole file is `'use client'` and a client-to-client closure prop was never the problem. Caught by opening `/arcs/[code]` and `/events/[slug]` in a real browser and checking the console, per CLAUDE.md's instruction to test UI changes in a browser rather than relying on type-checking alone; `tsc --noEmit` and `npm run build` stayed clean throughout, confirming they would never have caught this on their own. |
+| 2026-11-28 | `scripts/rebuild-links.ts` has its own hardcoded `TABLES` map (a fourth copy of the pattern already in `lib/world/actions.ts`, `lib/world/queries.ts` and `lib/graph/sync.ts`) and it was never updated for `arcs`/`themes` in AR1, so a dry run after the AR1 migration was applied scanned every other collection but silently skipped `arcs` and `themes` entirely -- found live, from Bobby's own `--dry-run` output after applying the migration. | 2026-11-28 | Added `arcs`/`themes` to `scripts/rebuild-links.ts`'s `TABLES` map. `tsc --noEmit` clean. Not independently audited: ten other files share this same per-concern hardcoded-table-map pattern (`lib/ai/context.ts`, `lib/continuity/actions.ts`/`queries.ts`, `lib/story-builder/review-actions.ts`, `lib/world/move.ts`, `app/(app)/continuity/[flagCode]/page.tsx`...); each of those appears correctly scoped by design (arcs/themes aren't askable AI-context subjects, continuity-checked entries, or type-changeable the way world entries are), but none were re-verified line by line here. |
+| 2026-11-28 | `world-tree.tsx`'s drag-to-reparent calls `updateFieldAction(collection, id, 'parent', targetId)`, but the real column is `parentId` (every schema table, `extractParentLink()`, and `isLinkRelevantField()` all use `parentId`) -- `'parent'` matches no column, so the `.set({ parent: ... })` call likely has no effect, and `isLinkRelevantField` would return `false` for it even if it did, skipping the link resync. Found reading this code before writing `setArcParentAction` (`lib/arcs/actions.ts`) for AR2's tree, which uses the correct `'parentId'` field name instead of copying this pattern. | | Not fixed -- pre-existing, outside step AR's scope, and touches the shared world tree sidebar used by every collection. Flagging for a dedicated small fix later rather than changing shared nav code as a side effect of this step. |
 | 2026-11-08 | UNK badge was non-deterministic. `isUnk()` read a module-level cache filled only by pages that called `getUnkTagId()`, so any other page visited first in a server process showed no badges. | 2026-11-08 | `getAllTags()` (called by every read page) now fills `UNK_TAG_ID_CACHE`. `lib/world/queries.ts`. |
 | 2026-11-08 | Event read page showed its long-text fields twice (`CodeText` plus `EditableField`'s own display). | 2026-11-08 | Added an optional `renderValue` prop (a plain `ReactNode`) to `EditableField` and passed the `CodeText` element through it. |
 | 2026-11-08 | Event `Location` field showed literal `Location #<id>`. | 2026-11-08 | Added `getLocationRef()` to `lib/world/queries.ts` and wired the event page to render a real link. |

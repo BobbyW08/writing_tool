@@ -27,6 +27,8 @@ const SMALL_LINKS = [
   { label: 'Languages', href: '/languages' },
   { label: 'Manuscript', href: '/compilations' },
   { label: 'Ideas', href: '/stories' },
+  { label: 'Arcs', href: '/arcs' },
+  { label: 'Themes', href: '/themes' },
 ] as const
 
 function entryHref(item: { collection: string; code: string }) {
