@@ -1,8 +1,8 @@
 // The one function every AI call in the app goes through (step S4 decision 8). Reads the model
-// for the task from ai_settings, calls it through the Vercel AI SDK and the @ai-sdk/anthropic
-// provider, and returns parsed, schema-checked output. Never prints the key.
+// for the task from ai_settings, calls it through the Vercel AI SDK and the pinned Anthropic
+// provider (./provider), and returns parsed, schema-checked output. Never prints the key.
 
-import { anthropic } from '@ai-sdk/anthropic'
+import { anthropic, checkAnthropicKey } from './provider'
 import { generateText, Output } from 'ai'
 import type { z } from 'zod'
 import { getModelForTask } from './settings'
@@ -22,7 +22,7 @@ export type AskAiResult<S extends z.ZodType> = {
 }
 
 export async function askAI<S extends z.ZodType>(input: AskAiInput<S>): Promise<AskAiResult<S>> {
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set')
+  checkAnthropicKey()
   const model = await getModelForTask(input.task)
 
   const { output, usage } = await generateText({
