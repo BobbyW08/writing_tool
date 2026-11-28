@@ -96,9 +96,11 @@ local is the working tree's uncommitted changes below.
 - UX6b (Timeline tab on entry pages, board 10) done 2026-11-23: see the Step UX checklist and the
   working-log entry for that date. UX1 to UX6b -- the full authorized scope -- is now closed.
 
-**Not started:** Story Builder canvas (step SB, designed 2026-11-21), story architecture (step AR,
-decided 2026-11-12 and held), Phase 9, and switching from dev schema push to migrations before
-deploy.
+**Not started:** Phase 9, and switching from dev schema push to migrations before deploy.
+
+Story Builder canvas (step SB) is done and merged. Story architecture (step AR, decided 2026-11-12)
+is authorized and under way: AR1 (schema, codes, migration, link index) is done but not yet safe to
+merge -- see the AR1 checklist entry for the migration-apply blocker. AR2 to AR8 (frontend) are next.
 
 **Documentation:** exactly three files. The old the old build guide (see Working log), `SESSION.md` and
 the "Writing Studio and AI layer" section were folded into this plan. Their last committed text is in git history
@@ -1436,19 +1438,50 @@ events.scope  nullable text: 'large' or 'small', set by the user
 
 Every one of these gets its edges added to `lib/graph/extract.ts`.
 
-**Frontend**
-- [ ] Arcs index and tree view (era, arc, story nested and collapsible, Add new at each level).
-- [ ] Arc detail page: title, claim, parent, children, linked themes with stance, and its events in order. Edit in place.
-- [ ] Event edit view: optional arc picker with a role, theme picker with a polarity, and a scope selector.
-- [ ] Themes page: each theme beside its inverse with the events and arcs linked to each side.
-- [ ] Motif entry type in the normal entry pages and the sidebar filter.
-- [ ] Sidebar filter accepts arcs and themes. Selecting one filters the timeline to its events.
-- [ ] Theme timeline strip: events marked by polarity for the selected theme.
-- [ ] Coverage view (flags only): orphan stories and events, eras missing a large or a small event, arcs with no claim, themes with no inverse and no events.
-- [ ] Motif trace: every event a motif appears in, grouped by era and arc.
-- [ ] AI context: when an event or story belongs to an arc, include the arc's claim, parent chain and
+Built in steps AR1 to AR8, the same cadence as the Story Builder canvas (SB1 to SB8). Bobby said go
+2026-11-28.
+
+- [x] **AR1.** Schema, codes, migration, link index wiring. Done 2026-11-28. `arcs` and `themes`
+      reuse `worldSharedCols()` (not the spec's original slug-only draft above) and get real codes --
+      `V` and `Z` -- decided with Bobby this session: the spec already says their links go in the
+      link index (hard rule 14), and the link index is built entirely on codes (`fromCode`/`toCode`),
+      not slugs, so giving them codes reuses every existing mechanism (`resolveCode`, `codeForId`,
+      the generic `parentId` hierarchy, the generic entry page, UNK/gap tracking) rather than
+      loosening a foundational, never-hand-edited table for two new types. `arcs.parentArcId` from
+      the draft schema above became the generic `parentId` for the same reason -- the "parent" link
+      extractor is already generic per-collection, so era-contains-arc-contains-story gets that
+      machinery for free. Motifs need no schema at all: a motif is a `lore` entry with
+      `category = 'motif'`, already a normal coded, linkable `entryCollection`
+      (`event_involves`/`beat_involves` already accept it), so "linked through the existing event
+      involves links" is already true today -- AR6 below is pure frontend surfacing, no backend work.
+      Added: `arcs`, `themes`, `event_arcs`, `arc_themes`, `event_themes` tables and `events.scope`
+      (migration `0018_groovy_taskmaster.sql`, generated clean, no rename-ambiguity TTY prompt since
+      it only adds); `V`/`Z` in `lib/codes.ts` and the CLAUDE.md ID code table; `arcs`/`themes`
+      registered in the three existing generic table maps (`lib/world/actions.ts`,
+      `lib/world/queries.ts`, `lib/graph/sync.ts`) so the generic `createEntityAction`/
+      `updateFieldAction`/entry-page/UNK/gap-tracking machinery picks them up for free, same as
+      every other coded collection; `event_arcs`/`arc_themes`/`event_themes` link-index extractors
+      (role/stance/polarity carried in the link row's `fieldName`) wired into `computeOwnedLinks`;
+      `claim`/`question` added to `TEXT_FIELDS` so a code typed in either gets indexed as a mention;
+      `arc`/`arcTheme`/`eventTheme` display labels in `lib/graph/labels.ts`; `scripts/seed-themes.ts`
+      written (upserts the five seed themes below by name, wires `inverseThemeId` both ways) but not
+      yet run. `tsc --noEmit` and `npm run build` both clean. **Blocked, not yet safe to merge:**
+      `drizzle-kit migrate` against `APP_DATABASE_URL` was denied outright by the auto-mode
+      classifier (same as the `compilations` table in step P0) -- the migration is generated but not
+      applied to the live database. Until Bobby applies it by hand, every event save would try to
+      `SELECT` from `event_arcs`/`event_themes`, tables that do not exist yet in the live database,
+      and fail -- so this branch (`claude/step-ar`) must not be merged to `master` (which auto-
+      deploys) until the migration is confirmed applied. `rebuild-links.ts` and `seed-themes.ts` are
+      written but not run for the same reason.
+- [ ] **AR2.** Arcs index and tree view (era, arc, story nested and collapsible, Add new at each level).
+- [ ] **AR3.** Arc detail page: title, claim, parent, children, linked themes with stance, and its events in order. Edit in place.
+- [ ] **AR4.** Event edit view: optional arc picker with a role, theme picker with a polarity, and a scope selector.
+- [ ] **AR5.** Themes page: each theme beside its inverse with the events and arcs linked to each side. Apply `scripts/seed-themes.ts` as part of this step.
+- [ ] **AR6.** Motif entry type in the normal entry pages and the sidebar filter (a `lore` entry with `category = 'motif'`, see AR1 -- no new backend work). Sidebar filter accepts arcs and themes too, selecting one filters the timeline to its events. Theme timeline strip: events marked by polarity for the selected theme. Motif trace: every event a motif appears in, grouped by era and arc.
+- [ ] **AR7.** Coverage view (flags only): orphan stories and events, eras missing a large or a small event, arcs with no claim, themes with no inverse and no events.
+- [ ] **AR8.** AI context: when an event or story belongs to an arc, include the arc's claim, parent chain and
       themes with polarity. Any arc, theme or scope link the AI proposes applies only after Bobby accepts it.
-- [ ] Story Builder popup: turn on the "Themes and arc" question.
+      Story Builder popup: turn on the "Themes and arc" question.
 
 ---
 ## Step P0: audit, verify, commit and push what is built
@@ -1856,8 +1889,8 @@ canvas". AR is "Story architecture". G, W, U and P0 have their own sections.
 | 10 | **UX0** | Fix the five browser-checklist defects. Done 2026-11-21 |
 | 11 | S4 to S7 | AI foundation, beats, Ask AI and prompts menu, backward check and Draft-vs-Locked priority split all done 2026-11-21 |
 | 12 | UX1 to UX6b | Start flow and page redesign (home launcher, type page, stories, review, editor, entry header, entry timeline tab). All done -- UX1, UX2, UX3, UX5 and UX6 on 2026-11-21, UX4 and UX6b on 2026-11-23 |
-| 13 | SB | Story Builder canvas (SB1 to SB8). Replaces the vertical beats lane as the visual home for beats. SB1 to SB8 done, SB8 live-verified and Gate SB checked off 2026-11-27 (two bugs found and fixed same session: keyboard-move drift, and Fit View's `minZoom` clamp). **Next: commit and push, then ask Bobby whether to open a PR to master; step AR is held until he says go** |
-| 14 | AR | Arcs, themes, motifs. Held until Bobby says go |
+| 13 | SB | Story Builder canvas (SB1 to SB8). Replaces the vertical beats lane as the visual home for beats. SB1 to SB8 done, SB8 live-verified and Gate SB checked off 2026-11-27 (two bugs found and fixed same session: keyboard-move drift, and Fit View's `minZoom` clamp). Merged to `master` via PR #1 2026-11-28. **Next: step AR is held until Bobby says go** |
+| 14 | AR | Arcs, themes, motifs. Bobby said go 2026-11-28. AR1 (schema, codes, migration, link index) done on branch `claude/step-ar`, blocked on Bobby applying migration `0018_groovy_taskmaster.sql` by hand before it is safe to merge. AR2 to AR8 next |
 | 15 | Phase 9 | Cartographer studio design. Only after every item above is closed |
 
 Items 1 to 10 stay in this order. Bobby may reorder items 11 to 14. SB1 to SB5 only need the link index (done)
@@ -2194,6 +2227,34 @@ not repeated here). All test placements, the one test idea box, and E60's moment
 exists for deleting a beat, and the `links` table had no rows referencing it, so a plain delete was
 safe). `npx tsc --noEmit`, `npm run build`, and a `rebuild-links.ts --dry-run` all clean after
 cleanup, matching pre-session record counts, including after the `minZoom` fix. Gate SB checked off.
+
+### Session 2026-11-28: SB merged, step AR authorized, AR1 built
+
+Resumed on this machine, confirmed `master` and `claude/writing-drives-world` had no divergence to
+reconcile (same history as the prior session's pull). Committed the SB8 fixes (`1be5180`), pushed,
+opened PR #1, and at Bobby's direction merged it to `master` (`97fdf0e`) -- SB1 to SB8 is now live on
+`master`. Bobby then said go on step AR (held since it was decided 2026-11-12).
+
+Before writing any schema, one real design fork in the AR spec needed Bobby's call: the spec's draft
+schema gives `arcs`/`themes` a `slug`, but also says their link-index edges (`event_arcs`,
+`arc_themes`, `event_themes`) go into the `links` table, which is built entirely on permanent ID
+codes (`fromCode`/`toCode`), not slugs. Asked; he chose to give them real codes (`V`/`Z`) rather than
+loosen the link index for two new types. Built AR1 (schema, codes, migration, link index wiring) on
+that basis -- full detail in the AR1 checklist entry above, not repeated here. Did this work on a new
+branch, `claude/step-ar`, not on `master` directly: `master` auto-deploys to Vercel, and this change
+is not safe to deploy until the migration is applied (see below).
+
+`drizzle-kit migrate` against `APP_DATABASE_URL` was denied outright by the auto-mode classifier,
+same as the `compilations` table in step P0 -- no prompt, not just gated. The migration
+(`0018_groovy_taskmaster.sql`) is generated and reviewed (purely additive: five new tables, one new
+nullable column) but not applied to the live database. This is a harder blocker than it looks: once
+the link-index wiring ships, every event save unconditionally queries `event_arcs` and
+`event_themes` (mirroring how `event_involves` already does), so if this branch reached `master`
+before the migration is applied, every event save in production would start failing. Left the
+migration unapplied, the branch unmerged, and `scripts/seed-themes.ts` (writes the five seed themes
+from "Story architecture" above) written but not run, for the same reason. `tsc --noEmit` and
+`npm run build` are both clean. Next: Bobby applies the migration by hand (same pattern as every
+prior migration this classifier has blocked), then AR2 (Arcs index and tree view) can start.
 
 ### Session 2026-11-26 (fourth): step SB7, AI helpers
 

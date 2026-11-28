@@ -146,6 +146,8 @@ export const events = pgTable('events', {
   eventType: text('event_type'), // celestial | political | battle | discovery | death | birth | journey | other
   importance: text('importance').notNull().default('normal'), // minor | normal | important
   lane: integer('lane').notNull().default(0), // 0-10, parallel timeline lanes
+  // New, step AR: set by the user, never inferred. Coverage view flags events with neither.
+  scope: text('scope'), // large | small | null
 }, (t) => [
   index('events_code_idx').on(t.code),
   index('events_start_year_idx').on(t.startYear),
@@ -261,6 +263,71 @@ export const beatInvolves = pgTable('beat_involves', {
   unique().on(t.beatId, t.entryCollection, t.entryId),
   index('beat_involves_beat_idx').on(t.beatId),
   index('beat_involves_entry_idx').on(t.entryCollection, t.entryId),
+])
+
+// ─── Story architecture (step AR: arcs, themes and motifs; codes V and Z) ────
+// See traveler-wiki-build-plan.md "Story architecture (step AR)". Era, arc and story are all rows
+// in one `arcs` tree (the `scale` column), reusing the generic `parentId` hierarchy every other
+// world type already has (hard rule 15's "parent" link extractor is generic, not per-collection).
+// A motif is a `lore` entry with `category = 'motif'` (traced through the existing event
+// `involves` links), so it needs no table of its own. Arcs and themes use worldSharedCols, not the
+// plan's original slug-only draft, so they get a real code: the plan specified their edges go in
+// the link index (hard rule 14), which is built entirely on codes, not slugs (decided with Bobby
+// 2026-11-28).
+
+export const arcs = pgTable('arcs', {
+  ...worldSharedCols(),
+  scale: text('scale').notNull().default('arc'), // era | arc | story
+  claim: text('claim'),
+  sortOrder: integer('sort_order').default(0),
+}, (t) => [
+  index('arcs_code_idx').on(t.code),
+  index('arcs_parent_idx').on(t.parentId),
+])
+
+export const themes = pgTable('themes', {
+  ...worldSharedCols(),
+  question: text('question'),
+  strand: text('strand').notNull().default('custom'), // development | decency | pressure | custom
+  inverseThemeId: integer('inverse_theme_id'), // set on both rows of a pair; null for pressure themes
+}, (t) => [
+  index('themes_code_idx').on(t.code),
+])
+
+// Many-to-many: an event's role in an arc's claim.
+export const eventArcs = pgTable('event_arcs', {
+  id: serial('id').primaryKey(),
+  eventId: integer('event_id').notNull(),
+  arcId: integer('arc_id').notNull(),
+  role: text('role').notNull().default('setup'), // setup | pressure | choice | cost | echo | turn
+}, (t) => [
+  unique().on(t.eventId, t.arcId),
+  index('event_arcs_event_idx').on(t.eventId),
+  index('event_arcs_arc_idx').on(t.arcId),
+])
+
+// Many-to-many: which side of a theme's question an arc argues.
+export const arcThemes = pgTable('arc_themes', {
+  id: serial('id').primaryKey(),
+  arcId: integer('arc_id').notNull(),
+  themeId: integer('theme_id').notNull(),
+  stance: text('stance').notNull().default('expresses'), // expresses | inverts | unresolved
+}, (t) => [
+  unique().on(t.arcId, t.themeId),
+  index('arc_themes_arc_idx').on(t.arcId),
+  index('arc_themes_theme_idx').on(t.themeId),
+])
+
+// Many-to-many: which side of a theme's question an event's beat argues.
+export const eventThemes = pgTable('event_themes', {
+  id: serial('id').primaryKey(),
+  eventId: integer('event_id').notNull(),
+  themeId: integer('theme_id').notNull(),
+  polarity: text('polarity').notNull().default('expresses'), // expresses | inverts | unresolved
+}, (t) => [
+  unique().on(t.eventId, t.themeId),
+  index('event_themes_event_idx').on(t.eventId),
+  index('event_themes_theme_idx').on(t.themeId),
 ])
 
 // ─── Writing ─────────────────────────────────────────────────────────────────

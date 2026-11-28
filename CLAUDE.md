@@ -83,6 +83,8 @@ status or session file.
 | D | `boards` | Saved node maps, trees, story maps, whiteboards (step W5) and Story Builder canvases (step SB) |
 | N | `tables` | Interactive tables (step W6) |
 | A | `compilations` | Reserved for Phase 7 |
+| V | `arcs` | Era, arc and story scales, one tree (step AR) |
+| Z | `themes` | A question with an inverse (step AR) |
 | X | `relationships` | A link between two entries |
 | Q | `continuity-flags` | A continuity question or notice |
 | T | `tags` | A tag (UNK is built in, and so is AI suggested) |

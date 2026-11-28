@@ -32,6 +32,8 @@ const WORLD_TABLE_MAP: Record<string, AnyTable> = {
   tables: schema.tables as unknown as AnyTable,
   compilations: schema.compilations as unknown as AnyTable,
   beats: schema.beats as unknown as AnyTable,
+  arcs: schema.arcs as unknown as AnyTable,
+  themes: schema.themes as unknown as AnyTable,
 }
 
 function getTable(collection: string) {

@@ -7,49 +7,54 @@ file with the instructions for whatever comes after. The repo keeps exactly thre
 
 ## What happened in the session right before this one
 
-Resumed on a different machine from the one that built SB1-SB8. Pulled the latest commit from
-GitHub (`fc4ac5d`, SB8 polish) -- same history as the other laptop, nothing to reconcile. This
-machine had a real `.env.local`, so SB8's live-verification (owed since the previous session had no
-env values) finally ran, and **Gate SB is now checked off**. Full detail is in the SB8 checklist
-entry and the second 2026-11-27 working log entry in `traveler-wiki-build-plan.md`.
+SB1 to SB8 merged to `master` via PR #1 (Bobby had me open it for review, then asked to merge it).
+Bobby then said go on step AR (arcs, themes, motifs -- held since it was decided 2026-11-12).
 
-Two real bugs turned up live-verifying SB8, both found and fixed the same session:
+Built AR1 (schema, codes, migration, link index wiring) on a new branch, `claude/step-ar` -- not on
+`master`, since `master` auto-deploys to Vercel and this change is not safe to deploy yet (see
+below). Full detail is in the AR1 checklist entry in `traveler-wiki-build-plan.md`'s "Story
+architecture" section. Short version: `arcs` and `themes` got real codes (`V`/`Z`), not the plan's
+original slug-only draft -- confirmed with Bobby, since the plan already says their edges go in the
+link index, which is built entirely on codes. Motifs needed no new schema at all (a motif is just a
+`lore` entry with `category = 'motif'`, already a normal linkable collection). `tsc --noEmit` and
+`npm run build` are both clean.
 
-1. **Fit View silently failed on a realistic spread.** `minZoom={0.2}` in
-   `components/story-builder-canvas.tsx` clamped how far Fit View could zoom out, so any two boxes
-   more than ~27 years apart (at `YEAR_WIDTH = 160`) ended up entirely off-screen. Asked Bobby how to
-   handle it; he chose to lower `minZoom` rather than remove it. Now `0.002` (covers the real
-   `events`/`stories` year range, roughly 0 to 2000, with room to spare). Re-verified live on the
-   original failing spread and on a near-maximum ~2000-year spread.
-2. **Keyboard-move drift.** Arrow nudges were moving selected boxes 165px/25px instead of 160px/20px,
-   because React Flow's own built-in keyboard accessibility nudge (default 5px) was stacking with the
-   app's own handler. Fixed with `disableKeyboardA11y` on `<ReactFlow>`; re-verified live at exactly
-   the intended step afterward.
+## Blocker: the migration is not applied yet
 
-N and the narrow-screen drawer held up exactly as built. All test data from the verification pass
-was cleaned up afterward (reverted via direct SQL, confirmed with a `rebuild-links.ts --dry-run`
-matching pre-session counts both before and after the `minZoom` fix). `tsc --noEmit` and `npm run
-build` are both clean. Nothing was committed or pushed yet -- that's this session's job below.
+`drizzle-kit migrate` against `APP_DATABASE_URL` was denied outright by the auto-mode classifier
+(same as the `compilations` table back in step P0 -- no prompt, just a flat denial). The migration
+file is generated and reviewed: `db/migrations/0018_groovy_taskmaster.sql`, purely additive (five
+new tables -- `arcs`, `themes`, `event_arcs`, `arc_themes`, `event_themes` -- plus one new nullable
+column, `events.scope`). It has NOT been run against the real database.
 
-## Do this first: commit, push, and ask about a PR
+This matters more than a normal pending migration: once this branch's code ships, every event save
+unconditionally queries `event_arcs` and `event_themes` (mirroring how `event_involves` already
+works), so if `claude/step-ar` reached `master` before the migration is applied, every event save in
+production would start failing immediately.
 
-1. Commit this session's changes on `claude/writing-drives-world`: the two SB8 fixes
-   (`disableKeyboardA11y`, `minZoom={0.002}`) in `components/story-builder-canvas.tsx`, and the
-   `traveler-wiki-build-plan.md`/`next.md` updates. Group into one or more commits as makes sense;
-   either way the commit message(s) should name both fixes.
-2. Push the branch to `origin/claude/writing-drives-world`.
-3. Ask Bobby whether to open a PR to `master` now that SB1-SB8 is fully live-verified and gated, or
-   wait. Do not open one without him saying so.
+**Bobby, by hand (PowerShell, `C:\dev\writing_tool`, branch `claude/step-ar` checked out):**
+```
+node --env-file=.env.local node_modules/drizzle-kit/bin.cjs migrate --config=drizzle.app.config.ts
+```
+Then run the seed script once, to load the five seed themes (Development/Stagnation,
+Decency/Cruelty-or-expedience, and the three inverse-less pressure themes: Hunger, Restriction,
+Belonging):
+```
+npx tsx --env-file=.env.local scripts/seed-themes.ts
+```
 
-## After that
+## Do this first, once the migration is confirmed applied
 
-Step AR (arcs, themes, motifs) is the next item in "Build order", but it is explicitly **held until
-Bobby says go**. Ask him before starting anything new -- do not assume AR is authorized just because
-it is next in the table.
+1. Run `scripts/rebuild-links.ts` as a dry run and confirm it doesn't error and the counts make
+   sense (it was not run this session, for the same reason the migration wasn't).
+2. Start **AR2**: the Arcs index and tree view (era, arc, story nested and collapsible, with Add new
+   at each level). See the "Story architecture" section's checklist (AR2 to AR8) and its "Frontend"
+   spec text for the full detail on every remaining step.
 
 ## Do not
 
-Do not touch the AI helpers panel, the Review writing/Review facts/What happens next/Ask AI anything
-flows, or the ghost-box idea-generation flow -- none of that was touched this session and none of it
-needs re-verifying. Do not touch `app/(app)/layout.tsx`'s nav rail -- same as every SB session, that
-is step UX's job.
+Do not touch anything SB, S, or UX-related -- all closed and merged. Do not start AR2 (or any other
+AR frontend step) before the migration above is confirmed applied -- the arcs/themes tables will not
+exist yet and every query against them will fail. Do not merge `claude/step-ar` into `master` until
+the migration is applied and at least AR1's own backend plumbing has been exercised against the real
+database once (create an arc, create a theme, confirm `rebuild-links.ts` includes their edges).
