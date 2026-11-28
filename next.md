@@ -39,52 +39,46 @@ filename is different from this repo's).
 `tsc --noEmit` and `npm run build` are both clean. Everything above is committed on `claude/step-ar`
 and pushed, but **not merged to `master`** -- see the blocker below.
 
-## Blocker: the AR1 migration is still not applied
+## The AR1 migration is now applied -- verification is done
 
-Unchanged from the prior session. `drizzle-kit migrate` against `APP_DATABASE_URL` was denied
-outright by the auto-mode classifier twice this session (the second time specifically as
-"Undermining Oversight," which explicitly warns against routing around it through another tool --
-so the Neon MCP tools were not tried either). The migration file is generated and reviewed:
-`db/migrations/0018_groovy_taskmaster.sql`, purely additive (`arcs`, `themes`, `event_arcs`,
-`arc_themes`, `event_themes` tables, plus the nullable `events.scope` column). It has NOT been run
-against the real database.
+Bobby applied `db/migrations/0018_groovy_taskmaster.sql` by hand this session (the agent is still
+blocked from running `drizzle-kit migrate` against `APP_DATABASE_URL` itself -- denied twice,
+second time as "Undermining Oversight"). The seed script loaded the 7 seed themes (Development/
+Stagnation and Decency/Cruelty-or-expedience, each pair cross-linked by `inverseThemeId`, plus the
+3 inverse-less pressure themes: Hunger, Restriction, Belonging).
 
-This matters more than a normal pending migration: every event save now unconditionally queries
-`event_arcs` and `event_themes` (mirroring how `event_involves` already works), so if
-`claude/step-ar` reached `master` before the migration is applied, every event save in production
-would start failing immediately. The new `vercel-build` script makes this safer going forward (once
-this branch is merged, future deploys apply pending migrations automatically) but does not help for
-*this* merge, since the migration needs to be applied before or as part of getting this branch onto
-`master` in the first place.
+After that, two more real things turned up and got fixed on `claude/step-ar` (both logged in the
+plan's error log, dated 2026-11-28):
 
-**Bobby, by hand (PowerShell, `C:\dev\writing_tool`, branch `claude/step-ar` checked out):**
-```
-node --env-file=.env.local node_modules/drizzle-kit/bin.cjs migrate --config=drizzle.app.config.ts
-```
-Then run the seed script once, to load the five seed themes (Development/Stagnation,
-Decency/Cruelty-or-expedience, and the three inverse-less pressure themes: Hunger, Restriction,
-Belonging):
-```
-npx tsx --env-file=.env.local scripts/seed-themes.ts
-```
-(Both `db:migrate` and `scripts/seed-themes.ts` also now work via the plain `npm run db:migrate`
-command, now that its missing `--config` flag is fixed -- either form is fine.)
+1. `scripts/rebuild-links.ts` had its own hardcoded table map that AR1 never added `arcs`/`themes`
+   to, so a dry run silently skipped them. Fixed -- both now show up in a dry run's per-collection
+   counts.
+2. `LinkedPicker` (used on the arc detail page, the event page, and the Story Builder popup) had a
+   React Server Components violation: two server-component callers passed it plain closures
+   (`linkHref`, and `onAdd`/`onRemove` wrapping a server action call), which RSC does not allow
+   across the server/client boundary. This never showed up in `tsc` or `npm run build` -- only in
+   the browser console, once the pages were actually opened after the migration was applied. Fixed
+   by replacing `linkHref` with a plain string (`hrefBase`) and the closures with `.bind(null, id)`
+   partial application directly on the server actions.
 
-## Do this first, once the migration is confirmed applied
+Both fixes were verified live: created a test era, linked it to an event (arc role + theme
+polarity + event Scope), confirmed `/arcs`, `/arcs/[code]`, `/themes`, `/arcs/coverage`, and the
+timeline's `?highlight=` all reflected it correctly and "What links here" showed the reverse edges
+-- then removed all of it and re-ran `rebuild-links.ts --dry-run`, which came back to the exact same
+counts as before the test (`arcs: 0`, `themes: 7`, 372 records, 71 links). `npm run build` is clean.
+Everything is committed and pushed to `claude/step-ar`.
 
-1. Run `scripts/rebuild-links.ts` as a dry run and confirm it doesn't error and the counts make
-   sense (it was not run this session, for the same reason the migration wasn't).
-2. Live-verify a slice of AR2 to AR8 against the real database: create an era/arc/story in the
-   `/arcs` tree, link an event to an arc and a theme, pair two themes on `/themes`, and confirm
-   `/arcs/coverage` and the master timeline's `?highlight=` both reflect it.
-3. Once that's clean, open a PR for `claude/step-ar` and merge it to `master` (same pattern as PR #1
-   for Story Builder) -- this is the first deploy that exercises the new `vercel-build` script too,
-   so watch that Vercel build log once to confirm the migration step runs and succeeds.
-4. Start Phase 9 (Cartographer Studio design pass) -- see its own checklist section in the plan, and
+## Do this first
+
+1. Open a PR for `claude/step-ar` and merge it to `master` (same pattern as PR #1 for Story
+   Builder). `master` auto-deploys to Vercel, and this is the first deploy that exercises the new
+   `vercel-build` script (runs `drizzle-kit migrate` before `next build`) -- watch that Vercel build
+   log once to confirm the migration step runs and succeeds, since the schema is already applied to
+   the real database and this step should be a no-op pass-through this time.
+2. Start Phase 9 (Cartographer Studio design pass) -- see its own checklist section in the plan, and
    read its "Before starting" list first.
 
 ## Do not
 
-Do not touch anything SB, S, UX, or AR1-to-AR8-related -- all done. Do not merge `claude/step-ar`
-into `master` until the migration is confirmed applied and at least a slice of AR2 to AR8 has been
-exercised against the real database (step 2 above). Do not start Phase 9 before that merge.
+Do not touch anything SB, S, UX, or AR1-to-AR8-related -- all done and live-verified. Do not start
+Phase 9 before `claude/step-ar` is merged to `master`.
