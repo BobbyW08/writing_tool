@@ -2096,6 +2096,130 @@ gets its own browser check (per `CLAUDE.md`), not just `tsc --noEmit` and `npm r
 - **Bulk change of type.** Not built by decision; listed only so it is not forgotten.
 
 ---
+## Phase 11: Entity pages, interview-assisted creation, and the Story board (added 2026-11-28)
+
+Merged from Bobby's design doc `2026-11-28-entity-redesign-design.md` (status there: draft, planning
+only, no code written). Scope: comes after Phase 10 (B1-B7) in `next.md`. Not stepped yet -- like
+AR before it, this is held until Bobby says go, at which point it gets its own step codes in
+`next.md`. Two independent tracks sharing one visual language and the existing `WorldTreeAside`
+sidebar unchanged on the left.
+
+**Why:** Bobby finds the Characters/Locations/Lore-style entry pages ugly (a long list of "Click to
+add" fields, no visual hierarchy) and dislikes filling them in by hand. He wants a calmer,
+illustrated, better-spaced look closer to Reedsy Studio's, an interview mode that proposes answers
+from free-form writing instead of requiring field-by-field entry, archetype/role templates
+selectable at creation, the Story page reshaped into a staged board, and a deeper question bank
+(Reedsy Studio, Storyloft's "core sheet," One Stop for Writers' thesaurus categories) curated and
+rewritten in our own words, never copied (hard rule 17).
+
+**Goals:** every field stays editable and reviewable, nothing AI-drafted lands without Bobby
+accepting it (hard rule 1); reuse the existing sheet/template, AI proposal, and board infrastructure
+(hard rule 10) instead of parallel systems; every character/location gets an archetype/kind that
+selects its question set, with Manual entry staying exactly as capable as today; Bobby can hide one
+question on one entry without changing the shared template; the Story page becomes a staged board
+without changing how beats/events are stored.
+
+**Non-goals:** no second template engine alongside `lib/sheets/templates.ts`; the AI never writes a
+field directly, interview mode only proposes into the existing `ai_proposals` queue; no editing of
+Reedsy's or One Stop's actual wording/branding, only the topic is borrowed, every question is
+rewritten; no in-app template editor this phase (only per-entry hide/add); does not touch or revive
+Phase 9 (Cartographer), does not build switchable themes (tracked separately under Phase 10's "Not
+scheduled").
+
+### Track A: entity record pages
+Characters, Locations, Cultures, Races, Languages, Lore, Items, Factions -- everything on the sheet
+system today.
+
+- **Templates stay in `lib/sheets/templates.ts`.** Already sections -> groups -> fields, answers
+  stored as `sheet:`-prefixed `details` keys; `SheetEditor`, typed-code links and
+  `buildAiContext` already read from `details`. Add one template variant per archetype/kind rather
+  than a new engine.
+- **Archetype/kind selection reuses existing columns.** `characters.role` and `locations.kind` are
+  already free-text and currently unused; constrain them to a known set in the UI (a select, not
+  free text) and use the value to pick the template variant. Multi-archetype tagging (a join table)
+  is a bigger schema question, raised separately if Bobby wants it later, not assumed now.
+- **Page layout:** a quick-facts strip at the top, separated from the long question sections;
+  archetype/kind badge and picker next to the title (changing it swaps which template sections
+  show -- answers under keys the new template doesn't use move to an "Other answers" fold, never
+  vanish); every sheet group gets an icon and a one-line hint under each question (our own wording);
+  "Add question"/"Add group"/"Add attribute" controls write into the same `details` free-attribute
+  mechanism `EntityFieldsEditor` already has, surfaced inline; a hide (x) on every question, stored
+  either as a new small column or a `hiddenSheetKeys` array in `details` (left to the builder: pick
+  whichever fits the existing `details` JSON shape best); the AI assist bar (`Ask AI`/`Prompts`)
+  stays and gains the interview entry point below.
+- **Add new entity flow:** "+ Add" (or "Change type") first asks for an archetype/kind, then
+  **Interview or Manual**. Manual is today's flow unchanged. Interview: a free-write box ("Tell me
+  about them/it in your own words") feeds a new `interview` `AiTask`, which reads the free-write
+  plus the chosen template's questions and proposes a batch (`detail`/`field` kind, same shape as
+  today) into the record's pending list -- reviewed and accepted/rejected one at a time, never
+  bulk-applied (hard rule 1), drawing its wording from new curated, our-own-words controlled-
+  vocabulary tables (traits, wounds, motivations) rather than inventing free-floating adjectives.
+  If the template has sections the free-write didn't touch, the AI asks short follow-up questions
+  (our own wording) for just those gaps; answering one produces another small proposal batch. The
+  record is real the moment it is created, with whatever has been accepted so far -- Bobby can stop
+  at any point.
+- **Template catalog:** each archetype template extends the existing sheet sections with 2-4
+  archetype-specific questions placed in the most relevant section. A "Quick take" section (Goal;
+  Want vs. Need; the Lie they believe; one-line Wound; voice notes; three mannerisms; two
+  contradictions; one recurring image) sits at the top of every character template, before the full
+  sheet, since it's what an interview free-write naturally fills first. Character roster:
+  Protagonist, Antihero, Antagonist, Villain, Mentor, Confidant, Supporting Character, Very
+  Important Person, plus both Proust Questionnaires (genuinely public domain, usable as-is -- the
+  one exception to "rewrite everything"). Locations: Planet, Continent, Country, City, Locale,
+  Biome, Landform, Landmark. Cultures/Races/Languages/Events map to Culture, Species, Language,
+  Historical Event. Factions: Government, Business/Institution. Items: Armor, Weapon. Lore: Magic,
+  Religion, Technology, Time, Food, Flora, Fauna, Sport, Trade, Transportation, plus four narrative-
+  device variants (next point). All wording original; only the category names are borrowed from
+  Reedsy's catalog (hard rule 17).
+- **Narrative devices (Theme, Conflict, Stakes & Consequences, Symbol, Foreshadowing, Trope), for
+  "the greater saga of Sero's multiple lifetimes":** Conflict, Stakes & Consequences, Foreshadowing
+  and Trope become new Lore (K) entries with `kind` set to the device type and their own sheet
+  template -- no schema change, Lore already models "a tagged, linked, freeform entry" well. Theme
+  is different: it extends the existing `themes` table from step AR (already a question with an
+  optional inverse) with Reedsy's deeper prompts (subtheme, statement of purpose, how it threads
+  through plot/conflict/character/symbol) as sheet-style detail questions, not a duplicate Lore
+  entry. **Resolved by Bobby (2026-11-28):** he writes multiple short stories under the same saga and
+  wants to track each story's own themes, not only an arc's -- `themes` currently links only to arcs
+  (`arc_themes`) and events (`event_themes`), so a new join table **`story_themes`**
+  (`storyId`, `themeId`, `stance`), the same shape as `arc_themes`/`event_themes`, lets a short story
+  carry its own theme(s) independent of whatever arc it sits under. One migration, following an
+  existing pattern exactly -- the only schema change this phase calls for so far.
+
+### Track B: the Story page as a board
+`/stories/[code]` keeps the World Tree on the left. The main panel becomes a board: one column per
+stage of the chosen plot structure (reusing `PLOT_TEMPLATES` -- Three Acts, Five Stages, Hero's
+Journey, Character-Driven Hero's Journey), each stage holding its beats as cards (reusing `beats`
+and `story-beats-lane.tsx`'s data, re-laid-out as a board instead of a single lane, under the
+existing `boards` (D) mechanism rather than a new board type). Opening a card is the existing Story
+Builder box-popup experience. Dragging a card between columns changes the beat's stage/order, never
+its underlying year (hard rule 3/18: a drag never carries two meanings at once).
+
+**Locking a story and surfacing concurrent stories, added 2026-11-28, resolved by Bobby:** he wants
+to lock a story as canon-complete on the timeline, then have other stories in the same years flag
+when they share a character (e.g. Sero in Story A, locked, years 10-20, and later Story B, years
+15-18 -- seeing that overlap matters for keeping the saga consistent). No new table for the lock:
+stories already carry `status` (`in_development`/`locked`), the same column and "Locked (canon)"
+badge/button entity pages already show -- this is that exact mechanism applied to `stories`.
+Overlap detection is a new read-only query, not new storage: `storyInvolves` already links a story
+to every character/location/etc. it touches, and every story has `startYear`/`endYear`, so a new
+query (`lib/stories.ts` or a sibling) finds, for a given story, every other story whose year range
+overlaps it and shares at least one character via `storyInvolves` -- surfaced as a small badge/panel
+on the Story board ("Sero is also in S14, years 15-18"), linking to that story. Meaningful mainly
+once a story is locked, since an idea-stage story's years are usually still provisional.
+
+### Left to the builder (not yet decided)
+- Exact column/table choice for per-entry hidden-question keys (new column vs. a reserved key in
+  `details`).
+- Exact wording for every new template question (this doc sets topic and shape only).
+- Exact shape of the controlled-vocabulary tables (traits/wounds/motivations) -- new small lookup
+  tables, seeded once, editable later.
+- Visual design tokens for the Reedsy-inspired look -- a separate, smaller pass once the structural
+  design is approved, possibly reusing/adapting the token system started (then shelved) in the old
+  Phase 9 notes, without reviving Phase 9's dark "Cartographer" look.
+- Whether "Add new entity" is a modal, a drawer, or a full page -- fit whatever `new/page.tsx`
+  pattern per collection already has.
+
+---
 ## Step G1: link index
 
 Needs Phase 3 done. Delivers the `links` collection and everything in "Link index" above.
