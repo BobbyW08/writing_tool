@@ -2360,6 +2360,49 @@ choice after being asked, since it removes the human checkpoint this same sessio
 attempts ran into twice. `npm run build` (plain `next build`, used before every commit) is
 unaffected -- `vercel-build` only runs under Vercel's own build system.
 
+### Session 2026-11-28 (continued): migration applied, AR merged, production promotion fixed
+
+Bobby applied `0018_groovy_taskmaster.sql` by hand and ran `scripts/seed-themes.ts` (7 themes
+loaded: the two inverse pairs plus the three pressure themes). That unblocked everything the prior
+entry left pending. `scripts/rebuild-links.ts --dry-run` ran next and turned up a real gap:
+`arcs`/`themes` were missing from its own hardcoded table map (a fourth, independent copy of the
+same table-map pattern already in `lib/world/actions.ts`, `lib/world/queries.ts` and
+`lib/graph/sync.ts`), so AR1 never updated it and the dry run silently skipped both collections.
+Fixed by adding them to the map; logged in the error log below.
+
+Opened the arc detail page and the event page in a real browser next (per CLAUDE.md's instruction
+to verify UI changes that way, not just by type-checking) and found a second real bug: `LinkedPicker`
+was receiving plain closures (`linkHref`, and `onAdd`/`onRemove` wrapping a server action call) from
+two server components, which React Server Components does not allow across the server/client
+boundary -- only a *bound* Server Action reference survives that crossing. `tsc --noEmit` and
+`npm run build` stayed clean through all of this; the error only ever showed up in the browser
+console. Fixed by replacing `linkHref` with a plain string prop (`hrefBase`) and the closures with
+`.bind(null, id)` directly on the exported server actions. Logged in the error log below.
+
+Verified both fixes live: created a throwaway test era, linked it to a real event with an arc role,
+a theme polarity, and the event's own Scope field, and confirmed `/arcs`, `/arcs/[code]`, `/themes`,
+`/arcs/coverage`, and the timeline's `?highlight=` all reflected it correctly, including the reverse
+edges in "What links here." Removed all of the test data afterward and re-ran
+`rebuild-links.ts --dry-run`, which came back to the exact same counts as before the test
+(`arcs: 0`, `themes: 7`, 372 records, 71 links) -- confirming the cleanup, and the delete-cascade
+logic for arcs/themes written in AR1, both worked correctly.
+
+Opened PR #2 and merged `claude/step-ar` into `master` (`6a4cf69`) at Bobby's explicit instruction.
+The merge commit's own Vercel deployment built and went `READY`, but checking the Vercel MCP tools
+afterward showed it never got promoted to production -- the production domains
+(`writingtool-xi.vercel.app`, `writingtool-bobby-washburns-projects.vercel.app`) were still serving
+a Nov 10 build (the Phase 3 closure commit), meaning the *previous* merge (PR #1, Story Builder) had
+the same problem and nobody had caught it. Calling Vercel's promote API on the new build failed
+(422 Unprocessable) both with and without an explicit `teamId` -- that endpoint rolls back to a
+deployment Vercel already built as production, it cannot retroactively promote one that wasn't, so
+there was nothing a tool call could fix. Bobby corrected the actual cause in the Vercel dashboard
+(a Git/production-branch setting) and redeployed by hand. Confirmed via the Vercel MCP tools
+afterward: production now points at `dpl_83PkP8fqBDFbxw5M2UXbfAqTGbof`, commit `6a4cf69`,
+`target: "production"`, `READY` -- so Story Builder and the full AR layer are both finally live, and
+the new `vercel-build` auto-migrate script has now run clean on an actual production build. Worth
+re-checking after the next merge in case auto-promotion is still not fully reliable for this
+project.
+
 ### Session 2026-11-26 (fourth): step SB7, AI helpers
 
 Built everything in the SB7 checklist entry above: the popup's AI helpers panel, canvas-level

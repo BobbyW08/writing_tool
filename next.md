@@ -68,17 +68,28 @@ timeline's `?highlight=` all reflected it correctly and "What links here" showed
 counts as before the test (`arcs: 0`, `themes: 7`, 372 records, 71 links). `npm run build` is clean.
 Everything is committed and pushed to `claude/step-ar`.
 
+## `claude/step-ar` is merged, and production is caught up
+
+PR #2 merged `claude/step-ar` into `master` (commit `6a4cf69`). The merge's own deployment built
+fine but Vercel did not auto-promote it to production -- checked via the Vercel MCP tools and
+confirmed the production domains (`writingtool-xi.vercel.app`,
+`writingtool-bobby-washburns-projects.vercel.app`) were still serving a Nov 10 build (Phase 3
+closure), meaning the *prior* merge (PR #1, Story Builder) never auto-promoted either. Calling
+Vercel's promote API on the un-promoted build failed (422) -- that endpoint rolls back to a
+deployment already built as production, it doesn't retroactively promote one that wasn't. Bobby
+fixed the actual cause in the Vercel dashboard (a Git/production-branch setting) and redeployed by
+hand. Confirmed via the Vercel MCP tools: the production domains now point at deployment
+`dpl_83PkP8fqBDFbxw5M2UXbfAqTGbof`, commit `6a4cf69`, `target: "production"`, state `READY` -- so
+production is finally serving Story Builder and the full AR layer, and the new `vercel-build`
+auto-migrate script ran clean on a real production build. Worth keeping an eye on after the next
+merge, in case auto-promotion is still not fully reliable for this project.
+
 ## Do this first
 
-1. Open a PR for `claude/step-ar` and merge it to `master` (same pattern as PR #1 for Story
-   Builder). `master` auto-deploys to Vercel, and this is the first deploy that exercises the new
-   `vercel-build` script (runs `drizzle-kit migrate` before `next build`) -- watch that Vercel build
-   log once to confirm the migration step runs and succeeds, since the schema is already applied to
-   the real database and this step should be a no-op pass-through this time.
-2. Start Phase 9 (Cartographer Studio design pass) -- see its own checklist section in the plan, and
-   read its "Before starting" list first.
+Start Phase 9 (Cartographer Studio design pass) -- see its own checklist section in the plan, and
+read its "Before starting" list first.
 
 ## Do not
 
-Do not touch anything SB, S, UX, or AR1-to-AR8-related -- all done and live-verified. Do not start
-Phase 9 before `claude/step-ar` is merged to `master`.
+Do not touch anything SB, S, UX, or AR1-to-AR8-related -- all done, merged, live-verified, and now
+live in production.
