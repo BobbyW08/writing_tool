@@ -231,9 +231,9 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
         options={allArcs.map(a => ({ id: a.id, code: a.code, name: a.name }))}
         tagOptions={ROLE_OPTIONS}
         tagLabel="Role"
-        linkHref={(c) => `/arcs/${c}`}
-        onAdd={(arcId, role) => setEventArcAction(doc.id, arcId, role)}
-        onRemove={(arcId) => removeEventArcAction(doc.id, arcId)}
+        hrefBase="/arcs/"
+        onAdd={setEventArcAction.bind(null, doc.id)}
+        onRemove={removeEventArcAction.bind(null, doc.id)}
       />
 
       <LinkedPicker
@@ -242,9 +242,9 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
         options={allThemes.map(t => ({ id: t.id, code: t.code, name: t.name }))}
         tagOptions={POLARITY_OPTIONS}
         tagLabel="Polarity"
-        linkHref={(c) => `/themes#${c}`}
-        onAdd={(themeId, polarity) => setEventThemeAction(doc.id, themeId, polarity)}
-        onRemove={(themeId) => removeEventThemeAction(doc.id, themeId)}
+        hrefBase="/themes#"
+        onAdd={setEventThemeAction.bind(null, doc.id)}
+        onRemove={removeEventThemeAction.bind(null, doc.id)}
       />
 
       <div className="space-y-1">

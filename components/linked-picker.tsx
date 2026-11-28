@@ -11,14 +11,17 @@ export type CurrentLink = { id: number; code: string; name: string; tag: string 
 // an arc's linked themes with stance (AR3), an event's arcs with role and themes with polarity
 // (AR4). Each caller supplies its own option list, tag choices and add/remove server actions.
 export function LinkedPicker({
-  title, current, options, tagOptions, tagLabel, linkHref, onAdd, onRemove,
+  title, current, options, tagOptions, tagLabel, hrefBase, onAdd, onRemove,
 }: {
   title: string
   current: CurrentLink[]
   options: LinkedOption[]
   tagOptions: { label: string; value: string }[]
   tagLabel: string
-  linkHref: (code: string) => string
+  /** Prefix a current link's code is appended to, e.g. "/arcs/" or "/themes#". A plain string, not
+   * a function -- a function prop here can't cross the server/client boundary when the caller is a
+   * server component (only a Server Action reference, via .bind(), survives that crossing). */
+  hrefBase: string
   onAdd: (optionId: number, tag: string) => Promise<{ ok: boolean; error?: string }>
   onRemove: (optionId: number) => Promise<{ ok: boolean; error?: string }>
 }) {
@@ -57,7 +60,7 @@ export function LinkedPicker({
       {current.length === 0 && <p className="text-sm text-muted-foreground italic">None yet.</p>}
       {current.map(c => (
         <div key={c.id} className="flex items-center gap-2 text-sm">
-          <Link href={linkHref(c.code)} className="font-medium underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground">
+          <Link href={`${hrefBase}${c.code}`} className="font-medium underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground">
             {c.name}
           </Link>
           <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">{c.tag}</span>

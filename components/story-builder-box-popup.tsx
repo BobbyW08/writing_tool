@@ -265,7 +265,7 @@ function ThemesAndArcQuestion({
         options={allArcs}
         tagOptions={ROLE_OPTIONS}
         tagLabel="Role"
-        linkHref={(c) => `/arcs/${c}`}
+        hrefBase="/arcs/"
         onAdd={(arcId, role) => addArcToStoryEventsAction(storyId, arcId, role)}
         onRemove={(arcId) => removeArcFromStoryEventsAction(storyId, arcId)}
       />
@@ -275,7 +275,7 @@ function ThemesAndArcQuestion({
         options={allThemes}
         tagOptions={POLARITY_OPTIONS}
         tagLabel="Polarity"
-        linkHref={(c) => `/themes#${c}`}
+        hrefBase="/themes#"
         onAdd={(themeId, polarity) => addThemeToStoryEventsAction(storyId, themeId, polarity)}
         onRemove={(themeId) => removeThemeFromStoryEventsAction(storyId, themeId)}
       />

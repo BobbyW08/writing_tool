@@ -118,9 +118,9 @@ export default async function ArcReadPage({ params }: { params: Promise<{ slug: 
         options={allThemes.map(t => ({ id: t.id, code: t.code, name: t.name }))}
         tagOptions={STANCE_OPTIONS}
         tagLabel="Stance"
-        linkHref={(c) => `/themes#${c}`}
-        onAdd={(themeId, stance) => setArcThemeAction(doc.id, themeId, stance)}
-        onRemove={(themeId) => removeArcThemeAction(doc.id, themeId)}
+        hrefBase="/themes#"
+        onAdd={setArcThemeAction.bind(null, doc.id)}
+        onRemove={removeArcThemeAction.bind(null, doc.id)}
       />
 
       <div className="space-y-1">
