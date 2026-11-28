@@ -1,16 +1,29 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getEntryByCode, getEntryBySlug, getSubItems, getRelationshipsByCode, getEventsInvolving, buildCodeMap, isUnk } from "@/lib/world/queries";
+import { notFound, redirect } from "next/navigation";
+import { movedTo } from "@/lib/codes-history";
+import { getEntryByCode, getEntryBySlug, getSubItems, getRelationshipsByCode, getEventsInvolving, getErasList, buildCodeMap, isUnk, getMapsForLocation, getMapByCode } from "@/lib/world/queries";
+import { EntryTimelineTab, type EntryTimelineItem, type EntryTimelineEra } from "@/components/entry-timeline-tab";
+import { MapCanvas, type MapData } from "@/components/map-canvas";
 import { StatusBadge } from "@/components/status-badge";
 import { CodeText } from "@/components/code-text";
 import { RELATIONSHIP_TYPES } from "@/lib/relationshipTypes";
 import { EditableField } from "@/components/editable-field";
 import { DetailsEditor } from "@/components/details-editor";
+import { SheetEditor } from "@/components/sheet-editor";
+import { SHEET_TEMPLATES } from "@/lib/sheets/templates";
+import { nonSheetRows, sheetAnswers } from "@/lib/sheets/answers";
 import { RelationshipEditor } from "@/components/relationship-editor";
-import { DeleteRecordButton } from "@/components/delete-record-button";
+import { RecordActions } from "@/components/record-actions";
 import { COLLECTION_FIELDS } from "@/lib/world/fields";
 import { Infobox } from "@/components/infobox";
 import { INFOBOX_FIELDS } from "@/lib/infobox";
+import { WhatLinksHere } from "@/components/what-links-here";
+import { RelationshipView } from "@/components/relationship-view";
+import { nodeKindFor } from "@/lib/nodeKinds";
+import { AiAssistBar } from "@/components/ai-assist-bar";
+import { EntryTabs } from "@/components/entry-tabs";
+
+const CONNECTION_SOURCES = ["relationship", "field", "parent", "pin"];
 
 const WORLD_COLLECTIONS: Record<string, string> = {
   characters: "Characters",
@@ -58,14 +71,10 @@ type RelRow = {
   toCode: string;
   type?: string | null;
   title?: string | null;
+  startYear?: number | null;
+  endYear?: number | null;
+  notes?: string | null;
 };
-
-const STATUS_OPTIONS = [
-  { label: "Locked (canon)", value: "locked" },
-  { label: "In development", value: "in_development" },
-  { label: "Needs a name", value: "needs_name" },
-  { label: "Placeholder (still to decide)", value: "placeholder" },
-];
 
 export default async function EntityReadPage({ params }: { params: Promise<{ entityType: string; slug: string }> }) {
   const { entityType, slug } = await params;
@@ -75,17 +84,26 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
   const entry = CODE_RE.test(slug.toUpperCase())
     ? await getEntryByCode(entityType, slug)
     : await getEntryBySlug(entityType, slug);
-  if (!entry) notFound();
+  if (!entry) {
+    const moved = CODE_RE.test(slug.toUpperCase()) ? await movedTo(slug) : null;
+    if (moved) redirect(moved);
+    notFound();
+  }
 
   const doc = entry as unknown as EntryDoc;
   const code = doc.code ?? "";
 
-  const [subItems, rels, linkedEvents] = await Promise.all([
+  const [subItems, rels, linkedEvents, locationMaps, { docs: eraDocs }] = await Promise.all([
     getSubItems(entityType, doc.id),
     code ? getRelationshipsByCode(code) : Promise.resolve({ from: [], to: [] }),
     getEventsInvolving(entityType, doc.id),
+    entityType === "locations" ? getMapsForLocation(doc.id) : Promise.resolve([]),
+    getErasList(),
   ]);
+  const firstLocationMap = locationMaps[0] ? await getMapByCode(locationMaps[0].code) : null;
 
+  const answers = sheetAnswers(doc.details);
+  const sheet = SHEET_TEMPLATES[entityType] ?? null;
   const allTexts = [doc.summary, doc.gapPrompt, ...(doc.details?.map(d => d.value) ?? [])];
   const codeMap = await buildCodeMap(allTexts);
   const unkTagged = isUnk(doc.tagIds ?? null);
@@ -95,7 +113,7 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
     f => !["name", "summary", "status", "gapPrompt", "parent"].includes(f.name)
   );
 
-  type RelEditorEntry = { id: number; code: string; collection: string; name: string; type: string; direction: "from" | "to" };
+  type RelEditorEntry = { id: number; code: string; collection: string; name: string; type: string; direction: "from" | "to"; startYear: number | null; endYear: number | null; notes: string | null };
   const relEntries: RelEditorEntry[] = [];
   for (const r of rels.from as RelRow[]) {
     relEntries.push({
@@ -105,6 +123,9 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
       name: r.toCode,
       type: r.type ?? "",
       direction: "from",
+      startYear: r.startYear ?? null,
+      endYear: r.endYear ?? null,
+      notes: r.notes ?? null,
     });
   }
   for (const r of rels.to as RelRow[]) {
@@ -115,7 +136,25 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
       name: r.fromCode,
       type: r.type ?? "",
       direction: "to",
+      startYear: r.startYear ?? null,
+      endYear: r.endYear ?? null,
+      notes: r.notes ?? null,
     });
+  }
+
+  const PLACE_HISTORY_TYPES = ["born_in", "lives_in", "visited", "rules"];
+  const placeEntries = entityType === "characters"
+    ? relEntries
+        .filter(r => r.direction === "from" && r.collection === "locations" && PLACE_HISTORY_TYPES.includes(r.type))
+        .sort((a, b) => (a.startYear ?? -Infinity) - (b.startYear ?? -Infinity))
+    : [];
+  const placeCodeMap = placeEntries.length > 0 ? await buildCodeMap(placeEntries.map(p => p.code)) : {};
+
+  function placeYearRangeText(startYear: number | null, endYear: number | null): string | null {
+    if (startYear == null && endYear == null) return null;
+    if (startYear != null && endYear != null) return `Year ${startYear} to ${endYear}`;
+    if (startYear != null) return `Year ${startYear} on`;
+    return `Until year ${endYear}`;
   }
 
   const rawImage = doc.image
@@ -157,8 +196,8 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
           )}
         </div>
 
-        <div className="mt-1 flex items-start gap-3">
-          <div className="min-w-0 flex-1">
+        <div className="mt-1 flex items-start gap-2">
+          <div className="flex-1">
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-semibold">
                 <EditableField collection={entityType} docId={doc.id} fieldName="name" value={doc.name} kind="text" className="text-2xl font-semibold" />
@@ -176,117 +215,208 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
               </p>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <EditableField collection={entityType} docId={doc.id} fieldName="status" value={doc.status} kind="select" options={STATUS_OPTIONS} />
-          </div>
-        </div>
-
-        <div className="mt-2">
-          <EditableField collection={entityType} docId={doc.id} fieldName="summary" value={doc.summary} kind="textarea" placeholder="Click to add summary" className="text-sm" />
         </div>
       </div>
 
-      {unkTagged && (
-        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
-          <span className="font-semibold">Check this: </span>
-          <EditableField collection={entityType} docId={doc.id} fieldName="reviewNote" value={doc.reviewNote} kind="textarea" placeholder="Add review note" />
-        </div>
-      )}
+      <EntryTabs
+        actions={<RecordActions collection={entityType} id={doc.id} code={code} name={doc.name} status={doc.status} />}
+        tabs={[
+          {
+            id: "overview",
+            label: "Overview",
+            content: (
+              <>
+                <EditableField collection={entityType} docId={doc.id} fieldName="summary" value={doc.summary} kind="textarea" placeholder="Click to add summary" className="text-sm" />
 
-      <div className="space-y-1">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Still to decide</p>
-        <EditableField collection={entityType} docId={doc.id} fieldName="gapPrompt" value={doc.gapPrompt} kind="textarea" placeholder="What still needs deciding?" className="text-sm" />
-      </div>
+                <AiAssistBar
+                  collection={entityType}
+                  code={code}
+                  docId={doc.id}
+                  currentDetails={(doc.details ?? []).map(d => ({ label: d.label, value: d.value ?? "" }))}
+                />
 
-      {collFields.length > 0 && (
-        <div className="space-y-3">
-          {collFields.map(f => (
-            <div key={f.name} className="flex items-baseline gap-2">
-              <span className="w-32 shrink-0 text-xs font-semibold text-muted-foreground">{f.label}</span>
-              {f.kind !== "relationship" ? (
-                <EditableField
+                {unkTagged && (
+                  <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
+                    <span className="font-semibold">Check this: </span>
+                    <EditableField collection={entityType} docId={doc.id} fieldName="reviewNote" value={doc.reviewNote} kind="textarea" placeholder="Add review note" />
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Still to decide</p>
+                  <EditableField collection={entityType} docId={doc.id} fieldName="gapPrompt" value={doc.gapPrompt} kind="textarea" placeholder="What still needs deciding?" className="text-sm" />
+                </div>
+
+                {collFields.length > 0 && (
+                  <div className="space-y-3">
+                    {collFields.map(f => (
+                      <div key={f.name} className="flex items-baseline gap-2">
+                        <span className="w-32 shrink-0 text-xs font-semibold text-muted-foreground">{f.label}</span>
+                        {f.kind !== "relationship" ? (
+                          <EditableField
+                            collection={entityType}
+                            docId={doc.id}
+                            fieldName={f.name}
+                            value={(doc as Record<string, unknown>)[f.name] as string | number | boolean | null | undefined}
+                            kind={f.kind}
+                            options={f.options}
+                            placeholder="Click to add"
+                            className="flex-1 text-sm"
+                          />
+                        ) : (
+                          <span className="flex-1 text-sm text-muted-foreground italic">
+                            set via Relationships below
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {sheet && (
+                  <section className="space-y-2">
+                    <h2 className="text-sm font-semibold text-muted-foreground">{sheet.title}</h2>
+                    <SheetEditor
+                      collection={entityType}
+                      docId={doc.id}
+                      sections={sheet.sections}
+                      answers={answers}
+                      codeMap={codeMap}
+                      openFirst={entityType === "characters"}
+                      credit={sheet.credit}
+                    />
+                  </section>
+                )}
+
+                <DetailsEditor
                   collection={entityType}
                   docId={doc.id}
-                  fieldName={f.name}
-                  value={(doc as Record<string, unknown>)[f.name] as string | number | boolean | null | undefined}
-                  kind={f.kind}
-                  options={f.options}
-                  placeholder="Click to add"
-                  className="flex-1 text-sm"
+                  initial={nonSheetRows(doc.details).map(d => ({
+                    id: d.id ?? undefined,
+                    label: d.label,
+                    value: d.value ?? "",
+                    inInfobox: d.inInfobox ?? false,
+                  }))}
                 />
-              ) : (
-                <span className="flex-1 text-sm text-muted-foreground italic">
-                  set via Relationships below
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
 
-      <DetailsEditor
-        collection={entityType}
-        docId={doc.id}
-        initial={(doc.details ?? []).map(d => ({
-          id: d.id ?? undefined,
-          label: d.label,
-          value: d.value ?? "",
-          inInfobox: d.inInfobox ?? false,
-        }))}
+                {doc.body && (
+                  <div className="space-y-2">
+                    <h2 className="text-sm font-semibold text-muted-foreground">Notes</h2>
+                    <pre className="whitespace-pre-wrap rounded-md border p-3 text-sm font-sans leading-relaxed">
+                      {doc.body}
+                    </pre>
+                  </div>
+                )}
+
+                {subItems.length > 0 && (
+                  <section className="space-y-2">
+                    <h2 className="text-sm font-semibold text-muted-foreground">Sub-items</h2>
+                    <ul className="divide-y rounded-md border">
+                      {(subItems as EntryDoc[]).map(s => (
+                        <li key={s.id}>
+                          <Link href={`/${entityType}/${s.code ?? s.id}`} className="flex items-center gap-2 p-2.5 hover:bg-accent">
+                            <span className="font-mono text-xs text-muted-foreground">{s.code}</span>
+                            <span className="text-sm">{s.name}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </>
+            ),
+          },
+          {
+            id: "connections",
+            label: "Connections",
+            content: (
+              <>
+                {entityType === "characters" && placeEntries.length > 0 && (
+                  <section className="space-y-2">
+                    <h2 className="text-sm font-semibold text-muted-foreground">Places</h2>
+                    <ul className="divide-y rounded-md border">
+                      {placeEntries.map(p => (
+                        <li key={p.id} className="flex items-center gap-2 p-2.5 text-sm">
+                          <Link href={`/locations/${p.code}`} className="flex-1 hover:underline">
+                            <span className="font-mono text-xs text-muted-foreground">{p.code}</span>{" "}
+                            {placeCodeMap[p.code]?.name ?? p.code}
+                          </Link>
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            {RELATIONSHIP_TYPES.find(t => t.value === p.type)?.label ?? p.type}
+                          </span>
+                          {placeYearRangeText(p.startYear, p.endYear) && (
+                            <span className="shrink-0 text-xs text-muted-foreground">{placeYearRangeText(p.startYear, p.endYear)}</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+
+                <RelationshipEditor myCode={code} initial={relEntries} />
+
+                <RelationshipView code={code} name={doc.name} color={nodeKindFor(entityType).color} icon={nodeKindFor(entityType).icon} />
+
+                <WhatLinksHere code={code} sources={CONNECTION_SOURCES} />
+              </>
+            ),
+          },
+          {
+            id: "timeline",
+            label: "Timeline",
+            content: (
+              <>
+                <EntryTimelineTab
+                  entryName={doc.name}
+                  items={(linkedEvents as EventRow[]).map((ev): EntryTimelineItem => ({
+                    code: ev.code ?? String(ev.id),
+                    name: ev.name,
+                    startYear: ev.startYear ?? null,
+                    yearLabel: ev.yearLabel ?? null,
+                    kind: "event",
+                  }))}
+                  eras={(eraDocs as EraRow[]).map((e): EntryTimelineEra => ({
+                    code: e.code, name: e.name, startYear: e.startYear ?? null, endYear: e.endYear ?? null, color: e.color ?? null,
+                  }))}
+                  masterTimelineHref={`/timeline?highlight=${code}`}
+                  eventHref={(c) => `/events/${c}`}
+                />
+
+                {locationMaps.length > 0 && (
+                  <section className="space-y-2">
+                    <h2 className="text-sm font-semibold text-muted-foreground">Maps</h2>
+                    <ul className="flex flex-wrap gap-2">
+                      {locationMaps.map(m => (
+                        <li key={m.id}>
+                          <Link href={`/maps/${m.code}`} className="rounded border px-2 py-1 text-sm hover:bg-accent">
+                            {m.name}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                    {firstLocationMap && <MapCanvas map={firstLocationMap as unknown as MapData} editable={false} />}
+                  </section>
+                )}
+              </>
+            ),
+          },
+          {
+            id: "writing",
+            label: "Writing",
+            content: (
+              <WhatLinksHere
+                code={code}
+                sources={["text"]}
+                heading="Mentioned in writing"
+                emptyText="Not mentioned in any writing yet."
+              />
+            ),
+          },
+        ]}
       />
-
-      {doc.body && (
-        <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-muted-foreground">Notes</h2>
-          <pre className="whitespace-pre-wrap rounded-md border p-3 text-sm font-sans leading-relaxed">
-            {doc.body}
-          </pre>
-        </div>
-      )}
-
-      {subItems.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold text-muted-foreground">Sub-items</h2>
-          <ul className="divide-y rounded-md border">
-            {(subItems as EntryDoc[]).map(s => (
-              <li key={s.id}>
-                <Link href={`/${entityType}/${s.code ?? s.id}`} className="flex items-center gap-2 p-2.5 hover:bg-accent">
-                  <span className="font-mono text-xs text-muted-foreground">{s.code}</span>
-                  <span className="text-sm">{s.name}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <RelationshipEditor myCode={code} initial={relEntries} />
-
-      {(linkedEvents as EventRow[]).length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold text-muted-foreground">Events</h2>
-          <ul className="divide-y rounded-md border">
-            {(linkedEvents as EventRow[]).map(ev => (
-              <li key={ev.id}>
-                <Link href={`/events/${ev.code ?? ev.id}`} className="flex items-center gap-2 p-2.5 hover:bg-accent">
-                  {ev.yearLabel && <span className="font-mono text-xs text-muted-foreground">{ev.yearLabel}</span>}
-                  <span className="text-sm">{ev.name}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-        What links here — available after G1 (link index)
-      </section>
-
-      <div className="border-t pt-4">
-        <DeleteRecordButton collection={entityType} id={doc.id} code={code} name={doc.name} />
-      </div>
     </div>
   );
 }
 
-type EventRow = { id: number; code: string; name: string; yearLabel?: string | null };
+type EventRow = { id: number; code: string; name: string; yearLabel?: string | null; startYear?: number | null };
+type EraRow = { code: string; name: string; startYear?: number | null; endYear?: number | null; color?: string | null };

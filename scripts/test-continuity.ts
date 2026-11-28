@@ -3,9 +3,11 @@
 import assert from "node:assert/strict";
 import { buildPlan, filterDetect } from "../lib/continuity/plan";
 import { buildNewRecordGapPrompt, findQuote, passageAround, replaceRange, resolveLabel, verbatim } from "../lib/continuity/text";
+import { changedReplacedFields, fieldWasReplaced, findStaleClaims } from "../lib/continuity/backward";
+import { conflictPriority } from "../lib/continuity/priority";
 import type { CompareResult, EntityForCheck } from "../lib/continuity/types";
 
-let passed = 0;
+let passed = 0
 function test(name: string, fn: () => void) {
   fn();
   passed++;
@@ -16,13 +18,13 @@ const renmark: EntityForCheck = {
   id: "e-renmark",
   slug: "renmark",
   name: "Renmark",
-  type: "location",
+  type: "locations",
   fields: {
     Description: "A coastal port city on the western edge of Caldor. **Mediterranean feel**, warm, busy, salt-aired.",
     Appearance: "White stone houses climb the hill above the harbor.",
   },
 };
-const sero: EntityForCheck = { id: "e-sero", slug: "sero", name: "Sero", type: "character", fields: { Personality: "Quiet and guarded. Slow to trust anyone." } };
+const sero: EntityForCheck = { id: "e-sero", slug: "sero", name: "Sero", type: "characters", fields: { Personality: "Quiet and guarded. Slow to trust anyone." } };
 
 const body = `Sero walked into Renmark at dawn.\n\nThe city was cold and silent, the harbor empty.   He   was “open” with everyone he met.\n\nHarrowmere lay beyond the ridge, a village of grey slate roofs and one crooked bell tower.`;
 
@@ -141,7 +143,7 @@ test("a new detail on an existing entity reuses its existing field name", () => 
 });
 
 test("an unlogged town gets a record built only from verified quotes", () => {
-  const detect = { mentioned: [{ slug: "renmark" }, { slug: "does-not-exist" }], newEntities: [{ name: "Harrowmere", type: "location" as const }] };
+  const detect = { mentioned: [{ slug: "renmark" }, { slug: "does-not-exist" }], newEntities: [{ name: "Harrowmere", type: "locations" as const }] };
   const { mentioned, candidates } = filterDetect(detect, [renmark, sero], body);
   assert.deepEqual(mentioned.map((m) => m.slug), ["renmark"]);
   assert.deepEqual(candidates.map((c) => c.name), ["Harrowmere"]);
@@ -169,7 +171,7 @@ test("an unlogged town gets a record built only from verified quotes", () => {
 });
 
 test("a new entry whose name is not in the writing, or is already recorded, is not created", () => {
-  const detect = { mentioned: [], newEntities: [{ name: "Ghostville", type: "location" as const }, { name: "RENMARK", type: "location" as const }, { name: "Sero", type: "character" as const }] };
+  const detect = { mentioned: [], newEntities: [{ name: "Ghostville", type: "locations" as const }, { name: "RENMARK", type: "locations" as const }, { name: "Sero", type: "characters" as const }] };
   assert.deepEqual(filterDetect(detect, [renmark, sero], body).candidates, []);
 });
 
@@ -189,7 +191,7 @@ test("a conflict about a new entry is discarded (nothing recorded to conflict wi
   const plan = buildPlan({
     snippet: { title: "t", label: null, body, sortOrder: null },
     mentioned: [],
-    candidates: [{ name: "Harrowmere", type: "location" }],
+    candidates: [{ name: "Harrowmere", type: "locations" }],
     compare: { findings: [finding({ entity: "Harrowmere", kind: "conflict", quote: "one crooked bell tower", canonExcerpt: "x" })] },
     priorAges: new Map(),
   });
@@ -216,6 +218,113 @@ test("labels and gap prompts", () => {
   assert.equal(resolveLabel([], "physical layout"), "Physical Layout");
   const gap = buildNewRecordGapPrompt("Chapter 3", ["Appearance", "Layout", "Climate"], ["appearance"]);
   assert.equal(gap, 'Created automatically from "Chapter 3". Everything recorded here is quoted from that snippet. Not yet described: Layout, Climate.');
+});
+
+test("fieldWasReplaced: no change is not a replacement", () => {
+  assert.equal(fieldWasReplaced("warm, busy", "warm, busy"), false);
+  assert.equal(fieldWasReplaced("warm, busy", "  warm,   busy  "), false, "whitespace-only differences do not count");
+});
+
+test("fieldWasReplaced: appending to the old wording is not a replacement", () => {
+  assert.equal(fieldWasReplaced("warm, busy", "warm, busy\n\nAlso smells of brine."), false);
+});
+
+test("fieldWasReplaced: nothing existed before, so nothing could have been assumed", () => {
+  assert.equal(fieldWasReplaced("", "warm, busy"), false);
+  assert.equal(fieldWasReplaced("   ", "warm, busy"), false);
+});
+
+test("fieldWasReplaced: swapping the old wording out for new wording is a replacement", () => {
+  assert.equal(fieldWasReplaced("warm, busy", "cold and silent"), true);
+});
+
+test("findStaleClaims: a claim on a changed field becomes a stale flag", () => {
+  const stale = findStaleClaims({
+    changed: [{ label: "description", oldValue: "warm, busy", newValue: "cold and silent" }],
+    claims: [{ writingId: 1, fieldLabel: "Description", quote: "He remembered how warm the city had felt." }],
+    alreadyFlagged: new Set(),
+  });
+  assert.equal(stale.length, 1);
+  assert.equal(stale[0].writingId, 1);
+  assert.equal(stale[0].fieldLabel, "Description");
+  assert.equal(stale[0].oldValue, "warm, busy");
+  assert.equal(stale[0].newValue, "cold and silent");
+  assert.equal(stale[0].quote, "He remembered how warm the city had felt.");
+});
+
+test("findStaleClaims: a claim on a field that did not change is not flagged", () => {
+  const stale = findStaleClaims({
+    changed: [{ label: "description", oldValue: "warm, busy", newValue: "cold and silent" }],
+    claims: [{ writingId: 1, fieldLabel: "Climate", quote: "The harbor stayed warm all year." }],
+    alreadyFlagged: new Set(),
+  });
+  assert.equal(stale.length, 0);
+});
+
+test("findStaleClaims: an already-flagged claim is not flagged again", () => {
+  const claim = { writingId: 1, fieldLabel: "Description", quote: "He remembered how warm the city had felt." };
+  const changed = [{ label: "description", oldValue: "warm, busy", newValue: "cold and silent" }];
+  const already = findStaleClaims({ changed, claims: [claim], alreadyFlagged: new Set() }).map(
+    (s) => `${s.writingId}|description|he remembered how warm the city had felt.`,
+  );
+  const stale = findStaleClaims({ changed, claims: [claim], alreadyFlagged: new Set(already) });
+  assert.equal(stale.length, 0);
+});
+
+test("findStaleClaims: two claims on the same changed field each get their own flag", () => {
+  const stale = findStaleClaims({
+    changed: [{ label: "description", oldValue: "warm, busy", newValue: "cold and silent" }],
+    claims: [
+      { writingId: 1, fieldLabel: "Description", quote: "He remembered how warm the city had felt." },
+      { writingId: 2, fieldLabel: "description", quote: "The busy streets never slept." },
+    ],
+    alreadyFlagged: new Set(),
+  });
+  assert.equal(stale.length, 2);
+});
+
+test("changedReplacedFields: a detail row's wording was swapped out", () => {
+  const before = [{ label: "Description", value: "warm, busy" }];
+  const after = [{ label: "Description", value: "cold and silent" }];
+  assert.deepEqual(changedReplacedFields(before, after), [
+    { label: "Description", oldValue: "warm, busy", newValue: "cold and silent" },
+  ]);
+});
+
+test("changedReplacedFields: appending to a detail row is not a replacement", () => {
+  const before = [{ label: "Description", value: "warm, busy" }];
+  const after = [{ label: "Description", value: "warm, busy\n\nAlso smells of brine." }];
+  assert.deepEqual(changedReplacedFields(before, after), []);
+});
+
+test("changedReplacedFields: a brand new detail row has no old value to have been assumed", () => {
+  const before = [{ label: "Description", value: "warm, busy" }];
+  const after = [{ label: "Description", value: "warm, busy" }, { label: "Climate", value: "Mediterranean" }];
+  assert.deepEqual(changedReplacedFields(before, after), []);
+});
+
+test("changedReplacedFields: an unchanged row among others is left out", () => {
+  const before = [{ label: "Description", value: "warm, busy" }, { label: "Climate", value: "Mediterranean" }];
+  const after = [{ label: "Description", value: "cold and silent" }, { label: "Climate", value: "Mediterranean" }];
+  assert.deepEqual(changedReplacedFields(before, after), [
+    { label: "Description", oldValue: "warm, busy", newValue: "cold and silent" },
+  ]);
+});
+
+test("changedReplacedFields: label matching ignores case the same way details rows do", () => {
+  const before = [{ label: "description", value: "warm, busy" }];
+  const after = [{ label: "Description", value: "cold and silent" }];
+  assert.equal(changedReplacedFields(before, after).length, 1);
+});
+
+test("conflictPriority: a conflict against a Locked entry is high priority", () => {
+  assert.equal(conflictPriority("locked"), "high");
+});
+
+test("conflictPriority: two Drafts disagreeing (entry not Locked) is normal priority", () => {
+  assert.equal(conflictPriority("in_development"), "normal");
+  assert.equal(conflictPriority("placeholder"), "normal");
+  assert.equal(conflictPriority("needs_name"), "normal");
 });
 
 console.log(`\n${passed} checks passed`);

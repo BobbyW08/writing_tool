@@ -1,10 +1,16 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getEventByCode, getEventBySlug, getRelationshipsByCode, buildCodeMap, isUnk, getLocationRef } from "@/lib/world/queries";
+import { notFound, redirect } from "next/navigation";
+import { movedTo } from "@/lib/codes-history";
+import { getEventByCode, getEventBySlug, getRelationshipsByCode, buildCodeMap, isUnk, getLocationRef, getEventPins } from "@/lib/world/queries";
 import { CodeText } from "@/components/code-text";
 import { EditableField } from "@/components/editable-field";
 import { RelationshipEditor } from "@/components/relationship-editor";
-import { DeleteRecordButton } from "@/components/delete-record-button";
+import { RecordActions } from "@/components/record-actions";
+import { WhatLinksHere } from "@/components/what-links-here";
+import { RelationshipView } from "@/components/relationship-view";
+import { EventPinsEditor, type EventPinRef } from "@/components/event-pins-editor";
+import { nodeKindFor } from "@/lib/nodeKinds";
+import { AiAssistBar } from "@/components/ai-assist-bar";
 
 const CODE_RE = /^E\d{1,6}$/i;
 
@@ -17,6 +23,7 @@ type EventDoc = {
   endYear?: number | null;
   yearLabel?: string | null;
   locationId?: number | null;
+  details?: { label: string; value?: string | null }[] | null;
   tagIds?: number[] | null;
   reviewNote?: string | null;
   gapPrompt?: string | null;
@@ -28,6 +35,9 @@ type EventDoc = {
   whatWasLearned?: string | null;
   body?: string | null;
   status?: string | null;
+  eventType?: string | null;
+  importance?: string | null;
+  lane?: number | null;
   updatedAt: Date | string;
 };
 
@@ -39,13 +49,26 @@ type RelRow = {
   toCollection: string;
   toCode: string;
   type?: string | null;
+  startYear?: number | null;
+  endYear?: number | null;
+  notes?: string | null;
 };
 
-const STATUS_OPTIONS = [
-  { label: "Locked (canon)", value: "locked" },
-  { label: "In development", value: "in_development" },
-  { label: "Needs a name", value: "needs_name" },
-  { label: "Placeholder (still to decide)", value: "placeholder" },
+const EVENT_TYPE_OPTIONS = [
+  { label: "Celestial", value: "celestial" },
+  { label: "Political", value: "political" },
+  { label: "Battle", value: "battle" },
+  { label: "Discovery", value: "discovery" },
+  { label: "Death", value: "death" },
+  { label: "Birth", value: "birth" },
+  { label: "Journey", value: "journey" },
+  { label: "Other", value: "other" },
+];
+
+const IMPORTANCE_OPTIONS = [
+  { label: "Minor", value: "minor" },
+  { label: "Normal", value: "normal" },
+  { label: "Important", value: "important" },
 ];
 
 export default async function EventReadPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -54,12 +77,17 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
   const event = CODE_RE.test(slug.toUpperCase())
     ? await getEventByCode(slug)
     : await getEventBySlug(slug);
-  if (!event) notFound();
+  if (!event) {
+    const moved = CODE_RE.test(slug.toUpperCase()) ? await movedTo(slug) : null;
+    if (moved) redirect(moved);
+    notFound();
+  }
 
   const doc = event as unknown as EventDoc;
   const code = doc.code ?? "";
 
   const rels = code ? await getRelationshipsByCode(code) : { from: [], to: [] };
+  const pins = await getEventPins(doc.id);
 
   const allTexts = [doc.whatHappened, doc.whyItHappened, doc.whatItCaused, doc.whatWasLearned];
   const codeMap = await buildCodeMap(allTexts);
@@ -75,13 +103,13 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
     return null;
   }
 
-  type RelEditorEntry = { id: number; code: string; collection: string; name: string; type: string; direction: "from" | "to" };
+  type RelEditorEntry = { id: number; code: string; collection: string; name: string; type: string; direction: "from" | "to"; startYear: number | null; endYear: number | null; notes: string | null };
   const relEntries: RelEditorEntry[] = [];
   for (const r of rels.from as RelRow[]) {
-    relEntries.push({ id: r.id, code: r.toCode, collection: r.toCollection, name: r.toCode, type: r.type ?? "", direction: "from" });
+    relEntries.push({ id: r.id, code: r.toCode, collection: r.toCollection, name: r.toCode, type: r.type ?? "", direction: "from", startYear: r.startYear ?? null, endYear: r.endYear ?? null, notes: r.notes ?? null });
   }
   for (const r of rels.to as RelRow[]) {
-    relEntries.push({ id: r.id, code: r.fromCode, collection: r.fromCollection, name: r.fromCode, type: r.type ?? "", direction: "to" });
+    relEntries.push({ id: r.id, code: r.fromCode, collection: r.fromCollection, name: r.fromCode, type: r.type ?? "", direction: "to", startYear: r.startYear ?? null, endYear: r.endYear ?? null, notes: r.notes ?? null });
   }
 
   return (
@@ -96,8 +124,8 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
             </>
           )}
         </div>
-        <div className="mt-1 flex items-start gap-3">
-          <div className="min-w-0 flex-1">
+        <div className="mt-1 flex flex-wrap items-start gap-3">
+          <div className="flex-1">
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-semibold">
                 <EditableField collection="events" docId={doc.id} fieldName="name" value={doc.name} kind="text" className="text-2xl font-semibold" />
@@ -111,8 +139,16 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
             {yearText() && <p className="text-sm text-muted-foreground">{yearText()}</p>}
             {code && <p className="font-mono text-xs text-muted-foreground">{code}</p>}
           </div>
+          <RecordActions collection="events" id={doc.id} code={code} name={doc.name} status={doc.status} />
         </div>
       </div>
+
+      <AiAssistBar
+        collection="events"
+        code={code}
+        docId={doc.id}
+        currentDetails={(doc.details ?? []).map(d => ({ label: d.label, value: d.value ?? "" }))}
+      />
 
       {unkTagged && (
         <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
@@ -144,11 +180,18 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
             <span className="text-muted-foreground italic">None</span>
           )}
         </div>
-      </div>
-
-      <div className="flex items-center gap-2 text-sm">
-        <span className="text-xs font-semibold text-muted-foreground">Status</span>
-        <EditableField collection="events" docId={doc.id} fieldName="status" value={doc.status} kind="select" options={STATUS_OPTIONS} />
+        <div>
+          <p className="text-xs font-semibold text-muted-foreground">Event type</p>
+          <EditableField collection="events" docId={doc.id} fieldName="eventType" value={doc.eventType} kind="select" options={EVENT_TYPE_OPTIONS} placeholder="Click to set" />
+        </div>
+        <div>
+          <p className="text-xs font-semibold text-muted-foreground">Importance</p>
+          <EditableField collection="events" docId={doc.id} fieldName="importance" value={doc.importance} kind="select" options={IMPORTANCE_OPTIONS} />
+        </div>
+        <div>
+          <p className="text-xs font-semibold text-muted-foreground">Timeline lane</p>
+          <EditableField collection="events" docId={doc.id} fieldName="lane" value={doc.lane} kind="number" placeholder="0" />
+        </div>
       </div>
 
       <div className="space-y-1">
@@ -188,15 +231,13 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
         </div>
       )}
 
+      <EventPinsEditor eventId={doc.id} pins={pins as EventPinRef[]} />
+
       <RelationshipEditor myCode={code} initial={relEntries} />
 
-      <section className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-        What links here — available after G1 (link index)
-      </section>
+      <RelationshipView code={code} name={doc.name} color={nodeKindFor("events").color} icon={nodeKindFor("events").icon} />
 
-      <div className="border-t pt-4">
-        <DeleteRecordButton collection="events" id={doc.id} code={code} name={doc.name} />
-      </div>
+      <WhatLinksHere code={code} />
     </div>
   );
 }

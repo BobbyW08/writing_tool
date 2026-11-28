@@ -29,6 +29,10 @@ export type WritingRecord = {
   text: string
   plainText: string
   updatedAt: Date
+  checkStatus: string
+  checkedAt: Date | null
+  checkNotes: string | null
+  checkError: string | null
 }
 
 export async function getWritingList(): Promise<WritingListItem[]> {
@@ -86,7 +90,32 @@ export async function getWritingByCode(code: string): Promise<WritingRecord | nu
     text: r.text ?? '',
     plainText: r.plainText ?? '',
     updatedAt: r.updatedAt,
+    checkStatus: r.checkStatus ?? 'unchecked',
+    checkedAt: r.checkedAt ?? null,
+    checkNotes: r.checkNotes ?? null,
+    checkError: r.checkError ?? null,
   }
+}
+
+export async function getWritingListByStory(storyId: number): Promise<WritingListItem[]> {
+  const rows = await appDb.select().from(schema.writing)
+    .where(eq(schema.writing.storyId, storyId))
+    .orderBy(desc(schema.writing.updatedAt))
+  return rows.map((r) => {
+    const plain = r.plainText ?? ''
+    return {
+      id: r.id,
+      code: r.code,
+      name: r.name,
+      kind: r.kind ?? 'snippet',
+      canonState: r.canonState,
+      wordCount: plain.trim() ? plain.trim().split(/\s+/).length : 0,
+      storyId: r.storyId ?? null,
+      storyCode: null,
+      storyName: null,
+      updatedAt: r.updatedAt,
+    }
+  })
 }
 
 export async function getStoryList(): Promise<{ id: number; code: string; name: string }[]> {

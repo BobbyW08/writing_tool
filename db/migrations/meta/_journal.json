@@ -8,6 +8,125 @@
       "when": 1792606913978,
       "tag": "0000_skinny_darwin",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794186614392,
+      "tag": "0001_spotty_forgotten_one",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794189461695,
+      "tag": "0002_great_kingpin",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794191410924,
+      "tag": "0003_abandoned_rockslide",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794193179047,
+      "tag": "0004_perpetual_ricochet",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794230271634,
+      "tag": "0005_shiny_jocasta",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794231755481,
+      "tag": "0006_neat_nighthawk",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794235894629,
+      "tag": "0007_acoustic_photon",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794236975453,
+      "tag": "0008_secret_tempest",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794255926950,
+      "tag": "0009_bitter_ronan",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794261235165,
+      "tag": "0010_spicy_talisman",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794422042924,
+      "tag": "0011_story_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794422478532,
+      "tag": "0012_code_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794711918466,
+      "tag": "0013_ai_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1794712798877,
+      "tag": "0014_beats",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1794713346272,
+      "tag": "0015_prompt_sets",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1794721396230,
+      "tag": "0016_claims",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795480480373,
+      "tag": "0017_youthful_beyonder",
+      "breakpoints": true
     }
   ]
 }

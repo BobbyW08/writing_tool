@@ -13,6 +13,14 @@ export const ENTITY_PREFIXES = {
   lore: 'K',
   stories: 'S', // story ideas, and the finished stories they grow into
   writing: 'W', // chapters, scenes and snippets: the actual prose
+  eras: 'Y', // spans of years on the timeline (step W2)
+  maps: 'M', // image maps (step W3)
+  'map-pins': 'P', // one marker/label/line/circle/polygon on a map (step W3)
+  chronicles: 'H', // a timeline paired with maps (step W4)
+  boards: 'D', // saved node maps, trees, story maps, whiteboards (step W5)
+  tables: 'N', // interactive tables (step W6)
+  compilations: 'A', // ordered events and entries, assembled into one Markdown export (Phase 7)
+  beats: 'B', // planned story beats (step S5)
 } as const
 
 export type EntitySlug = keyof typeof ENTITY_PREFIXES
@@ -27,9 +35,6 @@ export const TAG_PREFIX = 'T'
 // guess and needs Bobby to double check it. He removes the tag once he has confirmed the record.
 export const UNK_TAG = 'UNK'
 
-// Reserved for later: compilations (chapters and ages assembled from events and entries).
-export const COMPILATION_PREFIX = 'A'
-
 export const ENTITY_SLUGS = Object.keys(ENTITY_PREFIXES) as EntitySlug[]
 
 // The world-building collections. An event "involves" these, and a continuity check compares against them.
@@ -42,9 +47,13 @@ export const PREFIX_TO_SLUG: Record<string, string> = {
   [TAG_PREFIX]: 'tags',
 }
 
+// Every letter a code can start with. The single place to touch when a prefix is added -
+// CODE_REGEX and the single-code matcher in lib/world/queries.ts both build off this.
+export const CODE_PREFIX_CHARS = 'CLEIFRGKSWXQTUABYMPHDN'
+
 // Finds codes like C10, L4, E27 inside any block of text. Whole tokens only, so "C10" matches
 // but "ABC10", "C10x" and "C3PO" do not.
-export const CODE_REGEX = /(?<![A-Za-z0-9])([CLEIFRGKSWXQTU])(\d{1,6})(?![A-Za-z0-9])/g
+export const CODE_REGEX = new RegExp(`(?<![A-Za-z0-9])([${CODE_PREFIX_CHARS}])(\\d{1,6})(?![A-Za-z0-9])`, 'g')
 
 export function extractCodes(text: string): string[] {
   const found = new Set<string>()
