@@ -96,7 +96,9 @@ local is the working tree's uncommitted changes below.
 - UX6b (Timeline tab on entry pages, board 10) done 2026-11-23: see the Step UX checklist and the
   working-log entry for that date. UX1 to UX6b -- the full authorized scope -- is now closed.
 
-**Skipped:** Phase 9, at Bobby's request 2026-11-28 -- it was the last item in the build order.
+**Skipped:** Phase 9, at Bobby's request 2026-11-28.
+
+**Not started:** Phase 10 (B1 to B7, backlog features and fixes), added 2026-11-28.
 
 Story Builder canvas (step SB) is done and merged. Story architecture (step AR, decided 2026-11-12)
 is authorized and under way: AR1 to AR8 are all built on branch `claude/step-ar` (`tsc --noEmit` and
@@ -1960,11 +1962,55 @@ canvas". AR is "Story architecture". G, W, U and P0 have their own sections.
 | 12 | UX1 to UX6b | Start flow and page redesign (home launcher, type page, stories, review, editor, entry header, entry timeline tab). All done -- UX1, UX2, UX3, UX5 and UX6 on 2026-11-21, UX4 and UX6b on 2026-11-23 |
 | 13 | SB | Story Builder canvas (SB1 to SB8). Replaces the vertical beats lane as the visual home for beats. SB1 to SB8 done, SB8 live-verified and Gate SB checked off 2026-11-27 (two bugs found and fixed same session: keyboard-move drift, and Fit View's `minZoom` clamp). Merged to `master` via PR #1 2026-11-28. **Next: step AR is held until Bobby says go** |
 | 14 | AR | Arcs, themes, motifs. Bobby said go 2026-11-28. AR1 to AR8 all built on branch `claude/step-ar`, blocked on Bobby applying migration `0018_groovy_taskmaster.sql` by hand before it is safe to merge |
-| 15 | Phase 9 | Cartographer studio design. **Skipped at Bobby's request 2026-11-28** -- this was the last item in the build order; nothing is defined after it |
+| 15 | Phase 9 | Cartographer studio design. **Skipped at Bobby's request 2026-11-28** |
+| 16 | Phase 10, B1 to B7 | Backlog features and fixes, added 2026-11-28. Not started |
 
 Items 1 to 10 stay in this order. Bobby may reorder items 11 to 14. SB1 to SB5 only need the link index (done)
 and a minimal `boards` table with the `story_canvas` kind. UX3's "Use the Story Builder" card links to the
 beats page until SB3 exists. Idea generation ships with SB7, not with a UX step.
+
+---
+## Phase 10: Backlog features and fixes (added 2026-11-28)
+
+Bobby asked on 2026-11-28 for these to be scheduled as the next work after Phase 9 was skipped.
+They are independent of each other. Build them in this order unless Bobby reorders them. Each step
+gets its own browser check (per `CLAUDE.md`), not just `tsc --noEmit` and `npm run build`.
+
+- [ ] **B1. World tree drag-to-reparent bug.** `world-tree.tsx` calls
+      `updateFieldAction(collection, id, 'parent', targetId)`, but the column is `parentId`, so the
+      move likely does not save and `isLinkRelevantField` skips the link resync (error log,
+      2026-11-28). Confirm in the browser first, then fix to `'parentId'` and verify the move
+      persists and "What links here" updates. Shared sidebar code, so check every collection.
+- [ ] **B2. More Story Builder AI helper chips.** Only "Ask AI anything" is built (step SB7). Add the
+      rest of the "More helper ideas" list from the Story Builder section: Loose ends and open
+      promises (reads the claims ledger), Ripple effects of this choice (walks the link index),
+      Dialogue and character voice, Pacing and tension, Foreshadowing, What does each character want
+      here, and What if it went wrong (alternate outlines as beats, never scenes). Same rules as SB7:
+      every result is a proposal list, nothing saves without a click, accepted text carries `UNK`
+      and `AI suggested`, no finished prose (see "Explicitly out of scope").
+- [ ] **B3. Relative timing links.** Let "two years after the arrival" be recorded as a link between
+      two events with an offset, so the later event's year can be derived from or checked against
+      the earlier one. See "Relative timing" under the Writing Studio features. Needs a schema
+      change, so propose the shape to Bobby before generating a migration.
+- [ ] **B4. Locations year field on the Story Builder canvas.** Locations are undated on the canvas
+      today (SB step notes). Needs a migration: get Bobby's go-ahead on it before generating it.
+- [ ] **B5. Era band background images on the timeline.** `eras` has `color` only. Add an `imageId`
+      column (migration, ask first), an image picker on the era page reusing the media collection,
+      and render the image behind the band with the color as fallback.
+- [ ] **B6. Drag to reorder beat cards on the story map board.** The unchecked W-step item: the story
+      map board gets the same drag behavior for beat cards that it has for its other cards,
+      writing the new `order` through the data layer.
+- [ ] **B7. Hide timeline sub-events until zoomed in.** Optional refinement left from Phase 5: child
+      events hide at wide zoom and appear past a zoom threshold. Make sure the master timeline's
+      `?highlight=` still reveals a highlighted child.
+- [ ] **Gate B:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean,
+      committed and merged to `master`, production checked after merge.
+
+### Not scheduled (still ideas only)
+
+- **Switchable themes** (Bobby, 2026-11-28). He does not want Phase 9's Cartographer look but does
+  want a theme switcher later, as its own feature, not a revival of Phase 9.
+- **Bulk change of type.** Not built by decision; listed only so it is not forgotten.
 
 ---
 ## Step G1: link index
