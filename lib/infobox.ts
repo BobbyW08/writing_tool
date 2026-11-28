@@ -18,6 +18,7 @@ export const INFOBOX_FIELDS: Record<string, InfoboxFieldDef[]> = {
     { label: 'Kind', field: 'kind' },
     { label: 'Status', field: 'status' },
     { label: 'Culture', field: 'culture' },
+    { label: 'Founded', field: 'foundedYear' },
   ],
   items: [
     { label: 'Type', field: 'itemType' },
