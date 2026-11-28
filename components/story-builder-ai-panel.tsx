@@ -15,8 +15,15 @@ import {
   listReviewFactsAction,
   resolveReviewFactAction,
 } from "@/lib/story-builder/review-actions";
-import { generateBeatCardsAction, askAnythingAction } from "@/lib/ai/actions";
+import {
+  generateBeatCardsAction,
+  askAnythingAction,
+  runStoryHelperAction,
+  generateWhatIfWrongCardsAction,
+  acceptWhatIfCardAction,
+} from "@/lib/ai/actions";
 import { acceptBeatCardAction } from "@/lib/story-builder/popup-actions";
+import { HELPER_KINDS, HELPER_LABELS, type HelperKind, type WhatIfCard } from "@/lib/ai/story-helper-kinds";
 import type { WritingReviewSuggestion } from "@/lib/ai/review-writing";
 import type { BeatCard } from "@/lib/ai/beats";
 
@@ -36,14 +43,15 @@ type ReviewFact = {
   priority: "high" | "normal";
 };
 
-type Tool = "writing" | "facts" | "next" | "ask" | null;
+type Tool = "writing" | "facts" | "next" | "ask" | "whatif" | HelperKind | null;
 
 // Step SB7: the popup's "AI helpers" panel and "AI results" row (plan, "Expanded box (popup)").
 // Review writing and Review facts are the exact UX4 lanes (components/review-workspace.tsx),
 // reused here scoped to this one writing record instead of a whole-story piece picker. What happens
 // next reuses the existing beat-card generator (components/story-beats-lane.tsx's "Suggest next
-// beats"), and Ask AI anything is the one built chip from the plan's "more helper ideas" list -- the
-// rest stay optional, future additions, per the plan's own wording.
+// beats"). Ask AI anything was the one "more helper ideas" chip built at step SB7; step B2 added
+// the rest (lib/ai/story-helpers.ts): six read-only chips sharing Ask AI anything's plain-answer
+// shape, plus "What if it went wrong", whose proposals become beats like "What happens next" does.
 export function StoryAiPanel({ writingId, storyId, storyCode }: { writingId: number; storyId: number; storyCode: string }) {
   const [activeTool, setActiveTool] = useState<Tool>(null);
   const [pending, startTransition] = useTransition();
@@ -57,9 +65,12 @@ export function StoryAiPanel({ writingId, storyId, storyCode }: { writingId: num
   const [factsChecked, setFactsChecked] = useState(false);
 
   const [cards, setCards] = useState<BeatCard[] | null>(null);
+  const [whatIfCards, setWhatIfCards] = useState<WhatIfCard[] | null>(null);
 
   const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState<string | null>(null);
+  // Shared by "Ask AI anything" and the six step-B2 helper chips -- all return one plain answer,
+  // and only one tool is ever active at a time.
+  const [textAnswer, setTextAnswer] = useState<string | null>(null);
 
   function askReviewWriting() {
     setActiveTool("writing");
@@ -152,7 +163,45 @@ export function StoryAiPanel({ writingId, storyId, storyCode }: { writingId: num
         toast.error(result.error ?? "Could not get an answer.");
         return;
       }
-      setAnswer(result.answer ?? null);
+      setTextAnswer(result.answer ?? null);
+    });
+  }
+
+  function runHelper(kind: HelperKind) {
+    setActiveTool(kind);
+    setTextAnswer(null);
+    startTransition(async () => {
+      const result = await runStoryHelperAction(kind, storyCode);
+      if (!result.ok) {
+        toast.error(result.error ?? "Could not get an answer.");
+        return;
+      }
+      setTextAnswer(result.answer ?? null);
+    });
+  }
+
+  function askWhatIfWrong() {
+    setActiveTool("whatif");
+    startTransition(async () => {
+      const result = await generateWhatIfWrongCardsAction(storyCode);
+      if (!result.ok) {
+        toast.error(result.error ?? "Could not get ideas.");
+        return;
+      }
+      if (!result.cards?.length) toast.info("No suggestions this time.");
+      setWhatIfCards(result.cards ?? []);
+    });
+  }
+
+  function pickWhatIfCard(card: WhatIfCard) {
+    startTransition(async () => {
+      const result = await acceptWhatIfCardAction(storyId, card.name, card.summary);
+      if (!result.ok) {
+        toast.error(result.error ?? "Could not save that idea.");
+        return;
+      }
+      setWhatIfCards((prev) => (prev ? prev.filter((c) => c !== card) : prev));
+      toast.success(`${card.name} added as a new idea on the canvas.`);
     });
   }
 
@@ -173,6 +222,18 @@ export function StoryAiPanel({ writingId, storyId, storyCode }: { writingId: num
         </Button>
         <Button type="button" size="sm" variant={activeTool === "next" ? "default" : "outline"} disabled={pending} onClick={askWhatHappensNext}>
           What happens next
+        </Button>
+        {HELPER_KINDS.map((kind) => (
+          <Button
+            key={kind} type="button" size="sm"
+            variant={activeTool === kind ? "default" : "outline"}
+            disabled={pending} onClick={() => runHelper(kind)}
+          >
+            {HELPER_LABELS[kind]}
+          </Button>
+        ))}
+        <Button type="button" size="sm" variant={activeTool === "whatif" ? "default" : "outline"} disabled={pending} onClick={askWhatIfWrong}>
+          What if it went wrong
         </Button>
       </div>
 
@@ -277,10 +338,30 @@ export function StoryAiPanel({ writingId, storyId, storyCode }: { writingId: num
           </>
         )}
 
-        {activeTool === "ask" && (
+        {(activeTool === "ask" || (activeTool !== null && HELPER_KINDS.includes(activeTool as HelperKind))) && (
           <>
-            {pending && !answer && <p className="text-xs text-muted-foreground">Thinking&hellip;</p>}
-            {answer && <p className="text-xs">{answer}</p>}
+            {pending && !textAnswer && <p className="text-xs text-muted-foreground">Thinking&hellip;</p>}
+            {textAnswer && <p className="text-xs">{textAnswer}</p>}
+          </>
+        )}
+
+        {activeTool === "whatif" && (
+          <>
+            {pending && !whatIfCards && <p className="text-xs text-muted-foreground">Reading the story so far&hellip;</p>}
+            {whatIfCards && whatIfCards.length === 0 && <p className="text-xs text-muted-foreground">No suggestions this time.</p>}
+            {whatIfCards && whatIfCards.length > 0 && (
+              <div className="grid gap-2 sm:grid-cols-1">
+                {whatIfCards.map((card, i) => (
+                  <button
+                    key={i} type="button" disabled={pending} onClick={() => pickWhatIfCard(card)}
+                    className="rounded-md border px-3 py-2 text-left text-xs hover:bg-accent"
+                  >
+                    <p className="font-medium">{card.name}</p>
+                    <p className="mt-1 text-muted-foreground">{card.summary}</p>
+                  </button>
+                ))}
+              </div>
+            )}
           </>
         )}
       </div>

@@ -1990,13 +1990,32 @@ gets its own browser check (per `CLAUDE.md`), not just `tsc --noEmit` and `npm r
       handles (characters, locations, items, cultures, factions, races, languages, lore). Test
       data reverted (`parent_id` back to null, stale `links` row deleted). `tsc --noEmit` and
       `npm run build` both clean.
-- [ ] **B2. More Story Builder AI helper chips.** Only "Ask AI anything" is built (step SB7). Add the
+- [x] **B2. More Story Builder AI helper chips.** Only "Ask AI anything" is built (step SB7). Add the
       rest of the "More helper ideas" list from the Story Builder section: Loose ends and open
       promises (reads the claims ledger), Ripple effects of this choice (walks the link index),
       Dialogue and character voice, Pacing and tension, Foreshadowing, What does each character want
       here, and What if it went wrong (alternate outlines as beats, never scenes). Same rules as SB7:
       every result is a proposal list, nothing saves without a click, accepted text carries `UNK`
       and `AI suggested`, no finished prose (see "Explicitly out of scope").
+      Done 2026-11-28: added `lib/ai/story-helpers.ts` (six chips share one `runStoryHelper`
+      plain-answer path differentiated only by system prompt plus extra grounding -- the claims
+      ledger for Loose ends, a two-hop link-index walk via `getGraphFromCode` for Ripple effects --
+      and `generateWhatIfWrongCards`, which reuses `generateBeatCards`'s up-to-3-card shape) and
+      three new server actions in `lib/ai/actions.ts`. Split the button labels/`HelperKind`
+      type/`WhatIfCard` type into a new `lib/ai/story-helper-kinds.ts` with no server-only imports,
+      after the first build failed with a `server-only` bundling error: the client component had
+      imported `HELPER_KINDS`/`HELPER_LABELS` straight from `story-helpers.ts`, which pulled
+      `buildAiContext` → `lib/world/queries.ts` (`server-only`) into the client bundle. Wired all 7
+      buttons into `components/story-builder-ai-panel.tsx`. Browser-verified live: dragged S16 and
+      S1 onto the Story Builder canvas, opened each popup, fired Loose ends (correct empty-state
+      answer for S16's thin record), Ripple effects and Dialogue and character voice on S1 "Nobody"
+      (301w of real writing -- both gave grounded, non-generic answers, Ripple effects even picked
+      up the beat created two steps earlier), and What if it went wrong (3 cards; accepted one and
+      confirmed via direct SQL the resulting beat carried `tag_ids: [UNK, AI suggested]` and the
+      `reviewNote` naming the chip). Pacing and tension, Foreshadowing and What does each character
+      want here share the identical `runStoryHelper` code path already verified for the other three
+      and were not separately browser-clicked. Test beats and the one link row they created were
+      deleted after verification. `tsc --noEmit` and `npm run build` both clean.
 - [ ] **B3. Relative timing links.** Let "two years after the arrival" be recorded as a link between
       two events with an offset, so the later event's year can be derived from or checked against
       the earlier one. See "Relative timing" under the Writing Studio features. Needs a schema
@@ -2282,6 +2301,33 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-11-28: step B2, more Story Builder AI helper chips
+
+Branch `claude/phase-10-backlog`, same session as B1. Added the six remaining plain-answer chips
+("Loose ends and open promises", "Ripple effects of this choice", "Dialogue and character voice",
+"Pacing and tension", "Foreshadowing", "What does each character want here") as one generic
+`runStoryHelper(kind, code)` in a new `lib/ai/story-helpers.ts`, differentiated only by a per-kind
+system prompt plus extra grounding two of them need (the claims ledger for Loose ends, a two-hop
+`getGraphFromCode` walk for Ripple effects). "What if it went wrong" got its own function,
+`generateWhatIfWrongCards`, since its output becomes up to 3 beat cards (same shape as the existing
+`generateBeatCards`) rather than plain text. First `npm run build` after wiring the new chips into
+`components/story-builder-ai-panel.tsx` failed with a `server-only` bundling error: the client
+component imported the `HELPER_KINDS`/`HELPER_LABELS` runtime constants straight from
+`story-helpers.ts`, and that module's import chain (`buildAiContext` -> `lib/world/queries.ts`,
+which is `server-only`) got pulled into the client bundle with them. Fixed by moving those
+constants plus the `HelperKind`/`WhatIfCard` types into a new `lib/ai/story-helper-kinds.ts` with no
+server-only imports, and having both `story-helpers.ts` and the client component import from there.
+Browser-verified live on the already-running dev server: dragged S16 (thin record) and S1 "Nobody"
+(301w of real draft prose) onto the Story Builder canvas, opened each popup, and fired Loose ends
+(S16: correct "no fields recorded yet" answer), Ripple effects and Dialogue and character voice (S1:
+both gave grounded, non-generic answers; Ripple effects correctly picked up a beat created two
+steps earlier in the same session), and What if it went wrong (3 cards; accepted one and confirmed
+via direct SQL that the resulting beat's `tag_ids` resolved to `UNK` + `AI suggested` and its
+`reviewNote` named the chip, per hard rule 1). Pacing and tension, Foreshadowing, and What does each
+character want here share the identical verified code path and were not separately clicked. Deleted
+the two test beats and the one link row they created afterward. `tsc --noEmit` and `npm run build`
+both clean.
 
 ### Session 2026-11-28: step B1, world tree drag-to-reparent fix
 

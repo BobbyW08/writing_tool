@@ -9,6 +9,8 @@ import { updateDetailsAction, updateFieldAction, updateTagsAction } from '@/lib/
 import { generateDetailProposals, listPendingProposalsForCode, type PendingProposal } from './proposals'
 import { generateBeatCards, type BeatCard } from './beats'
 import { askAnything } from './ask-anything'
+import { runStoryHelper, generateWhatIfWrongCards } from './story-helpers'
+import type { HelperKind, WhatIfCard } from './story-helper-kinds'
 import { generatePromptAnswers, getPromptById, listPromptGroupsForCollection, type PromptGroup } from './prompts'
 import { buildAiContext, resolveIdForCode } from './context'
 import type { ProposedValue } from './types'
@@ -80,6 +82,47 @@ export async function askAnythingAction(code: string, question: string): Promise
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
+}
+
+// ─── runStoryHelperAction ────────────────────────────────────────────────────────
+// Step B2's six "more helper ideas" chips (Loose ends and open promises, Ripple effects,
+// Dialogue and character voice, Pacing and tension, Foreshadowing, What does each character want
+// here): same shape as askAnythingAction, a canned question instead of Bobby's own, nothing ever
+// written.
+export async function runStoryHelperAction(kind: HelperKind, code: string): Promise<{ ok: boolean; answer?: string; error?: string }> {
+  try {
+    const result = await runStoryHelper(kind, code)
+    if (result.error) return { ok: false, error: result.error }
+    return { ok: true, answer: result.answer }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+// ─── generateWhatIfWrongCardsAction ──────────────────────────────────────────────
+// Step B2's "What if it went wrong" chip: read-only, same shape as generateBeatCardsAction.
+export async function generateWhatIfWrongCardsAction(storyCode: string): Promise<{ ok: boolean; cards?: WhatIfCard[]; error?: string }> {
+  try {
+    const result = await generateWhatIfWrongCards(storyCode)
+    if (result.error) return { ok: false, error: result.error }
+    return { ok: true, cards: result.cards }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+// ─── acceptWhatIfCardAction ───────────────────────────────────────────────────────
+// Creates the beat through the exact same path as "What happens next" (acceptBeatCardAction), then
+// tags it UNK and AI suggested -- "What happens next" itself predates this requirement (step SB7),
+// but step B2's own instructions are explicit: "accepted text carries UNK and AI suggested."
+export async function acceptWhatIfCardAction(storyId: number, name: string, summary: string): Promise<{ ok: boolean; id?: number; code?: string; error?: string }> {
+  const { acceptBeatCardAction } = await import('@/lib/story-builder/popup-actions')
+  const result = await acceptBeatCardAction(storyId, name, summary)
+  if (!result.ok || !result.id) return result
+
+  const { unkId, aiId } = await ensureBuiltinTags()
+  await updateTagsAction('beats', result.id, [unkId, aiId], 'Added by the "What if it went wrong" AI suggestion. Double check before removing UNK.')
+  return result
 }
 
 // ─── listProposalsForCodeAction ──────────────────────────────────────────────────
