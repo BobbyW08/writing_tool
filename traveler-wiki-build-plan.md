@@ -2335,8 +2335,28 @@ Two tracks, same cadence as SB1-SB8 and AR1-AR8. Bobby approved this breakdown 2
       Agency, cost) merges into Goals and motivations (5 base fields -> 8); L1 (Caldor) set to City --
       Population and politics section goes from 58 to 61 fields (the 3 City-specific questions).
       Both persisted after reload. `tsc --noEmit` clean.
-- [ ] **EN2.** Page layout redesign: quick-facts strip, archetype badge, icon+hint per question,
-      hide (x) control, inline add-question/add-group/add-attribute.
+- [x] **EN2.** Page layout redesign: quick-facts strip, archetype badge, icon+hint per question,
+      hide (x) control, inline add-question/add-group/add-attribute. Done 2026-11-29. Archetype
+      badge (pill next to the title) and a quick-facts strip (status badge + the infobox's own
+      fixed fields, minus status and the archetype field themselves, as a one-line row) added to
+      the entry page header. `SheetEditor` rewritten: every question gets a `MessageCircleQuestion`
+      icon next to its label (lucide-react, already a dependency) plus its hint line underneath
+      when one is written; an X next to each question hides it (persisted as a reserved
+      `sheet:__hidden__` details row, decoded by new `hiddenSheetKeys()`/`sheetLabels()` helpers in
+      `lib/sheets/answers.ts`) with an "N hidden questions" toggle to reveal and unhide; "+ Add a
+      question" per section appends a custom question into an "Additional questions" group
+      (persisted as `sheet:__custom__`, decoded by `customSheetFields()`) -- both reserved rows use
+      the existing `sheet:` prefix so `updateDetailsAction`'s "keep every sheet: row as-is" logic
+      preserves them for free, and both are explicitly excluded from `sheetAnswers()`/`sheetLabels()`
+      so neither renders as a question. Add-attribute reuses the existing `DetailsEditor` already on
+      the page (not `EntityFieldsEditor`, which turned out to be unwired and uses
+      a different, flatter data shape -- a scope call, noted here for the same reason). An "Other
+      answers" fold shows any answer under a key the current archetype no longer asks, with its
+      original saved label, so switching archetypes never drops data. Browser-verified: hide/unhide
+      persists across reload on C1; "+ Add a question" on Quick take added "Signature object" and
+      it persisted; answering Protagonist's "Arc" field then switching C1 to Antihero moved that
+      answer into "Other answers" (0/5 for Goals and motivations, down from 0/8) with its label and
+      text intact, and switching back to Protagonist picks it back up. `tsc --noEmit` clean.
 - [x] **EN3.** Template catalog: write every archetype template (characters, locations,
       cultures/races/languages/events, factions, items, lore). Done 2026-11-29, same pass as EN1
       (the mechanism and its content were built together -- a resolver with nothing to resolve isn't
