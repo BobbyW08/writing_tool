@@ -2310,10 +2310,10 @@ once a story is locked, since an idea-stage story's years are usually still prov
 ---
 ## Phase 12: Predictive inline word completion (added 2026-11-29)
 
-Merged from Bobby's design doc `2026-11-28-predictive-word-completion-design.md` (status there:
-draft for Bobby's review, planning only, no code written). Scope: comes after Phase 10 (B1-B7) and
-Phase 11 in `next.md`. Not stepped yet -- like AR and Phase 11 before it, this is held until Bobby
-says go, at which point it gets its own step codes in `next.md`.
+Merged from Bobby's design doc `2026-11-28-predictive-word-completion-design.md`, approved by
+Bobby 2026-11-29 (see "Decided by Bobby" below). Scope: comes after Phase 10 (B1-B7) and Phase 11
+in `next.md`. Not stepped yet -- like AR and Phase 11 before it, this is held until Bobby says go,
+at which point it gets its own step codes in `next.md`.
 
 **Why:** Bobby wants Gmail Smart Compose-style predictive text in the full writing editor: typing
 3+ letters of a word shows the likely rest of it as inline ghost text, space (or Tab) commits it,
@@ -2379,6 +2379,11 @@ that doesn't match the ghost text clears it; typed text always wins.
    `Sero awoke to the loudest `, then `n`, confirm a completion his own corpus supports appears;
    confirm space/Tab commit; confirm Backspace/mismatched-letter drops it cleanly; confirm a known
    entity name commits as a link, not plain text).
+6. **P6 (phase 2) -- next-word prediction.** Once P1-P5 are live and verified, extend the trigger
+   to fire on word boundaries too (not just mid-word): after a committed word (plus trailing
+   space), look up `bigram[lastWord]` and show its top candidate as ghost text for a whole word,
+   same commit/dismiss rules. Reuses `predict-index.ts` and `PredictPlugin` as-is -- no new data
+   source, no new model, no `lib/ai/` involvement now or later.
 
 ### Decided by Bobby, 2026-11-29
 1. Minimum-frequency threshold confirmed: a word must appear **more than once** anywhere in his
