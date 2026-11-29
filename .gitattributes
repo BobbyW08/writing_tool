@@ -1,0 +1,3 @@
+# Pin text files to LF regardless of core.autocrlf, matching what's already committed.
+# Binary files are left alone (text=auto detects them and skips normalization).
+* text=auto eol=lf
