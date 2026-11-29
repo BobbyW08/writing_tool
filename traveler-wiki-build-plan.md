@@ -98,7 +98,8 @@ local is the working tree's uncommitted changes below.
 
 **Skipped:** Phase 9, at Bobby's request 2026-11-28.
 
-**Done, Gate B pending:** Phase 10 (B1 to B7, backlog features and fixes), added 2026-11-28.
+**Done, merged, live:** Phase 10 (B1 to B7, backlog features and fixes), added 2026-11-28, merged
+to `master` and verified in production 2026-11-29 (Gate B).
 
 Story Builder canvas (step SB) is done and merged. Story architecture (step AR, decided 2026-11-12)
 is authorized and under way: AR1 to AR8 are all built on branch `claude/step-ar` (`tsc --noEmit` and
@@ -1630,7 +1631,7 @@ fit between these phases. The master order is in "Build order" below.
 | 8 | Polish and deploy | Done |
 | P0 | Audit, verify, commit and push | Done, browser checklist run 2026-11-21 |
 | 9 | Cartographer Studio design | **Skipped at Bobby's request 2026-11-28** |
-| 10 | Backlog features and fixes (B1-B7) | Done 2026-11-28, Gate B not yet checked off |
+| 10 | Backlog features and fixes (B1-B7) | Done, merged to `master` and live 2026-11-29 (Gate B) |
 | 11 | Entity pages, interview-assisted creation, Story board | **Planned, approved 2026-11-28/29 -- not stepped yet** |
 | 12 | Predictive inline word completion | **Planned, draft design merged 2026-11-29 -- not stepped yet, awaiting Bobby's open questions** |
 
@@ -1986,7 +1987,7 @@ canvas". AR is "Story architecture". G, W, U and P0 have their own sections.
 | 13 | SB | Story Builder canvas (SB1 to SB8). Replaces the vertical beats lane as the visual home for beats. SB1 to SB8 done, SB8 live-verified and Gate SB checked off 2026-11-27 (two bugs found and fixed same session: keyboard-move drift, and Fit View's `minZoom` clamp). Merged to `master` via PR #1 2026-11-28. **Next: step AR is held until Bobby says go** |
 | 14 | AR | Arcs, themes, motifs. Bobby said go 2026-11-28. AR1 to AR8 all built on branch `claude/step-ar`, blocked on Bobby applying migration `0018_groovy_taskmaster.sql` by hand before it is safe to merge |
 | 15 | Phase 9 | Cartographer studio design. **Skipped at Bobby's request 2026-11-28** |
-| 16 | Phase 10, B1 to B7 | Backlog features and fixes, added 2026-11-28. B1 to B7 all done 2026-11-28, Gate B not yet checked off |
+| 16 | Phase 10, B1 to B7 | Backlog features and fixes, added 2026-11-28. B1 to B7 all done, merged via PR #4 (`d2d4993`) and verified live in production 2026-11-29, Gate B checked off |
 
 Items 1 to 10 stay in this order. Bobby may reorder items 11 to 14. SB1 to SB5 only need the link index (done)
 and a minimal `boards` table with the `story_canvas` kind. UX3's "Use the Story Builder" card links to the
@@ -2173,8 +2174,16 @@ gets its own browser check (per `CLAUDE.md`), not just `tsc --noEmit` and `npm r
       zooming out the same way kept the child visible throughout. All test events, the test
       `event_involves` row, and the temp setup script were deleted afterward. `npx tsc --noEmit` and
       `npm run build` both clean.
-- [ ] **Gate B:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean,
-      committed and merged to `master`, production checked after merge.
+- [x] **Gate B:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean,
+      committed and merged to `master`, production checked after merge. Done 2026-11-29: merged to
+      `master` via PR #4 (commit `d2d4993`), production deploy (`writingtool-6x6n3wmvv-...`)
+      verified `Ready` with a clean `npm run build` locally and a clean `drizzle-kit migrate` step
+      in the Vercel build log (no errors, completed in under a second -- confirming the
+      `__drizzle_migrations` gap from B4/0019 noted in `next.md` was already closed by the time this
+      deploy ran, not by this deploy). One harmless byproduct: `__drizzle_migrations` now has two
+      rows with the identical hash/`created_at` for migration 0019 (ids 20 and 21) -- duplicate
+      bookkeeping only, doesn't affect future migrations (they compare by a later folder timestamp),
+      left as-is rather than touched without asking.
 
 ### Not scheduled (still ideas only)
 
@@ -2662,6 +2671,21 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-11-29: Gate B close-out, merge to master
+
+Branch `claude/phase-10-backlog`. Pushed the B1-B7 commits plus two doc-only commits already made
+by another session on the same branch (Phase 12 design merge, phases-at-a-glance table) and one
+more recording Bobby's Phase 12 decisions. Opened and merged PR #4 into `master` (merge commit
+`d2d4993`). The production deploy this triggered (`writingtool-6x6n3wmvv-...`) came back `Ready`;
+its build log shows `drizzle-kit migrate` completing in well under a second with no errors, which
+means the `__drizzle_migrations` gap left open by B4/0019 (noted in `next.md`) was already closed
+*before* this deploy ran, not by it -- some earlier action (not this session) had already inserted
+the missing row. Confirmed `locations.founded_year` is live and correctly typed. One harmless
+byproduct found: `__drizzle_migrations` carries two rows with the identical hash and `created_at`
+for migration 0019 (ids 20 and 21) -- duplicate bookkeeping, doesn't affect future migrate runs
+(they compare against the highest `created_at`/folder-timestamp already recorded), left alone
+rather than touched without asking. Local `npm run build` also clean on `master` post-merge.
 
 ### Session 2026-11-28: step B7, hide timeline sub-events until zoomed in
 
