@@ -2315,6 +2315,34 @@ once a story is locked, since an idea-stage story's years are usually still prov
 - Whether "Add new entity" is a modal, a drawer, or a full page -- fit whatever `new/page.tsx`
   pattern per collection already has.
 
+### Steps
+
+Two tracks, same cadence as SB1-SB8 and AR1-AR8. Bobby approved this breakdown 2026-11-29.
+
+**Track A -- `EN` (entity pages, archetypes, interview mode):**
+- [ ] **EN1.** Archetype/kind select UI wired to `characters.role`/`locations.kind`, picking a
+      template variant in `lib/sheets/templates.ts` (manual entry only, no interview yet).
+- [ ] **EN2.** Page layout redesign: quick-facts strip, archetype badge, icon+hint per question,
+      hide (x) control, inline add-question/add-group/add-attribute.
+- [ ] **EN3.** Template catalog: write every archetype template (characters, locations,
+      cultures/races/languages/events, factions, items, lore).
+- [ ] **EN4.** Narrative-device Lore kinds (Conflict, Stakes & Consequences, Foreshadowing, Trope) +
+      Theme's deeper prompts + the `story_themes` migration (shape proposed to Bobby first, per the
+      migrations rule).
+- [ ] **EN5.** Interview mode: new `interview` AiTask, free-write intake, controlled-vocabulary
+      tables (traits/wounds/motivations), follow-up questions for uncovered sections.
+- [ ] **EN6.** "Add new entity" flow wired end to end (archetype picker -> Interview or Manual).
+- [ ] **EN7.** Browser verification across archetypes + interview flow.
+- [ ] **Gate EN:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
+
+**Track B -- `BD` (the Story page as a board):**
+- [ ] **BD1.** Board layout: one column per `PLOT_TEMPLATES` stage, beats as cards, under the
+      existing `boards` mechanism.
+- [ ] **BD2.** Drag-to-change-stage (stage/order only, never year -- hard rule 3/18).
+- [ ] **BD3.** Story lock badge/button (reusing `stories.status`) + the new overlap-detection query
+      + its badge/panel.
+- [ ] **BD4.** Browser verification.
+- [ ] **Gate BD:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
 
 ---
 ## Phase 12: Predictive inline word completion (added 2026-11-29)
