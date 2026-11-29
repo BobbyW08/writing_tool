@@ -1616,6 +1616,29 @@ rule 14), the patch's manuscript section, and the patch's migrations.
 The base build. The World features (W), the link index (G) and the Writing Studio and AI steps (S)
 fit between these phases. The master order is in "Build order" below.
 
+| Phase | What it is | Status |
+|---|---|---|
+| 0 | Preserve the current state | Done |
+| 1 | Data setup and migration | Done |
+| 2 | Bring the data across | Done |
+| 3 | Rewire the frontend, retire the old app code | Done |
+| 4 | Continuity check port | Done 2026-11-08 |
+| 5 | Views | Done 2026-11-09 |
+| 5A | Working surfaces (U1-U6) | Done 2026-11-09 |
+| 6 | Creative assist | Done |
+| 7 | Export and compilations | Done 2026-11-09 |
+| 8 | Polish and deploy | Done |
+| P0 | Audit, verify, commit and push | Done, browser checklist run 2026-11-21 |
+| 9 | Cartographer Studio design | **Skipped at Bobby's request 2026-11-28** |
+| 10 | Backlog features and fixes (B1-B7) | Done 2026-11-28, Gate B not yet checked off |
+| 11 | Entity pages, interview-assisted creation, Story board | **Planned, approved 2026-11-28/29 -- not stepped yet** |
+| 12 | Predictive inline word completion | **Planned, draft design merged 2026-11-29 -- not stepped yet, awaiting Bobby's open questions** |
+
+Not a phase but tracked alongside them: steps G1 (link index), S1-S7 (Writing Studio/AI), SB1-SB8
+(Story Builder canvas, done, merged PR #1), AR1-AR8 (arcs/themes/motifs, built on `claude/step-ar`,
+blocked on Bobby applying a migration by hand) and W1-W6 (world features) -- all detailed in
+"Build order" below, which is the step-by-step order, not phase order.
+
 ### Phase 0: Preserve the current state
 - [x] Commit everything now in the working tree (the continuity feature and doc changes are not yet
       committed) and tag it `pre-drizzle`.
@@ -2313,9 +2336,9 @@ as he types, with no manual retrain step; works for words 3+ characters, prefix 
 fuzzy/typo tolerance in v1).
 
 **Non-goals:** not an LLM-backed sentence/paragraph generator, no call to `lib/ai/`; not replacing or
-merging with the existing entity-mention dropdown; not predicting multiple words ahead (rest of the
-current word only -- predicting the next word before anything of it is typed is a phase-2
-extension, not in this scope); no fuzzy/typo-tolerant matching in v1.
+merging with the existing entity-mention dropdown; not predicting multiple words ahead in v1 (rest of
+the current word only -- next-word prediction is confirmed as phase 2, same corpus-only
+constraint, see "Decided by Bobby" below); no fuzzy/typo-tolerant matching in v1.
 
 ### The model
 A personal n-gram frequency table (`lib/studio/predict-index.ts`, new, pure functions mirroring
@@ -2357,13 +2380,17 @@ that doesn't match the ghost text clears it; typed text always wins.
    confirm space/Tab commit; confirm Backspace/mismatched-letter drops it cleanly; confirm a known
    entity name commits as a link, not plain text).
 
-### Open questions for Bobby (from the design doc, unresolved as of 2026-11-29)
-1. Minimum-frequency threshold for showing a prediction at all -- fine as a starting rule (single
-   occurrence anywhere is too weak), or predictions even from words used only once?
-2. Should Tab also commit (secondary to space), or stay out of this feature entirely so it never
-   competes with the existing mention-popup's own Tab behavior?
-3. Any appetite for phase-2 "predict the next word before anything of it is typed" (true Smart
-   Compose), or is word-completion-while-typing the whole ask?
+### Decided by Bobby, 2026-11-29
+1. Minimum-frequency threshold confirmed: a word must appear **more than once** anywhere in his
+   corpus before it's offered as a completion. A single occurrence is noise, not a pattern.
+2. Tab commits too, same as space -- it's meant to match the existing mention-popup's "Tab or
+   Enter to link" muscle memory, not stay out of its way.
+3. Phase 2 (true Smart Compose -- predicting the *next* word before he's typed anything of it) is
+   wanted, **with the same hard constraint as phase 1: corpus-only, never AI-generated, never
+   trained on anyone else's writing.** This isn't a relaxable constraint for phase 2 -- it's the
+   whole reason this feature doesn't go through `lib/ai/` at all, ever, for either phase. Phase 2
+   is the same `bigram` map already built in phase 1 (previous word -> most likely next word),
+   just triggered on finishing a word instead of mid-word -- no new data source, no new model.
 
 ### Left to the builder (not yet decided)
 - Exact threshold constants (`BIGRAM_WEIGHT`, `ENTITY_BOOST`, minimum score) -- start with the
