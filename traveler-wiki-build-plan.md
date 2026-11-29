@@ -98,7 +98,7 @@ local is the working tree's uncommitted changes below.
 
 **Skipped:** Phase 9, at Bobby's request 2026-11-28.
 
-**Not started:** Phase 10 (B1 to B7, backlog features and fixes), added 2026-11-28.
+**Done, Gate B pending:** Phase 10 (B1 to B7, backlog features and fixes), added 2026-11-28.
 
 Story Builder canvas (step SB) is done and merged. Story architecture (step AR, decided 2026-11-12)
 is authorized and under way: AR1 to AR8 are all built on branch `claude/step-ar` (`tsc --noEmit` and
@@ -1963,7 +1963,7 @@ canvas". AR is "Story architecture". G, W, U and P0 have their own sections.
 | 13 | SB | Story Builder canvas (SB1 to SB8). Replaces the vertical beats lane as the visual home for beats. SB1 to SB8 done, SB8 live-verified and Gate SB checked off 2026-11-27 (two bugs found and fixed same session: keyboard-move drift, and Fit View's `minZoom` clamp). Merged to `master` via PR #1 2026-11-28. **Next: step AR is held until Bobby says go** |
 | 14 | AR | Arcs, themes, motifs. Bobby said go 2026-11-28. AR1 to AR8 all built on branch `claude/step-ar`, blocked on Bobby applying migration `0018_groovy_taskmaster.sql` by hand before it is safe to merge |
 | 15 | Phase 9 | Cartographer studio design. **Skipped at Bobby's request 2026-11-28** |
-| 16 | Phase 10, B1 to B7 | Backlog features and fixes, added 2026-11-28. Not started |
+| 16 | Phase 10, B1 to B7 | Backlog features and fixes, added 2026-11-28. B1 to B7 all done 2026-11-28, Gate B not yet checked off |
 
 Items 1 to 10 stay in this order. Bobby may reorder items 11 to 14. SB1 to SB5 only need the link index (done)
 and a minimal `boards` table with the `story_canvas` kind. UX3's "Use the Story Builder" card links to the
@@ -2133,9 +2133,23 @@ gets its own browser check (per `CLAUDE.md`), not just `tsc --noEmit` and `npm r
       position both directions, confirming via SQL that `order` flipped (0↔1) correctly each time.
       Deleted the test beats, their synced links, and the test board afterward. `npx tsc --noEmit`
       and `npm run build` both clean.
-- [ ] **B7. Hide timeline sub-events until zoomed in.** Optional refinement left from Phase 5: child
-      events hide at wide zoom and appear past a zoom threshold. Make sure the master timeline's
-      `?highlight=` still reveals a highlighted child.
+- [x] **B7. Hide timeline sub-events until zoomed in.** Done 2026-11-28: found and fixed a real bug
+      first -- `app/(app)/timeline/page.tsx` read `e.parent` as a resolved object, but
+      `getEventsList()` returns raw rows with a plain `parentId` number (no enrichment), so
+      `parentEventId` was always `null` and no event was ever treated as a child on the master
+      timeline. Fixed the mapping to read `e.parentId` directly. Added `CHILD_EVENT_HIDE_SPAN_YEARS`
+      (200) in `timeline-view-inner.tsx`: a `visibleItems` memo filters `items` down (only for what
+      is passed to `<Timeline>`, not the `items` state itself, so `handleItemMove`'s optimistic drag
+      update keeps working unchanged) when the visible span exceeds that threshold, dropping any item
+      whose event has a `parentEventId` unless its id is in `highlightEventIds`. Browser-verified with
+      two temporary test events (parent/child) via Playwright: both show at the default 70-year view;
+      a real ctrl+wheel zoom-out (driven via `page.mouse.wheel` with Control held, through
+      `browser_run_code_unsafe`, confirmed against the actual visible date-header range, not the
+      library's buffered DOM) past ~2300 years hides the child but keeps the parent; linking the child
+      to a character via `event_involves` and loading `?highlight=<that character's code>` then
+      zooming out the same way kept the child visible throughout. All test events, the test
+      `event_involves` row, and the temp setup script were deleted afterward. `npx tsc --noEmit` and
+      `npm run build` both clean.
 - [ ] **Gate B:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean,
       committed and merged to `master`, production checked after merge.
 
@@ -2530,6 +2544,27 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-11-28: step B7, hide timeline sub-events until zoomed in
+
+Branch `claude/phase-10-backlog`, same session as B1-B6. Found a real pre-existing bug while
+building this: `app/(app)/timeline/page.tsx` mapped `parentEventId` from `e.parent` (expecting a
+resolved `{ id }` object), but `getEventsList()` (`lib/world/queries.ts`) does a plain
+`appDb.select().from(schema.events)` with no enrichment at all -- so `e.parent` was always
+`undefined` and `parentEventId` was always `null` for every event on the master timeline, since
+the real data is on the raw `parentId` column. No event has ever been treated as a child there.
+Fixed the mapping to read `e.parentId` directly (it's already the parent's own numeric id, no
+object needed). With that fixed, added the actual B7 behavior in `timeline-view-inner.tsx`: a new
+`CHILD_EVENT_HIDE_SPAN_YEARS` (200) and a `visibleItems` memo that filters the rendered item list
+(not the `items` state itself, so `handleItemMove`'s optimistic drag-update path is untouched) down
+to non-child events, plus any child whose id is in `highlightEventIds`, whenever the visible span
+exceeds that threshold. Verified live with two temporary test events: both show at the default
+view; a real ctrl+wheel zoom-out (via `page.mouse.wheel` with Control held, through
+`browser_run_code_unsafe` -- checked against the actual visible date-header range, since the
+library buffers extra off-screen DOM beyond what's really visible) past ~2300 years hides the
+child but keeps the parent; linking the child into a character's `event_involves` and loading
+`?highlight=<character code>` kept it visible even after the same wide zoom-out. All test rows and
+the temp setup script removed afterward. `tsc --noEmit` and `npm run build` both clean.
 
 ### Session 2026-11-28: step B6, drag to reorder beat cards on the story map board
 
@@ -3412,6 +3447,7 @@ Errors are logged here when found and again when fixed.
 | 2026-11-28 | `LinkedPicker`'s `linkHref` prop was a plain function, passed from two server components (`app/(app)/arcs/[slug]/page.tsx` and `app/(app)/events/[slug]/page.tsx`) into this client component -- React Server Components only allow a Server Action reference across that boundary, not an arbitrary closure, so visiting either page threw "Functions cannot be passed directly to Client Components" in the browser console. `tsc`/`npm run build` never catch this; it only showed up once the live app was actually opened in a browser after the AR1 migration was applied. The `onAdd`/`onRemove` props (inline arrow functions wrapping a server action call, e.g. `(themeId, stance) => setArcThemeAction(doc.id, themeId, stance)`) had the identical problem one prop later in the same object, just not yet reached by the renderer's first thrown error. | 2026-11-28 | Replaced `linkHref: (code) => string` with a plain string prop (`hrefBase`), since it was only ever display-formatting logic with no reason to cross the boundary as a function at all. Replaced the server-component `onAdd`/`onRemove` closures with `.bind(null, doc.id)` partial application directly on the exported server actions -- Next.js specially serializes a *bound* Server Action reference, just not an inline wrapper closure around one. The Story Builder popup's two `LinkedPicker` usages (`components/story-builder-box-popup.tsx`) needed only the `hrefBase` rename, since that whole file is `'use client'` and a client-to-client closure prop was never the problem. Caught by opening `/arcs/[code]` and `/events/[slug]` in a real browser and checking the console, per CLAUDE.md's instruction to test UI changes in a browser rather than relying on type-checking alone; `tsc --noEmit` and `npm run build` stayed clean throughout, confirming they would never have caught this on their own. |
 | 2026-11-28 | `scripts/rebuild-links.ts` has its own hardcoded `TABLES` map (a fourth copy of the pattern already in `lib/world/actions.ts`, `lib/world/queries.ts` and `lib/graph/sync.ts`) and it was never updated for `arcs`/`themes` in AR1, so a dry run after the AR1 migration was applied scanned every other collection but silently skipped `arcs` and `themes` entirely -- found live, from Bobby's own `--dry-run` output after applying the migration. | 2026-11-28 | Added `arcs`/`themes` to `scripts/rebuild-links.ts`'s `TABLES` map. `tsc --noEmit` clean. Not independently audited: ten other files share this same per-concern hardcoded-table-map pattern (`lib/ai/context.ts`, `lib/continuity/actions.ts`/`queries.ts`, `lib/story-builder/review-actions.ts`, `lib/world/move.ts`, `app/(app)/continuity/[flagCode]/page.tsx`...); each of those appears correctly scoped by design (arcs/themes aren't askable AI-context subjects, continuity-checked entries, or type-changeable the way world entries are), but none were re-verified line by line here. |
 | 2026-11-28 | `world-tree.tsx`'s drag-to-reparent calls `updateFieldAction(collection, id, 'parent', targetId)`, but the real column is `parentId` (every schema table, `extractParentLink()`, and `isLinkRelevantField()` all use `parentId`) -- `'parent'` matches no column, so the `.set({ parent: ... })` call likely has no effect, and `isLinkRelevantField` would return `false` for it even if it did, skipping the link resync. Found reading this code before writing `setArcParentAction` (`lib/arcs/actions.ts`) for AR2's tree, which uses the correct `'parentId'` field name instead of copying this pattern. | 2026-11-28 | Confirmed live first: dragging one character onto another left `parent_id` `null` in the database despite the UI reporting success. Changed the one call site to `updateFieldAction(dragged.collection, dragged.id, 'parentId', targetId)`. `parentId` comes from the shared `worldSharedCols()`, so this single fix covers every collection the sidebar handles. Re-verified live: `parent_id` set, the `links` row synced, the sidebar nested the entry, and the target's "Sub-items"/"What links here" both showed it. Step B1, branch `claude/phase-10-backlog`. |
+| 2026-11-28 | `app/(app)/timeline/page.tsx` mapped `parentEventId: typeof e.parent === 'object' && e.parent ? String(e.parent.id) : null`, but `getEventsList()` (`lib/world/queries.ts`) returns raw rows with a plain `parentId` number and no `.parent` enrichment at all -- so `e.parent` was always `undefined` and `parentEventId` was always `null` for every event on the master timeline, regardless of the real `parentId` column. No event has ever been treated as a child there (the "zoom to fit event and its sub-events" comment next to `childrenByParent` was dead code in practice). Found while building B7, which depends on this relationship actually working. | 2026-11-28 | Changed the mapping to read `e.parentId` directly (already the parent's own numeric id, no object needed). Verified live: a temporary parent/child event pair correctly populated `childrenByParent`, and B7's new child-hiding behavior (which reads the same field) worked against real data once this was fixed. Step B7, branch `claude/phase-10-backlog`. |
 | 2026-11-08 | UNK badge was non-deterministic. `isUnk()` read a module-level cache filled only by pages that called `getUnkTagId()`, so any other page visited first in a server process showed no badges. | 2026-11-08 | `getAllTags()` (called by every read page) now fills `UNK_TAG_ID_CACHE`. `lib/world/queries.ts`. |
 | 2026-11-08 | Event read page showed its long-text fields twice (`CodeText` plus `EditableField`'s own display). | 2026-11-08 | Added an optional `renderValue` prop (a plain `ReactNode`) to `EditableField` and passed the `CodeText` element through it. |
 | 2026-11-08 | Event `Location` field showed literal `Location #<id>`. | 2026-11-08 | Added `getLocationRef()` to `lib/world/queries.ts` and wired the event page to render a real link. |
