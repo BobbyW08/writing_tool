@@ -37,6 +37,7 @@ export interface TimelineEraInput {
   startYear: number | null;
   endYear: number | null;
   color: string | null;
+  imageUrl: string | null;
 }
 
 const TIMELINE_KEYS = {
@@ -379,10 +380,19 @@ export default function TimelineView({
             return (
               <div
                 key={era.code}
-                className="absolute top-0 h-full border-x border-black/10"
-                style={{ left: `${left}%`, width: `${width}%`, backgroundColor: era.color ?? "var(--color-muted)", opacity: 0.25 }}
+                className="absolute top-0 h-full overflow-hidden border-x border-black/10"
+                style={{ left: `${left}%`, width: `${width}%` }}
                 title={era.name}
               >
+                {/* Step B5: era.imageUrl renders behind the band, color is the fallback when there's no image. */}
+                <div
+                  className="absolute inset-0"
+                  style={
+                    era.imageUrl
+                      ? { backgroundImage: `url(${era.imageUrl})`, backgroundSize: "cover", backgroundPosition: "center", opacity: 0.35 }
+                      : { backgroundColor: era.color ?? "var(--color-muted)", opacity: 0.25 }
+                  }
+                />
                 <span className="absolute left-1 top-0.5 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-foreground/70">
                   {era.name}
                 </span>

@@ -2077,9 +2077,34 @@ gets its own browser check (per `CLAUDE.md`), not just `tsc --noEmit` and `npm r
       Story Builder shelf onto the global canvas and it landed showing "Year 12" instead of "no
       date"; deleted the canvas box (Delete key) and cleared the test value afterward. `npx tsc
       --noEmit` and `npm run build` both clean.
-- [ ] **B5. Era band background images on the timeline.** `eras` has `color` only. Add an `imageId`
+- [x] **B5. Era band background images on the timeline.** `eras` has `color` only. Add an `imageId`
       column (migration, ask first), an image picker on the era page reusing the media collection,
       and render the image behind the band with the color as fallback.
+      Done: no migration was needed -- `eras` already gets `imageId` from the shared
+      `worldSharedCols()` columns, live in the database, unused (same "already there, unused"
+      pattern as B3). There is no dedicated era page (eras have no nav entry or `[entityType]/[slug]`
+      route of their own -- they're created and edited entirely through `EraManager`, the compact
+      row-based editor inside the "Eras" panel on `/timeline`), so rather than building a page for
+      them, added a small `EraImagePicker` inside `components/era-manager.tsx` that mirrors
+      `Infobox`'s existing upload flow exactly (same `POST /api/media`, same
+      `updateFieldAction(collection, docId, 'imageId', ...)`) rather than a new upload mechanism --
+      just a compact thumbnail + Image/Replace/Remove row instead of the full Infobox layout, since
+      eras don't have one. `lib/world/queries.ts`'s `getErasList()` now resolves each era's image via
+      the existing `resolveMedia()` helper (same per-row-lookup pattern already used for map
+      layers). `components/timeline-view-inner.tsx`'s `TimelineEraInput` gained `imageUrl`; the band
+      render was split into an outer (border, clipping) and inner (background) div so the image or
+      color fill can sit at a dimmed opacity while the era-name label on top stays fully legible --
+      `backgroundImage` when `imageUrl` is set, `backgroundColor: era.color` otherwise. Threaded
+      through `app/(app)/timeline/page.tsx`'s `Era` type and both places it builds era props (the
+      `TimelineEraInput[]` for the canvas and the `EraManager` list). Browser-verified live
+      (Playwright): there were zero eras in the live database (none created yet), so created a
+      temporary "Test Era B5" (Y4, years 100-200) via `EraManager`'s own "Add era" form, uploaded a
+      1x1 test PNG through the new picker, and confirmed via `page.evaluate` against the live DOM
+      that the band's inner div correctly got
+      `background-image: url(".../api/uploads/<uuid>.png")` at `opacity: 0.35`; clicked Remove and
+      confirmed it reverted to `background-color` at `opacity: 0.25`. Deleted the test era (its
+      "Yes, delete" inline confirm, not a browser dialog) and the orphaned `media` row plus its file
+      in `uploads/` afterward. `npx tsc --noEmit` and `npm run build` both clean.
 - [ ] **B6. Drag to reorder beat cards on the story map board.** The unchecked W-step item: the story
       map board gets the same drag behavior for beat cards that it has for its other cards,
       writing the new `order` through the data layer.
@@ -2480,6 +2505,23 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-11-28: step B5, era band background images
+
+Branch `claude/phase-10-backlog`, same session as B1-B4. No migration needed -- `eras.imageId`
+already existed live, unused, via the shared `worldSharedCols()` (same "already there" finding as
+B3's `offsetYears`). Eras have no entity page of their own (no nav link, no
+`[entityType]/[slug]` route -- they're only ever created/edited inline in `EraManager` on
+`/timeline`), so added a small `EraImagePicker` there mirroring `Infobox`'s existing upload flow
+(same `/api/media` endpoint, same `updateFieldAction(..., 'imageId', ...)`) rather than building a
+whole page or a new upload mechanism. `getErasList()` resolves each era's image via the existing
+`resolveMedia()` helper. The timeline band's render split into an outer (border/clip) and inner
+(dimmed background) div so the era-name label stays legible over either an image or the color
+fallback. Browser-verified live: no eras existed yet in the real data, so created a temporary
+"Test Era B5", uploaded a 1x1 test PNG, confirmed via `page.evaluate` that the band's background
+became the uploaded image at 0.35 opacity, then confirmed Remove reverted it to the color fill at
+0.25 opacity. Deleted the test era and its orphaned `media` row/file afterward. `tsc --noEmit` and
+`npm run build` both clean.
 
 ### Session 2026-11-28: step B4, locations year field on the Story Builder canvas
 

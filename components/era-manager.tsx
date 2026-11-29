@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createEraAction } from "@/lib/world/actions";
+import { createEraAction, updateFieldAction } from "@/lib/world/actions";
 import { EditableField } from "@/components/editable-field";
 import { DeleteRecordButton } from "@/components/delete-record-button";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,76 @@ export interface EraRow {
   yearLabel: string | null;
   color: string | null;
   kind: string;
+  image?: { id: number; url: string | null } | null;
+}
+
+// Step B5: a compact version of Infobox's image upload/remove flow (same /api/media endpoint,
+// same imageId field) -- eras have no entity page of their own to host the full Infobox.
+function EraImagePicker({ era, onChanged }: { era: EraRow; onChanged: () => void }) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError("");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("alt", file.name.replace(/\.[^.]+$/, ""));
+      formData.append("kind", "era_band");
+      const res = await fetch("/api/media", { method: "POST", body: formData });
+      if (!res.ok) throw new Error((await res.text()) || "Upload failed");
+      const media = await res.json() as { id: number };
+      const result = await updateFieldAction("eras", era.id, "imageId", media.id);
+      if (!result.ok) throw new Error(result.error ?? "Failed to attach image");
+      onChanged();
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function handleRemove() {
+    const result = await updateFieldAction("eras", era.id, "imageId", null);
+    if (result.ok) onChanged();
+  }
+
+  return (
+    <div className="flex items-center gap-1">
+      {era.image?.url ? (
+        <img src={era.image.url} alt="" className="size-6 rounded border object-cover" />
+      ) : (
+        <div className="flex size-6 items-center justify-center rounded border bg-muted text-[9px] text-muted-foreground">
+          none
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => fileRef.current?.click()}
+        disabled={uploading}
+        className="rounded border bg-background px-1.5 py-0.5 text-[10px] hover:bg-accent disabled:opacity-50"
+        title="Background image for this era's band on the timeline"
+      >
+        {uploading ? "..." : era.image ? "Replace" : "Image"}
+      </button>
+      {era.image && (
+        <button
+          type="button"
+          onClick={handleRemove}
+          className="rounded border bg-background px-1.5 py-0.5 text-[10px] hover:bg-destructive/80 hover:text-destructive-foreground"
+        >
+          Remove
+        </button>
+      )}
+      <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} className="hidden" />
+      {error && <span className="text-[10px] text-destructive">{error}</span>}
+    </div>
+  );
 }
 
 const KIND_OPTIONS = [
@@ -107,6 +177,7 @@ export function EraManager({ eras }: { eras: EraRow[] }) {
                   className="size-6 rounded border"
                   title="Band color"
                 />
+                <EraImagePicker era={era} onChanged={() => router.refresh()} />
                 <DeleteRecordButton collection="eras" id={era.id} code={era.code} name={era.name} onDeleted={() => router.refresh()} />
               </li>
             ))}

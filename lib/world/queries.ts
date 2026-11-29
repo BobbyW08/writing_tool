@@ -410,7 +410,10 @@ export async function getEventsForConvergence(): Promise<{
 
 // ─── getErasList ──────────────────────────────────────────────────────────────
 export async function getErasList() {
-  const docs = await appDb.select().from(schema.eras).orderBy(schema.eras.startYear)
+  const rows = await appDb.select().from(schema.eras).orderBy(schema.eras.startYear)
+  // Step B5: resolve each era's background image the same way map layers do (one lookup per
+  // row -- the list is short, so this doesn't need a batch join).
+  const docs = await Promise.all(rows.map(async (r) => ({ ...r, image: await resolveMedia(r.imageId) })))
   return { docs, totalDocs: docs.length }
 }
 
