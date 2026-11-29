@@ -2283,6 +2283,92 @@ once a story is locked, since an idea-stage story's years are usually still prov
 - Whether "Add new entity" is a modal, a drawer, or a full page -- fit whatever `new/page.tsx`
   pattern per collection already has.
 
+
+---
+## Phase 12: Predictive inline word completion (added 2026-11-29)
+
+Merged from Bobby's design doc `2026-11-28-predictive-word-completion-design.md` (status there:
+draft for Bobby's review, planning only, no code written). Scope: comes after Phase 10 (B1-B7) and
+Phase 11 in `next.md`. Not stepped yet -- like AR and Phase 11 before it, this is held until Bobby
+says go, at which point it gets its own step codes in `next.md`.
+
+**Why:** Bobby wants Gmail Smart Compose-style predictive text in the full writing editor: typing
+3+ letters of a word shows the likely rest of it as inline ghost text, space (or Tab) commits it,
+any other keystroke drops or updates it. The model is trained only on Bobby's own corpus (every
+`writing.plainText`, every entity's `summary`/`body`/`details[].value`, event free-text fields,
+names and aliases) and improves as he writes more, with no LLM call per keystroke.
+
+**Supersedes nothing:** additive to the existing `MentionNode`/`name-index.ts` entity-name
+autocomplete (step UX0, already shipped), which keeps working exactly as it does today. This is a
+different, lower-level mechanism -- inline ghost-text word prediction while typing *any* word --
+sharing only the tokenizer and "word under caret" helper with `name-index.ts`.
+
+**Goals:** ghost text inline in the Lexical editor (muted style, non-selectable, appended after the
+caret, same decorator-free sibling-`TextNode` pattern `MentionNode` already proves); space is the
+only commit action, Tab a secondary accelerator; any other keystroke updates or clears the
+prediction, nothing is ever auto-inserted (hard rule 1); predictions come only from Bobby's own
+text, never an LLM and never fabricated; entity names get a ranking boost and commit as a
+`MentionNode`, not plain text, when the completed word is a known name; the model updates in-session
+as he types, with no manual retrain step; works for words 3+ characters, prefix match only (no
+fuzzy/typo tolerance in v1).
+
+**Non-goals:** not an LLM-backed sentence/paragraph generator, no call to `lib/ai/`; not replacing or
+merging with the existing entity-mention dropdown; not predicting multiple words ahead (rest of the
+current word only -- predicting the next word before anything of it is typed is a phase-2
+extension, not in this scope); no fuzzy/typo-tolerant matching in v1.
+
+### The model
+A personal n-gram frequency table (`lib/studio/predict-index.ts`, new, pure functions mirroring
+`name-index.ts`): `unigram` (lowercased word -> count), `bigram` (previous word -> candidate ->
+count), `display` (lowercased word -> most-common original casing), `entityBoost` (lowercased
+entity names/aliases, for a ranking bump). Ranking a prefix `p` after previous word `prev`: score =
+`bigram[prev]?.get(candidate) * BIGRAM_WEIGHT + unigram.get(candidate) + (entityBoost.has(candidate) ? ENTITY_BOOST : 0)`,
+highest wins, ties broken by shorter completion then alphabetical; a candidate seen only once
+anywhere shows nothing (too weak a signal). Built once per editor session by a new
+`buildPredictIndexAction()` (same shape of call `listLinkableNames()` already makes), then folded in
+client-side as Bobby finishes each word, so a newly-coined term starts completing within the same
+sitting; persistence is free -- the index is always rebuilt from already-saved fields on next load,
+no new table, no background job.
+
+### Lexical integration
+Ghost text renders as a sibling decorated `TextNode` (muted `writing-ghost` class,
+`contentEditable=false`), replaced on every keystroke rather than mutated in place. Trigger: on
+every text-content change, reuse the "word under caret" check `suggestForTyping` already does;
+skip inside an existing `MentionNode` chip or an in-progress Markdown shortcut. Commit intercepts
+`KEY_SPACE_COMMAND`/`KEY_TAB_COMMAND` at high priority, inserting the ghost text as real text (as a
+`MentionNode` when it's a known entity name) before letting the key proceed normally. Any keystroke
+that doesn't match the ghost text clears it; typed text always wins.
+
+### Phased implementation plan
+1. **P1 -- pure prediction module.** `lib/studio/predict-index.ts`: `buildPredictIndex`,
+   `foldInWord`, `predictCompletion(index, prefix, prevWord)`. Unit-tested with a standalone script
+   (`scripts/test-predict-index.ts`, `npm run test:predict-index`), following the
+   `drop-position.ts` precedent -- no DB, no editor, pure functions first.
+2. **P2 -- server action + corpus assembly.** `buildPredictIndexAction()`, pulling
+   `writing.plainText` plus every entity table's `summary`/`body`/`details[].value`/event-specific
+   fields/`name`/`aliases`, reusing the `NAME_TABLES` map `name-index.ts` already defines.
+3. **P3 -- Lexical plugin.** New `PredictPlugin` alongside the existing mention plugin: ghost-text
+   node, `KEY_SPACE_COMMAND`/`KEY_TAB_COMMAND` interception, dismiss-on-mismatch, entity-aware
+   commit.
+4. **P4 -- in-session learning.** Fold each committed word into the live client-side index
+   immediately.
+5. **P5 -- browser verification.** Reproduce Bobby's own worked example on a real draft (type
+   `Sero awoke to the loudest `, then `n`, confirm a completion his own corpus supports appears;
+   confirm space/Tab commit; confirm Backspace/mismatched-letter drops it cleanly; confirm a known
+   entity name commits as a link, not plain text).
+
+### Open questions for Bobby (from the design doc, unresolved as of 2026-11-29)
+1. Minimum-frequency threshold for showing a prediction at all -- fine as a starting rule (single
+   occurrence anywhere is too weak), or predictions even from words used only once?
+2. Should Tab also commit (secondary to space), or stay out of this feature entirely so it never
+   competes with the existing mention-popup's own Tab behavior?
+3. Any appetite for phase-2 "predict the next word before anything of it is typed" (true Smart
+   Compose), or is word-completion-while-typing the whole ask?
+
+### Left to the builder (not yet decided)
+- Exact threshold constants (`BIGRAM_WEIGHT`, `ENTITY_BOOST`, minimum score) -- start with the
+  design doc's reasoning, tune against Bobby's real corpus once built.
+- Whether the ghost-text styling needs its own CSS class or can reuse an existing muted-text token.
 ---
 ## Step G1: link index
 

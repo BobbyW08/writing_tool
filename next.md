@@ -15,6 +15,11 @@ Phase 9 (Cartographer Studio design) is **skipped** at Bobby's request (2026-11-
 is in the codebase. Do not restart it without Bobby asking. He does want **switchable themes**
 later, as a separate feature; that sits under "Not scheduled" in the plan, not in this task.
 
+Phase 11 (entity pages, interview-assisted creation, the Story board) and Phase 12 (predictive
+inline word completion, `lib/studio/predict-index.ts` + a Lexical ghost-text plugin) are both
+written up in `traveler-wiki-build-plan.md`, design-only, held until Bobby says go. Neither is in
+scope for this task.
+
 ## Do this next: Phase 10, steps B1 to B7
 
 Bobby added these on 2026-11-28. Full detail for each is in the "Phase 10: Backlog features and
