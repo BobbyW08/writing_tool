@@ -2105,9 +2105,34 @@ gets its own browser check (per `CLAUDE.md`), not just `tsc --noEmit` and `npm r
       confirmed it reverted to `background-color` at `opacity: 0.25`. Deleted the test era (its
       "Yes, delete" inline confirm, not a browser dialog) and the orphaned `media` row plus its file
       in `uploads/` afterward. `npx tsc --noEmit` and `npm run build` both clean.
-- [ ] **B6. Drag to reorder beat cards on the story map board.** The unchecked W-step item: the story
+- [x] **B6. Drag to reorder beat cards on the story map board.** The unchecked W-step item: the story
       map board gets the same drag behavior for beat cards that it has for its other cards,
       writing the new `order` through the data layer.
+      Done: the story map board (`boards.kind === 'story_map'`) renders through the same generic
+      `BoardGraphView` as node maps and trees (no beat-specific code existed at all -- per the W5
+      note, "the story map kind is schema-ready but has nothing beat-specific to show" until beats
+      existed). Every node on every board kind already drags freely to a saved `x`/`y` in the
+      board's own `nodePositions`, gated behind a manual "Save view" click -- that didn't change.
+      Added one more effect on top, scoped to this one kind: `board-graph-view.tsx`'s
+      `onNodeDragStop` now also checks whether the dragged node's collection is `beats` and the
+      board's `kind` is `story_map`; if so, it takes every beat node currently in the graph, sorts
+      them by their current x position (the node just dropped uses the fresh position from the
+      drag event, everyone else from the already-computed `flowNodes`), and calls a new
+      `reorderBeatsByCodeAction(orderedCodes)` (`lib/world/actions.ts`) immediately -- not staged
+      behind "Save view", since `beats.order` is read by the Story page's beats lane independently
+      of any one board's own (save-gated) layout, the same "derive one value from the drag, write
+      it now" precedent as the canvas's year fields (hard rule 18). The action resolves each code
+      to its row and writes sequential `order` values in one batch. Browser-verified live
+      (Playwright, not dnd-kit so the automation gotcha in "Gotchas still relevant" doesn't apply):
+      created two temporary beats (B15, B16) linked to story S1 via direct SQL plus
+      `syncLinksForRecord` (bypassing `createBeatAction` only because running it standalone outside
+      Next's bundler hit an unrelated `require()`-in-ESM error from pre-existing code, not touched),
+      created a temporary story-map board rooted at S1, and used real multi-step mouse events
+      (Playwright's single-shot `dragTo` never actually moved a React Flow node -- it needs
+      incremental `mousemove`s to register as a drag, not one jump) to drag B15 across B16's x
+      position both directions, confirming via SQL that `order` flipped (0↔1) correctly each time.
+      Deleted the test beats, their synced links, and the test board afterward. `npx tsc --noEmit`
+      and `npm run build` both clean.
 - [ ] **B7. Hide timeline sub-events until zoomed in.** Optional refinement left from Phase 5: child
       events hide at wide zoom and appear past a zoom threshold. Make sure the master timeline's
       `?highlight=` still reveals a highlighted child.
@@ -2505,6 +2530,21 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-11-28: step B6, drag to reorder beat cards on the story map board
+
+Branch `claude/phase-10-backlog`, same session as B1-B5. The story map board (one of
+`BoardGraphView`'s five generic kinds) had no beat-specific behavior at all before this --
+beats just dragged like any other node, free x/y into the board's own `nodePositions`, gated
+behind "Save view". Added one targeted effect in `onNodeDragStop`: when the dragged node is a
+beat and the board's kind is `story_map`, sort all beat nodes currently in the graph by x and
+write their new `order` immediately via a new `reorderBeatsByCodeAction`, independent of the
+board's own save-gated layout (since `beats.order` is also read by the Story page's beats lane).
+Confirmed live with two temporary beats and a temporary story-map board: a real multi-step mouse
+drag (Playwright's single-jump `dragTo` did not move the React Flow node at all -- had to drive
+`page.mouse.move/down/up` with intermediate steps instead) across the sibling beat's x position
+flipped `order` correctly in both directions. All test data removed afterward. `tsc --noEmit` and
+`npm run build` both clean.
 
 ### Session 2026-11-28: step B5, era band background images
 
