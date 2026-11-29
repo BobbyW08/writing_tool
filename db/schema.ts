@@ -62,6 +62,9 @@ export const locations = pgTable('locations', {
   ...worldSharedCols(),
   kind: text('kind'),
   cultureId: integer('culture_id'),
+  // Step B4: when the location was founded or came into existence. Nullable and optional, same as
+  // cultures.foundedYear -- used only to place it on the Story Builder canvas's year axis.
+  foundedYear: integer('founded_year'),
 }, (t) => [
   index('locations_code_idx').on(t.code),
   index('locations_legacy_idx').on(t.legacyId),

@@ -47,6 +47,7 @@ export default async function BoardPage({ params }: { params: Promise<{ code: st
       ) : (
         <BoardGraphView
           boardId={board.id}
+          kind={board.kind}
           candidates={candidates}
           initialRootCodes={board.rootCodes}
           initialQuery={board.query}

@@ -83,6 +83,16 @@ export function AiProposalCard({
           <span className="font-medium">{proposedValue.name}:</span> {proposedValue.summary}
         </p>
       )}
+      {proposedValue.kind === "relationship" && (
+        <>
+          <p className="mt-1">
+            <span className="font-medium">{proposedValue.fromCode}</span> follows{" "}
+            <span className="font-medium">{proposedValue.toCode}</span>, {proposedValue.offsetYears} year
+            {proposedValue.offsetYears === 1 ? "" : "s"} after
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">&ldquo;{proposedValue.quote}&rdquo;</p>
+        </>
+      )}
       {contextCodes.length > 0 && (
         <p className="mt-1 text-xs text-muted-foreground">Context: {contextCodes.join(", ")}</p>
       )}

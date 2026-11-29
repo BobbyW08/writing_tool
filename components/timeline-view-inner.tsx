@@ -37,6 +37,7 @@ export interface TimelineEraInput {
   startYear: number | null;
   endYear: number | null;
   color: string | null;
+  imageUrl: string | null;
 }
 
 const TIMELINE_KEYS = {
@@ -56,6 +57,10 @@ const TIME_STEPS = { second: 3600, minute: 3600, hour: 24, day: 30, month: 12, y
 
 const DEFAULT_START = -5;
 const DEFAULT_END = 65;
+// Step B7: past this many visible years, child (sub-)events declutter the wide view and hide
+// until zoomed back in -- the default view (DEFAULT_START to DEFAULT_END, 70 years) stays well
+// under this, so they show normally at the view Bobby lands on.
+const CHILD_EVENT_HIDE_SPAN_YEARS = 200;
 const LINE_HEIGHT = 44;
 const PRIMARY_HEADER_HEIGHT = 22;
 const YEAR_HEADER_HEIGHT = 30;
@@ -210,6 +215,20 @@ export default function TimelineView({
 
   const minZoom = useMemo(() => sortOrderToMs(2) - sortOrderToMs(0), []); // don't zoom in past ~2 "years"
   const maxZoom = useMemo(() => sortOrderToMs(2200) - sortOrderToMs(-100), []); // full range
+
+  // Step B7: hide child events once the visible span is wide, declared relative to `items` (the
+  // draggable source of truth, mutated locally by handleItemMove) rather than filtering `items`
+  // itself, so an in-flight drag's optimistic update keeps working unchanged. A highlighted child
+  // (UX6b's `?highlight=`) always shows regardless of zoom.
+  const childEventHideSpanMs = useMemo(() => sortOrderToMs(CHILD_EVENT_HIDE_SPAN_YEARS) - sortOrderToMs(0), []);
+  const visibleItems = useMemo(() => {
+    if (visibleRange.end - visibleRange.start <= childEventHideSpanMs) return items;
+    return items.filter((it) => {
+      const ev = eventById.get(String(it.id));
+      if (!ev?.parentEventId) return true;
+      return highlightEventIds != null && highlightEventIds.includes(String(it.id));
+    });
+  }, [items, visibleRange, childEventHideSpanMs, eventById, highlightEventIds]);
 
   // Ctrl/pinch-to-zoom on the timeline scrolls the page behind it unless we stop the
   // wheel event ourselves — react-calendar-timeline's own handler doesn't prevent the
@@ -379,10 +398,19 @@ export default function TimelineView({
             return (
               <div
                 key={era.code}
-                className="absolute top-0 h-full border-x border-black/10"
-                style={{ left: `${left}%`, width: `${width}%`, backgroundColor: era.color ?? "var(--color-muted)", opacity: 0.25 }}
+                className="absolute top-0 h-full overflow-hidden border-x border-black/10"
+                style={{ left: `${left}%`, width: `${width}%` }}
                 title={era.name}
               >
+                {/* Step B5: era.imageUrl renders behind the band, color is the fallback when there's no image. */}
+                <div
+                  className="absolute inset-0"
+                  style={
+                    era.imageUrl
+                      ? { backgroundImage: `url(${era.imageUrl})`, backgroundSize: "cover", backgroundPosition: "center", opacity: 0.35 }
+                      : { backgroundColor: era.color ?? "var(--color-muted)", opacity: 0.25 }
+                  }
+                />
                 <span className="absolute left-1 top-0.5 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-foreground/70">
                   {era.name}
                 </span>
@@ -420,7 +448,7 @@ export default function TimelineView({
         <Timeline
           ref={timelineRef as never}
           groups={groups}
-          items={items}
+          items={visibleItems}
           keys={TIMELINE_KEYS}
           visibleTimeStart={visibleRange.start}
           visibleTimeEnd={visibleRange.end}

@@ -50,11 +50,12 @@ export default async function TimelinePage({
 
   type Ev = {
     id: number; code?: string | null; name: string; yearLabel?: string | null; startYear?: number | null;
-    parent?: { id: number } | number | null; lane?: number | null; eventType?: string | null; importance?: string | null;
+    parentId?: number | null; lane?: number | null; eventType?: string | null; importance?: string | null;
   };
   type Era = {
     id: number; code: string; name: string; startYear?: number | null; endYear?: number | null;
     yearLabel?: string | null; color?: string | null; kind: string;
+    image?: { id: number; url: string | null } | null;
   };
 
   const placed: TimelineEventInput[] = (docs as Ev[])
@@ -65,7 +66,7 @@ export default async function TimelinePage({
       slug: e.code ?? null,       // used for double-click navigation -> /events/${code}
       yearLabel: e.yearLabel ?? null,
       sortOrder: e.startYear!,    // startYear is the position on the timeline
-      parentEventId: typeof e.parent === 'object' && e.parent ? String(e.parent.id) : null,
+      parentEventId: e.parentId != null ? String(e.parentId) : null,
       lane: e.lane ?? 0,
       eventType: e.eventType ?? null,
       importance: e.importance ?? null,
@@ -79,6 +80,7 @@ export default async function TimelinePage({
     startYear: e.startYear ?? null,
     endYear: e.endYear ?? null,
     color: e.color ?? null,
+    imageUrl: e.image?.url ?? null,
   }));
 
   return (
@@ -102,6 +104,7 @@ export default async function TimelinePage({
         eras={(eraDocs as Era[]).map(e => ({
           id: e.id, code: e.code, name: e.name, startYear: e.startYear ?? null,
           endYear: e.endYear ?? null, yearLabel: e.yearLabel ?? null, color: e.color ?? null, kind: e.kind,
+          image: e.image ?? null,
         }))}
       />
 

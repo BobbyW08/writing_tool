@@ -14,6 +14,7 @@ interface RelEntry {
   direction: 'from' | 'to'
   startYear: number | null
   endYear: number | null
+  offsetYears: number | null
   notes: string | null
 }
 
@@ -37,6 +38,7 @@ export function RelationshipEditor({ myCode, initial }: RelationshipEditorProps)
   const [notes, setNotes] = useState('')
   const [startYear, setStartYear] = useState('')
   const [endYear, setEndYear] = useState('')
+  const [offsetYears, setOffsetYears] = useState('')
   const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle')
   const [errorMsg, setErrorMsg] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -56,7 +58,8 @@ export function RelationshipEditor({ myCode, initial }: RelationshipEditorProps)
       relType,
       notes || undefined,
       startYear === '' ? null : Number(startYear),
-      endYear === '' ? null : Number(endYear)
+      endYear === '' ? null : Number(endYear),
+      relType === 'follows' && offsetYears !== '' ? Number(offsetYears) : null
     )
     if (result.ok) {
       setAdding(false)
@@ -64,6 +67,7 @@ export function RelationshipEditor({ myCode, initial }: RelationshipEditorProps)
       setNotes('')
       setStartYear('')
       setEndYear('')
+      setOffsetYears('')
       setStatus('idle')
       router.refresh()
     } else {
@@ -142,6 +146,18 @@ export function RelationshipEditor({ myCode, initial }: RelationshipEditorProps)
               />
             </div>
           </div>
+          {relType === 'follows' && (
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold">Years after (offset)</label>
+              <input
+                type="number"
+                value={offsetYears}
+                onChange={(e) => setOffsetYears(e.target.value)}
+                placeholder="e.g. 2 -- recorded, not derived"
+                className="rounded border bg-background px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+            </div>
+          )}
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold">Notes (optional)</label>
             <input
@@ -179,6 +195,7 @@ export function RelationshipEditor({ myCode, initial }: RelationshipEditorProps)
                       name: patch.otherCode ?? x.name,
                       startYear: patch.startYear === undefined ? x.startYear : patch.startYear,
                       endYear: patch.endYear === undefined ? x.endYear : patch.endYear,
+                      offsetYears: patch.offsetYears === undefined ? x.offsetYears : patch.offsetYears,
                       notes: patch.notes === undefined ? x.notes : patch.notes,
                     } : x))
                     setEditingId(null)
@@ -198,6 +215,9 @@ export function RelationshipEditor({ myCode, initial }: RelationshipEditorProps)
                   </a>
                   {yearRangeText(r.startYear, r.endYear) && (
                     <span className="shrink-0 text-xs text-muted-foreground">{yearRangeText(r.startYear, r.endYear)}</span>
+                  )}
+                  {r.type === 'follows' && r.offsetYears != null && (
+                    <span className="shrink-0 text-xs text-muted-foreground">{r.offsetYears} yr offset</span>
                   )}
                   <button
                     type="button"
@@ -236,6 +256,7 @@ interface EditPatch {
   otherCode?: string
   startYear?: number | null
   endYear?: number | null
+  offsetYears?: number | null
   notes?: string | null
 }
 
@@ -249,6 +270,7 @@ function RelationshipEditRow({ myCode, entry, onSaved, onCancel }: {
   const [relType, setRelType] = useState(entry.type)
   const [startYear, setStartYear] = useState(entry.startYear == null ? '' : String(entry.startYear))
   const [endYear, setEndYear] = useState(entry.endYear == null ? '' : String(entry.endYear))
+  const [offsetYears, setOffsetYears] = useState(entry.offsetYears == null ? '' : String(entry.offsetYears))
   const [notes, setNotes] = useState(entry.notes ?? '')
   const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle')
   const [errorMsg, setErrorMsg] = useState('')
@@ -260,6 +282,7 @@ function RelationshipEditRow({ myCode, entry, onSaved, onCancel }: {
       otherCode: otherCode.trim().toUpperCase(),
       startYear: startYear === '' ? null : Number(startYear),
       endYear: endYear === '' ? null : Number(endYear),
+      offsetYears: relType === 'follows' && offsetYears !== '' ? Number(offsetYears) : null,
       notes: notes === '' ? null : notes,
     }
     const result = await updateRelationshipAction(entry.id, myCode, patch)
@@ -313,6 +336,15 @@ function RelationshipEditRow({ myCode, entry, onSaved, onCancel }: {
           className="flex-1 rounded border bg-background px-2 py-1 text-sm"
         />
       </div>
+      {relType === 'follows' && (
+        <input
+          type="number"
+          value={offsetYears}
+          onChange={(e) => setOffsetYears(e.target.value)}
+          placeholder="Years after (offset)"
+          className="w-48 rounded border bg-background px-2 py-1 text-sm"
+        />
+      )}
       {status === 'error' && <p className="text-xs text-destructive">{errorMsg}</p>}
       <div className="flex gap-2">
         <button

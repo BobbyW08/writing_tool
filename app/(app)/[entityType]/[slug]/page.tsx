@@ -75,6 +75,7 @@ type RelRow = {
   title?: string | null;
   startYear?: number | null;
   endYear?: number | null;
+  offsetYears?: number | null;
   notes?: string | null;
 };
 
@@ -117,7 +118,7 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
     f => !["name", "summary", "status", "gapPrompt", "parent"].includes(f.name)
   );
 
-  type RelEditorEntry = { id: number; code: string; collection: string; name: string; type: string; direction: "from" | "to"; startYear: number | null; endYear: number | null; notes: string | null };
+  type RelEditorEntry = { id: number; code: string; collection: string; name: string; type: string; direction: "from" | "to"; startYear: number | null; endYear: number | null; offsetYears: number | null; notes: string | null };
   const relEntries: RelEditorEntry[] = [];
   for (const r of rels.from as RelRow[]) {
     relEntries.push({
@@ -129,6 +130,7 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
       direction: "from",
       startYear: r.startYear ?? null,
       endYear: r.endYear ?? null,
+      offsetYears: r.offsetYears ?? null,
       notes: r.notes ?? null,
     });
   }
@@ -142,6 +144,7 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
       direction: "to",
       startYear: r.startYear ?? null,
       endYear: r.endYear ?? null,
+      offsetYears: r.offsetYears ?? null,
       notes: r.notes ?? null,
     });
   }

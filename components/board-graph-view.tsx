@@ -15,7 +15,7 @@ import "@xyflow/react/dist/style.css";
 import { GRAPH_NODE_TYPES, type GraphNodeData } from "@/components/graph-node";
 import { MultiSelect, type MultiSelectOption } from "@/components/ui/multi-select";
 import { layoutNodeMap } from "@/lib/graph/layout";
-import { updateFieldAction } from "@/lib/world/actions";
+import { updateFieldAction, reorderBeatsByCodeAction } from "@/lib/world/actions";
 import type { Graph } from "@/lib/graph/types";
 import type { BoardQuery, BoardNodePositions } from "@/lib/world/queries";
 
@@ -40,10 +40,11 @@ const SOURCE_OPTIONS = [
 ];
 
 export function BoardGraphView({
-  boardId, candidates,
+  boardId, kind, candidates,
   initialRootCodes, initialQuery, initialLayoutMode, initialNodePositions,
 }: {
   boardId: number;
+  kind: string;
   candidates: GraphCandidate[];
   initialRootCodes: string[];
   initialQuery: BoardQuery;
@@ -153,7 +154,20 @@ export function BoardGraphView({
     setPositions(prev => ({ ...prev, [node.id]: { x: node.position.x, y: node.position.y } }));
     setLayoutMode("manual");
     setDirty(true);
-  }, []);
+
+    // Step B6: on the story map board, dragging a beat card also reorders it immediately --
+    // beats.order is read by the Story page's beats lane independently of this board's own
+    // (save-gated) layout, so it isn't held back behind "Save view".
+    if (kind === "story_map" && graph?.nodes.find(n => n.code === node.id)?.collection === "beats") {
+      const beatCodes = graph.nodes.filter(n => n.collection === "beats").map(n => n.code);
+      if (beatCodes.length > 1) {
+        const xFor = (code: string) =>
+          code === node.id ? node.position.x : (flowNodes.find(f => f.id === code)?.position.x ?? 0);
+        const ordered = [...beatCodes].sort((a, b) => xFor(a) - xFor(b));
+        reorderBeatsByCodeAction(ordered);
+      }
+    }
+  }, [kind, graph, flowNodes]);
 
   async function handleSave() {
     setSaving(true);

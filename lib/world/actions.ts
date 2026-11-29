@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { eq, or, and } from 'drizzle-orm'
+import { eq, or, and, inArray } from 'drizzle-orm'
 import { appDb } from '@/db/index'
 import * as schema from '@/db/schema'
 import { assignNextCode, slugify } from '@/db/codes'
@@ -34,6 +34,7 @@ const WORLD_TABLE_MAP: Record<string, AnyTable> = {
   beats: schema.beats as unknown as AnyTable,
   arcs: schema.arcs as unknown as AnyTable,
   themes: schema.themes as unknown as AnyTable,
+  relationships: schema.relationships as unknown as AnyTable,
 }
 
 function getTable(collection: string) {
@@ -240,6 +241,29 @@ export async function moveBeatAction(storyId: number, beatId: number, direction:
     const b = beats[swapIdx]
     await appDb.update(schema.beats).set({ order: b.order, updatedAt: new Date() }).where(eq(schema.beats.id, a.id))
     await appDb.update(schema.beats).set({ order: a.order, updatedAt: new Date() }).where(eq(schema.beats.id, b.id))
+    revalidatePath('/stories')
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: String(err) }
+  }
+}
+
+// Step B6: the story map board reorders beat cards by dragged x-position. Unlike the board's own
+// nodePositions (board-only layout, staged until "Save view"), beats.order is read by the Story
+// page's beats lane independently of any one board's view, so this writes immediately on drop --
+// the same "derive one value from the drag, write it now" pattern as the canvas's year fields
+// (hard rule 18), not gated behind a save step.
+export async function reorderBeatsByCodeAction(orderedCodes: string[]): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const codes = orderedCodes.map(c => c.toUpperCase())
+    const rows = await appDb.select({ id: schema.beats.id, code: schema.beats.code })
+      .from(schema.beats).where(inArray(schema.beats.code, codes))
+    const idByCode = new Map(rows.map(r => [r.code, r.id]))
+    await Promise.all(codes.map((code, order) => {
+      const id = idByCode.get(code)
+      return id == null ? Promise.resolve() : appDb.update(schema.beats).set({ order, updatedAt: new Date() }).where(eq(schema.beats.id, id))
+    }))
+    revalidatePath('/boards')
     revalidatePath('/stories')
     return { ok: true }
   } catch (err) {
@@ -653,7 +677,8 @@ export async function createRelationshipAction(
   type: string,
   notes?: string,
   startYear?: number | null,
-  endYear?: number | null
+  endYear?: number | null,
+  offsetYears?: number | null
 ): Promise<{ ok: boolean; id?: number; error?: string }> {
   try {
     const fromCollection = PREFIX_TO_SLUG[fromCode[0]]
@@ -696,6 +721,7 @@ export async function createRelationshipAction(
       notes: notes ?? null,
       startYear: startYear ?? null,
       endYear: endYear ?? null,
+      offsetYears: offsetYears ?? null,
       title,
     }).returning({ id: schema.relationships.id })
 
@@ -715,7 +741,7 @@ export async function createRelationshipAction(
 export async function updateRelationshipAction(
   id: number,
   myCode: string,
-  patch: { type?: string; otherCode?: string; startYear?: number | null; endYear?: number | null; notes?: string | null }
+  patch: { type?: string; otherCode?: string; startYear?: number | null; endYear?: number | null; offsetYears?: number | null; notes?: string | null }
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const rows = await appDb.select().from(schema.relationships).where(eq(schema.relationships.id, id)).limit(1)
@@ -749,6 +775,7 @@ export async function updateRelationshipAction(
     if (patch.type !== undefined) updateData.type = patch.type
     if (patch.startYear !== undefined) updateData.startYear = patch.startYear
     if (patch.endYear !== undefined) updateData.endYear = patch.endYear
+    if (patch.offsetYears !== undefined) updateData.offsetYears = patch.offsetYears
     if (patch.notes !== undefined) updateData.notes = patch.notes
 
     if (patch.type !== undefined || patch.otherCode !== undefined) {

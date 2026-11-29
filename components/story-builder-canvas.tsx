@@ -89,9 +89,9 @@ const DRAFT_ID = "__draft__";
 const NODE_TYPES = { ...STORY_BUILDER_NODE_TYPES, entry: EntryNode };
 
 // An existing entry placed on the canvas (step SB4). It sits at the year it already has when it has
-// one (events and stories: startYear, items: createdYear); otherwise at its stored or dropped
-// position, undated. A character's box shows an age at whatever year it sits on, so it never
-// counts as undated for placement purposes.
+// one (events and stories: startYear, items: createdYear, locations: foundedYear); otherwise at its
+// stored or dropped position, undated. A character's box shows an age at whatever year it sits on,
+// so it never counts as undated for placement purposes.
 function entryToFlowNode(
   entry: ShelfEntry, positions: BoardNodePositions, fallback: { x: number; y: number }, onSuggest?: EntryNodeData["onSuggest"]
 ): FlowNode {
@@ -114,12 +114,13 @@ function entryToFlowNode(
   };
 }
 
-// Only these write a year of their own when dragged sideways (hard rule 18). Characters, locations
-// and lore keep the horizontal position as a board position only.
+// Only these write a year of their own when dragged sideways (hard rule 18). Characters and lore
+// keep the horizontal position as a board position only.
 const YEAR_FIELD: Partial<Record<ShelfEntry["collection"], string>> = {
   events: "startYear",
   stories: "startYear",
   items: "createdYear",
+  locations: "foundedYear",
 };
 
 // SB8: keyboard moves. Horizontal is a whole year at a time (dates are whole years, hard rule 18);

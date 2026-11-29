@@ -53,6 +53,7 @@ export const COLLECTION_FIELDS: Record<string, FieldDef[]> = {
     },
     { name: 'culture', label: 'Culture', kind: 'relationship', relationTo: 'cultures' },
     { name: 'parent', label: 'Part of', kind: 'relationship', relationTo: 'locations' },
+    { name: 'foundedYear', label: 'Founded (year)', kind: 'number' },
   ],
   items: [
     ...COMMON,

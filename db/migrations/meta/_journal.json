@@ -134,6 +134,13 @@
       "when": 1795880429831,
       "tag": "0018_groovy_taskmaster",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795891948274,
+      "tag": "0019_cuddly_radioactive_man",
+      "breakpoints": true
     }
   ]
 }
