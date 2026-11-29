@@ -1,6 +1,8 @@
 // Field definitions that drive the create form and in-place editor.
 // Each entry names a field, its label, its editor type and any options.
 
+import { CHARACTER_ARCHETYPES, LOCATION_ARCHETYPES, FACTION_ARCHETYPES, ITEM_ARCHETYPES, LORE_ARCHETYPES } from '@/lib/sheets/templates'
+
 export type FieldKind = 'text' | 'textarea' | 'number' | 'select' | 'checkbox' | 'relationship'
 
 export interface FieldDef {
@@ -35,7 +37,7 @@ const COMMON: FieldDef[] = [
 export const COLLECTION_FIELDS: Record<string, FieldDef[]> = {
   characters: [
     ...COMMON,
-    { name: 'role', label: 'Role', kind: 'text', description: 'protagonist, mentor, antagonist...' },
+    { name: 'role', label: 'Archetype', kind: 'select', options: CHARACTER_ARCHETYPES },
     { name: 'birthYear', label: 'Born (year)', kind: 'number' },
     { name: 'deathYear', label: 'Died (year)', kind: 'number' },
     { name: 'birthplace', label: 'Birthplace', kind: 'relationship', relationTo: 'locations' },
@@ -47,9 +49,9 @@ export const COLLECTION_FIELDS: Record<string, FieldDef[]> = {
     ...COMMON,
     {
       name: 'kind',
-      label: 'Kind',
+      label: 'Archetype',
       kind: 'select',
-      options: opts(['world', 'region', 'city', 'town', 'building', 'landmark', 'other']),
+      options: LOCATION_ARCHETYPES,
     },
     { name: 'culture', label: 'Culture', kind: 'relationship', relationTo: 'cultures' },
     { name: 'parent', label: 'Part of', kind: 'relationship', relationTo: 'locations' },
@@ -57,7 +59,7 @@ export const COLLECTION_FIELDS: Record<string, FieldDef[]> = {
   ],
   items: [
     ...COMMON,
-    { name: 'itemType', label: 'Item type', kind: 'text' },
+    { name: 'itemType', label: 'Archetype', kind: 'select', options: ITEM_ARCHETYPES },
     { name: 'createdYear', label: 'Created (year)', kind: 'number' },
     { name: 'currentOwner', label: 'Current owner', kind: 'relationship', relationTo: 'characters' },
     { name: 'currentLocation', label: 'Current location', kind: 'relationship', relationTo: 'locations' },
@@ -73,9 +75,9 @@ export const COLLECTION_FIELDS: Record<string, FieldDef[]> = {
     ...COMMON,
     {
       name: 'kind',
-      label: 'Kind',
+      label: 'Archetype',
       kind: 'select',
-      options: opts(['faction', 'organization', 'government', 'order', 'movement']),
+      options: FACTION_ARCHETYPES,
     },
     { name: 'culture', label: 'Culture', kind: 'relationship', relationTo: 'cultures' },
     { name: 'foundedYear', label: 'Founded (year)', kind: 'number' },
@@ -92,7 +94,20 @@ export const COLLECTION_FIELDS: Record<string, FieldDef[]> = {
   ],
   lore: [
     ...COMMON,
-    { name: 'category', label: 'Category', kind: 'text', description: 'myth, history, magic system, religion...' },
+    {
+      name: 'category',
+      label: 'Archetype',
+      kind: 'select',
+      // Phase 11's archetype catalog, plus the free-text categories already in use on real entries
+      // before archetypes existed (abilities/history/knowledge/etc.) so nothing already saved
+      // becomes unselectable. "Motif" is reserved by step AR (lib/arcs/queries.ts) -- picking it
+      // here still works, it just has no extra sheet questions of its own.
+      options: [
+        ...LORE_ARCHETYPES,
+        ...opts(['abilities', 'history', 'knowledge', 'language', 'lore', 'politics', 'society', 'world_rules']),
+        { label: 'Sero', value: 'sero' },
+      ],
+    },
     { name: 'parent', label: 'Part of', kind: 'relationship', relationTo: 'lore' },
   ],
   events: [

@@ -2320,12 +2320,40 @@ once a story is locked, since an idea-stage story's years are usually still prov
 Two tracks, same cadence as SB1-SB8 and AR1-AR8. Bobby approved this breakdown 2026-11-29.
 
 **Track A -- `EN` (entity pages, archetypes, interview mode):**
-- [ ] **EN1.** Archetype/kind select UI wired to `characters.role`/`locations.kind`, picking a
-      template variant in `lib/sheets/templates.ts` (manual entry only, no interview yet).
+- [x] **EN1.** Archetype/kind select UI wired to `characters.role`/`locations.kind`, picking a
+      template variant in `lib/sheets/templates.ts` (manual entry only, no interview yet). Done
+      2026-11-29. Built the full variant mechanism (not just a stub): `getEntitySheet(collection,
+      archetype)` resolves a base sheet plus either (a) 2-4 extra questions merged into one existing
+      section (most archetypes) or (b) a whole extra section prepended (the two Proust
+      Questionnaires; Lore's narrative-device kinds). `characters.role` and `locations.kind` (both
+      previously unused free text/select) now drive it; `items.itemType` converted from free text to
+      select; `factions.kind` and `lore.category` had their option lists checked against live data
+      first (`factions.kind` was all-null, safe to replace; `lore.category` had 101 real rows across
+      10 legacy values -- kept every one of them selectable alongside the new archetype values,
+      "Other" always falls back to the base sheet with nothing lost). Browser-verified: C1 (Sero) set
+      to Protagonist -- Quick Take section appears unconditionally, "Protagonist notes" group (Arc,
+      Agency, cost) merges into Goals and motivations (5 base fields -> 8); L1 (Caldor) set to City --
+      Population and politics section goes from 58 to 61 fields (the 3 City-specific questions).
+      Both persisted after reload. `tsc --noEmit` clean.
 - [ ] **EN2.** Page layout redesign: quick-facts strip, archetype badge, icon+hint per question,
       hide (x) control, inline add-question/add-group/add-attribute.
-- [ ] **EN3.** Template catalog: write every archetype template (characters, locations,
-      cultures/races/languages/events, factions, items, lore).
+- [x] **EN3.** Template catalog: write every archetype template (characters, locations,
+      cultures/races/languages/events, factions, items, lore). Done 2026-11-29, same pass as EN1
+      (the mechanism and its content were built together -- a resolver with nothing to resolve isn't
+      verifiable). Full catalog: all 10 character archetypes + both Proust Questionnaires (public
+      domain, used as written, hard rule 17's own exception); all 8 location archetypes; new base
+      sheets for Cultures, Species (races), Language (single template each, no picker, matching how
+      characters/locations worked before archetypes existed); new Faction sheet + Government/
+      Business-Institution archetypes; new Item sheet + Armor/Weapon archetypes; new Lore sheet +
+      10 world-building archetypes (Magic, Religion, Technology, Time, Food, Flora, Fauna, Sport,
+      Trade, Transportation) + Historical Event + the 4 narrative-device kinds (Conflict, Stakes &
+      Consequences, Foreshadowing, Trope) as prepended sections, since their shape (two parties in
+      opposition, a planted signal and its payoff) doesn't fit a world-building section. One scope
+      call: the design doc's "Cultures/Races/Languages/Events" naming maps the 4th one, Historical
+      Event, onto Lore (`category`) rather than the timeline `events` table -- Track A's own opening
+      line scopes itself to "Characters, Locations, Cultures, Races, Languages, Lore, Items,
+      Factions" only, Events isn't in it, and `events` already has its own rich structured fields
+      (whatHappened/whyItHappened/whatItCaused/whatWasLearned) serving the same purpose.
 - [ ] **EN4.** Narrative-device Lore kinds (Conflict, Stakes & Consequences, Foreshadowing, Trope) +
       Theme's deeper prompts + the `story_themes` migration (shape proposed to Bobby first, per the
       migrations rule).

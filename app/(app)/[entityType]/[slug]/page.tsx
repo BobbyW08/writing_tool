@@ -11,7 +11,7 @@ import { RELATIONSHIP_TYPES } from "@/lib/relationshipTypes";
 import { EditableField } from "@/components/editable-field";
 import { DetailsEditor } from "@/components/details-editor";
 import { SheetEditor } from "@/components/sheet-editor";
-import { SHEET_TEMPLATES } from "@/lib/sheets/templates";
+import { getEntitySheet } from "@/lib/sheets/templates";
 import { nonSheetRows, sheetAnswers } from "@/lib/sheets/answers";
 import { RelationshipEditor } from "@/components/relationship-editor";
 import { RecordActions } from "@/components/record-actions";
@@ -51,6 +51,9 @@ type EntryDoc = {
   gapPrompt?: string | null;
   details?: { label: string; value?: string | null; inInfobox?: boolean | null; id?: string | null }[] | null;
   category?: string | null;
+  role?: string | null;
+  kind?: string | null;
+  itemType?: string | null;
   body?: string | null;
   tagIds?: number[] | null;
   tags?: ResolvedTag[] | null;
@@ -108,7 +111,15 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
   const motifEvents = isMotif ? await getMotifEvents(doc.id) : [];
 
   const answers = sheetAnswers(doc.details);
-  const sheet = SHEET_TEMPLATES[entityType] ?? null;
+  // The archetype/kind value lives on a different column per collection (Phase 11, EN1) -- this is
+  // the one that picks which sheet variant renders.
+  const archetypeValue = entityType === "characters" ? doc.role
+    : entityType === "locations" ? doc.kind
+    : entityType === "factions" ? doc.kind
+    : entityType === "items" ? doc.itemType
+    : entityType === "lore" ? doc.category
+    : null;
+  const sheet = getEntitySheet(entityType, archetypeValue);
   const allTexts = [doc.summary, doc.gapPrompt, ...(doc.details?.map(d => d.value) ?? [])];
   const codeMap = await buildCodeMap(allTexts);
   const unkTagged = isUnk(doc.tagIds ?? null);
