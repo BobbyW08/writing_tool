@@ -7,63 +7,46 @@ file with the instructions for whatever comes after. The repo keeps exactly thre
 
 ## Where things stand
 
-Phase 11 Track A (`EN1`-`EN7`, Gate EN) is fully built, browser-verified, and committed on
-`claude/phase-11`. Track B (`BD1`-`BD3`) is also built and committed (`beats-board.tsx` replaces the
-old single-lane `story-beats-lane.tsx` at `/stories/[code]/beats`; `updateBeatStageAction`;
-`getOverlappingStories`). `tsc --noEmit` and `npm run build` are both clean. Nothing has been pushed
-or opened as a PR yet.
+Phase 11 (both Track A, `EN1`-`EN7`/Gate EN, and Track B, `BD1`-`BD4`/Gate BD) is fully built and
+browser-verified, on branch `claude/phase-11`. The migration this phase needed
+(`db/migrations/0020_fair_romulus.sql`, adding `beats.stage` and `story_themes`) is confirmed applied
+live on `APP_DATABASE_URL` and correctly tracked in `__drizzle_migrations` -- no outstanding sync gap.
+`tsc --noEmit`, `npm run build`, and a `scripts/rebuild-links.ts` dry run are all clean against the
+live database.
 
-**Blocked: `BD4` and `Gate BD` cannot be done yet.** BD1-BD3's code depends on the `beats.stage`
-column (and the new `story_themes` table), added by the migration generated back in step EN4
-(`db/migrations/0020_fair_romulus.sql`). That migration was never applied to the live
-`APP_DATABASE_URL` (Neon project `falling-cloud-40173105`, database `traveler_app`) -- confirmed
-2026-11-29 by querying `information_schema.columns` directly. Both `npm run db:migrate` and an
-equivalent raw-SQL run through the Neon MCP tool were blocked by the auto-mode destructive-action
-guard, same as the "Migrations" section below already anticipated. The migration is additive only
-(one nullable column, one new table, two indexes) -- no data-loss risk -- but it needs Bobby to run
-`npm run db:migrate` himself, or approve the Bash permission, before the beats board can even load
-without a SQL error.
+Bobby asked (2026-11-30) for a PR to be opened for Phase 11. That PR was opened this session -- see
+the plan's working log for the session that opened it for the PR number/link. Do not merge it
+yourself; that's Bobby's call.
+
+Also flagged to Bobby and still outstanding: a stray file `2026-11-28-entity-redesign-design.md` sits
+at the repo root. It's Phase 11's own source design doc, already fully merged into
+`traveler-wiki-build-plan.md`'s Phase 11 section. Deleting it needs Bobby's go-ahead (or his own
+approval of the delete) since removing files is blocked by the auto-mode destructive-action guard.
 
 ## Do this next
 
-1. Confirm with Bobby that the migration has been applied (or apply it, if he's since allowed it).
-   Once `beats.stage` exists live:
-2. **BD4.** Browser-verify with Playwright (standing instruction: Playwright, not Claude-in-Chrome):
-   the board at `/stories/[code]/beats` renders one column per the chosen `PLOT_TEMPLATES` stage
-   (plus "Unplaced"), dragging a card between columns updates its stage without touching
-   `startYear`/`yearLabel`, the "Locked (canon)" badge shows when `stories.status === 'locked'`, and
-   the "Also happening around here" overlap panel correctly finds and links a story that shares both
-   a year range and a character. Check BD1-BD4 off in the plan's Phase 11 Track B checklist as
-   confirmed.
-3. **Gate BD.** Once BD4 is confirmed, check off Gate BD too.
-4. Run the full **Session end protocol** from `CLAUDE.md` for Phase 11 as a whole (both tracks now
-   done): finish the working log / error log entries in `traveler-wiki-build-plan.md`, confirm no
-   relationship column changed needs link-index edges (none did in either track), run `npm run build`
-   once more, and replace this file with whatever comes next (Phase 12, or a PR for Phase 11 if
-   Bobby asks for one -- neither has been requested yet, don't assume).
-
-## Also flag to Bobby
-
-A stray file `2026-11-28-entity-redesign-design.md` is still sitting at the repo root. It's Phase
-11's own source design doc, already fully merged into `traveler-wiki-build-plan.md`'s Phase 11
-section -- the equivalent Phase 12 source doc was already cleaned up after merging, but this one
-wasn't. Deleting it was blocked by the same auto-mode guard as the migration attempts above. Ask
-Bobby whether to delete it now that Phase 11 is complete.
-
-## Migrations
-
-Any schema change (Phase 11's `story_themes` table in EN4, or anything Phase 12 turns out to need)
-is blocked from being run by the agent against `APP_DATABASE_URL` directly -- the auto-mode
-classifier treats `drizzle-kit migrate` as a destructive-DB-action risk. Propose the shape to Bobby
-first; he either applies it by hand or it runs on deploy through the `vercel-build` script. If a
-migration is additive-only and gets blocked the same way, say so plainly rather than quietly working
-around it with a direct SQL `ALTER TABLE` -- and if a migration does end up applied outside
-`drizzle-kit migrate`, flag that `__drizzle_migrations` is now out of sync rather than silently
-"fixing" it without asking (this happened once already, see the plan's working log for 2026-11-29).
+1. Check whether the Phase 11 PR has been reviewed/merged. If merged, pull `master` and confirm
+   nothing regressed (`tsc --noEmit`, `npm run build`).
+2. Ask Bobby whether to start Phase 12 (predictive inline word completion -- design is already
+   approved in the plan, but he has not yet said "go" to actually start building it) or something
+   else. Do not start Phase 12 work on your own initiative; it is explicitly held for his word, same
+   as Phase 11 and step AR were before it.
+3. If Bobby says go on Phase 12, start at **P1** (the plan's own phased list, Phase 12 section):
+   `lib/studio/predict-index.ts` as a pure module (`buildPredictIndex`, `foldInWord`,
+   `predictCompletion`), unit-tested with a standalone script following the `drop-position.ts`
+   precedent -- no DB, no editor yet. Give it its own step codes in this file once he confirms.
 
 ## Do not
 
-Do not touch anything SB-, S-, UX-, AR1-to-AR8-, or Phase-10-B-related beyond what Phase 11 needs.
-Do not restart Phase 9. Do not build switchable themes or bulk change of type without being asked.
-Do not start Phase 12 work before Phase 11 is fully gated (Gate BD still open). Do not open a PR or
-push to `master` without Bobby asking first.
+Do not touch anything SB-, S-, UX-, AR1-to-AR8-, or Phase-10-B-related. Do not restart Phase 9. Do
+not build switchable themes or bulk change of type without being asked. Do not start Phase 12 work
+before Bobby explicitly says go, even though Phase 11 is now fully gated. Do not merge the Phase 11
+PR yourself, and do not push to `master` directly.
+
+## Migrations
+
+Any future schema change is blocked from being run by the agent against `APP_DATABASE_URL` directly
+-- the auto-mode classifier treats a live-DB write (including `drizzle-kit migrate` and any raw SQL
+equivalent) as a destructive-action risk, correctly. Propose the shape to Bobby first; he either
+applies it by hand or it runs on deploy through the `vercel-build` script. Say so plainly rather than
+quietly working around it.
