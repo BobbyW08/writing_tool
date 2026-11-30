@@ -202,8 +202,22 @@ export async function createBeatAction(data: {
   order: number
   startYear?: number | null
   yearLabel?: string | null
+  stage?: string | null
 }): Promise<{ id: number; code?: string; error?: string }> {
   return createEntityAction('beats', data)
+}
+
+// Step BD2: dragging a card between the beats board's columns. Changes only which stage of the
+// story's chosen plot structure the beat sits in -- never startYear/yearLabel (hard rule 3/18, a
+// drag never carries two meanings at once).
+export async function updateBeatStageAction(beatId: number, stage: string | null): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await appDb.update(schema.beats).set({ stage, updatedAt: new Date() }).where(eq(schema.beats.id, beatId))
+    revalidatePath('/stories')
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: String(err) }
+  }
 }
 
 export async function updateBeatInvolvesAction(
