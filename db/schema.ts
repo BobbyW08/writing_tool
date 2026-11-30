@@ -252,6 +252,11 @@ export const beats = pgTable('beats', {
   yearLabel: text('year_label'),
   state: text('state').notNull().default('idea'), // idea | planned | promoted
   promotedToEventId: integer('promoted_to_event_id'),
+  // Step BD2: which stage of the story's chosen plot structure (PLOT_TEMPLATES in
+  // lib/sheets/templates.ts) this beat sits in on the board, e.g. "Ordinary world", "Climax". Null
+  // until it's dropped into a column -- a beat with no stage simply hasn't been placed on the board
+  // yet, distinct from `state` (idea | planned | promoted), which tracks promotion, not position.
+  stage: text('stage'),
 }, (t) => [
   index('beats_code_idx').on(t.code),
   index('beats_story_idx').on(t.storyId),
@@ -331,6 +336,18 @@ export const eventThemes = pgTable('event_themes', {
   unique().on(t.eventId, t.themeId),
   index('event_themes_event_idx').on(t.eventId),
   index('event_themes_theme_idx').on(t.themeId),
+])
+
+// Step EN4: which themes a story carries, same shape as arc_themes.
+export const storyThemes = pgTable('story_themes', {
+  id: serial('id').primaryKey(),
+  storyId: integer('story_id').notNull(),
+  themeId: integer('theme_id').notNull(),
+  stance: text('stance').notNull().default('expresses'), // expresses | inverts | unresolved
+}, (t) => [
+  unique().on(t.storyId, t.themeId),
+  index('story_themes_story_idx').on(t.storyId),
+  index('story_themes_theme_idx').on(t.themeId),
 ])
 
 // ─── Writing ─────────────────────────────────────────────────────────────────

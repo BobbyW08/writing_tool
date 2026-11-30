@@ -863,6 +863,27 @@ export const SHEET_TEMPLATES: Record<string, SheetTemplate> = {
       },
     ],
   },
+  themes: {
+    title: 'Theme sheet',
+    credit: 'Prompt shape adapted from Reedsy’s theme worksheet.',
+    sections: [
+      {
+        id: 'depth',
+        title: 'Going deeper',
+        intro: 'The question above is the theme in one line. These push past it.',
+        groups: [{
+          fields: fields('theme.depth', [
+            ['Subtheme', 'A second, smaller idea this theme carries alongside its main question.'],
+            ['Statement of purpose', 'What this theme ultimately argues, stated as a claim rather than a question.'],
+            ['How it threads through plot', 'Where the plot itself is shaped by this theme, not just commented on by it.'],
+            ['How it threads through conflict', 'Which conflicts in the story are, underneath, this theme in disguise.'],
+            ['How it threads through character', 'Who embodies this theme, who argues against it, and who changes because of it.'],
+            ['How it threads through symbol', 'Objects, settings or images that carry this theme without stating it.'],
+          ]),
+        }],
+      },
+    ],
+  },
   languages: {
     title: 'Language sheet',
     sections: [

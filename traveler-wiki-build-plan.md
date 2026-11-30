@@ -2374,9 +2374,22 @@ Two tracks, same cadence as SB1-SB8 and AR1-AR8. Bobby approved this breakdown 2
       line scopes itself to "Characters, Locations, Cultures, Races, Languages, Lore, Items,
       Factions" only, Events isn't in it, and `events` already has its own rich structured fields
       (whatHappened/whyItHappened/whatItCaused/whatWasLearned) serving the same purpose.
-- [ ] **EN4.** Narrative-device Lore kinds (Conflict, Stakes & Consequences, Foreshadowing, Trope) +
+- [x] **EN4.** Narrative-device Lore kinds (Conflict, Stakes & Consequences, Foreshadowing, Trope) +
       Theme's deeper prompts + the `story_themes` migration (shape proposed to Bobby first, per the
-      migrations rule).
+      migrations rule). Done 2026-11-29. The four narrative-device Lore kinds were already built in
+      EN3 (as prepended sections on the Lore sheet, since their shape doesn't fit a world-building
+      section). Added a new single `themes` sheet template ("Going deeper": subtheme, statement of
+      purpose, how it threads through plot/conflict/character/symbol -- Reedsy-shaped prompts, our
+      own wording) wired into `app/(app)/themes/page.tsx`'s `ThemeSide`, the live theme-editing
+      surface (themes have no `[slug]` page of their own). Browser-verified: answered "Subtheme" on
+      one theme, reloaded, it persisted (0 of 6 -> 1 of 6), then cleared it back to test-clean.
+      `story_themes` (story_id, theme_id, stance default 'expresses', unique pair, two indexes --
+      exactly `arc_themes`'s shape) and `beats.stage` (nullable text, no default, for step BD2) added
+      to `db/schema.ts` and generated via `drizzle-kit generate --config=drizzle.app.config.ts` into
+      `db/migrations/0020_fair_romulus.sql` -- generation only, no DB connection and no `migrate` run
+      against `APP_DATABASE_URL`, per the standing migrations rule. **Not yet applied to the live
+      database** -- Bobby applies it by hand, or it runs automatically on the next `vercel-build`
+      deploy. `tsc --noEmit` clean.
 - [ ] **EN5.** Interview mode: new `interview` AiTask, free-write intake, controlled-vocabulary
       tables (traits/wounds/motivations), follow-up questions for uncovered sections.
 - [ ] **EN6.** "Add new entity" flow wired end to end (archetype picker -> Interview or Manual).
