@@ -1,5 +1,5 @@
 import 'server-only'
-import { eq, and, desc, inArray, like, or, isNotNull, gte, lte, ne } from 'drizzle-orm'
+import { eq, and, desc, inArray, ilike, or, isNotNull, gte, lte, ne } from 'drizzle-orm'
 import { appDb } from '@/db/index'
 import * as schema from '@/db/schema'
 import { currentCodes } from '@/lib/codes-history'
@@ -989,13 +989,13 @@ export async function resolveCodeLookup(query: string): Promise<{ code: string; 
     const table = collection === 'events' ? null : collection === 'stories' ? null : getWorldTable(collection)
     let result: { code: string; name: string } | null = null
     if (collection === 'events') {
-      const rows = await appDb.select({ code: schema.events.code, name: schema.events.name }).from(schema.events).where(like(schema.events.name, `%${query}%`)).limit(1)
+      const rows = await appDb.select({ code: schema.events.code, name: schema.events.name }).from(schema.events).where(ilike(schema.events.name, `%${query}%`)).limit(1)
       result = rows[0] ?? null
     } else if (collection === 'stories') {
-      const rows = await appDb.select({ code: schema.stories.code, name: schema.stories.name }).from(schema.stories).where(like(schema.stories.name, `%${query}%`)).limit(1)
+      const rows = await appDb.select({ code: schema.stories.code, name: schema.stories.name }).from(schema.stories).where(ilike(schema.stories.name, `%${query}%`)).limit(1)
       result = rows[0] ?? null
     } else if (table) {
-      const rows = await appDb.select({ code: table.code, name: table.name }).from(table as never).where(like(table.name, `%${query}%`)).limit(1)
+      const rows = await appDb.select({ code: table.code, name: table.name }).from(table as never).where(ilike(table.name, `%${query}%`)).limit(1)
       result = (rows[0] as { code: string; name: string }) ?? null
     }
     if (result?.code) return { code: result.code, collection, name: result.name }

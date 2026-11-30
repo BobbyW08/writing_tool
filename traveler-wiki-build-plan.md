@@ -2898,6 +2898,63 @@ live database to close out the session. Bobby asked for a PR for all of Phase 11
 opened PR #5 (`https://github.com/BobbyW08/writing_tool/pull/5`), `claude/phase-11` into `master`,
 covering all of EN1-EN7/Gate EN and BD1-BD4/Gate BD. Not merged by this session; that's Bobby's call.
 
+### Session 2026-11-30 (cont'd): three Story Builder/Timeline UX fixes, Sero name-search bug
+
+Same branch, same PR #5. Bobby flagged three UX issues and one data bug from the live Vercel preview.
+
+**Fix 1, year-label overlap at low zoom.** Both the Story Builder canvas ruler (`TimelineRuler` in
+`components/story-builder-canvas.tsx`) and the Master Timeline's year header (`components/timeline-
+view-inner.tsx`) drew one tick/label per calendar year unconditionally, so zooming out packed dozens
+of overlapping labels into a few pixels. Added `lib/year-step.ts` (`pickYearStep`), shared by both:
+picks the smallest "nice" interval (1/2/5/10/20/25/50/100/...) whose labels land at least ~50px apart
+on screen, given the current px-per-year. The canvas ruler now steps its loop by that interval instead
+of 1; the Timeline page passes a dynamic `timeSteps.year` (recomputed from the visible span and canvas
+width) into `react-calendar-timeline` instead of a fixed `year: 1`. Browser-verified live: zooming the
+Story Builder canvas out through several levels showed the ruler step up from every 1 year to every
+10, then every 20, with clean non-overlapping spacing at each level.
+
+**Fix 2, Story Builder box not moving after an edit elsewhere.** Editing a story's `startYear` (or any
+collection's own canvas-position field) from its own detail page saved correctly but didn't move its
+box on `/story-builder` without a manual browser refresh -- `updateFieldAction` (`lib/world/
+actions.ts`) only ever called `revalidatePath` for the edited record's own collection route, never
+`/story-builder`. Added a `CANVAS_YEAR_FIELD` map (mirrors `ENTITY_YEAR_FIELD` in `story-builder-
+canvas.tsx`: events/stories -> `startYear`, items -> `createdYear`, locations -> `foundedYear`) and
+revalidate `/story-builder` too whenever that specific field is the one being saved. Browser-verified
+live: changed S75 ("Sero's Born")'s `startYear` from 0 to 40 on its detail page, then followed the
+sidebar's "Story Builder" link (client-side navigation, no hard reload) and confirmed its box had
+already moved to Year 40 with no manual refresh. Reverted the test edit back to 0 afterward.
+
+**Fix 3, no way to jump across a wide span on the Timeline.** Added "< 100" / "100 >" buttons (re-
+center the current view 100 years back/forward, same zoom) and a "Jump to year..." input + Go button
+(re-centers on a typed year) next to the existing "Reset view" control on `/timeline`, using the
+page's existing `goToRange`/`toMs`/`toYear` helpers so gap-compressed years are handled the same way
+search and era-focus already do. Browser-verified live: clicking "100 >" from a view of Year -81-139
+moved it to exactly Year 19-239; typing "650" and clicking Go centered the view on Year 539-759.
+
+**Bug found mid-session (not one of the three, but flagged live by Bobby and fixed in the same
+commit): "No character found for 'Sero'" in the Story Builder's per-box Characters/Locations/Events/
+Items/Lore linker** (`InvolvesQuestion` in `components/story-builder-box-popup.tsx`), even though Sero
+is C1 and exists. Root cause, confirmed with a direct read-only query against `APP_DATABASE_URL`:
+C1's `name` column is stored as `"SERO"` (all caps), and `resolveCodeLookup`'s name-search fallback
+(`lib/world/queries.ts`) used Postgres' case-sensitive `like()`, so typing "Sero" (or any non-matching
+case) never matched. Switched all three `like()` calls in that fallback (events, stories, every other
+world table) to drizzle-orm's `ilike()`. Confirmed with a direct DB query that `ilike('%Sero%')`
+matches `"SERO"`; browser-verified live by adding "Sero" to S75's Characters list through the same
+popup Bobby had used and confirming it resolved to SERO (C1) instead of erroring, then removed the
+test link.
+
+Also answered two questions Bobby raised about interview mode while this work was in progress (no
+code changes, since neither turned out to be a bug): the "+ Add" link next to each collection header
+in the World Tree sidebar (`components/world-tree.tsx`) goes to `/{collection}/new`, which is
+`EntityCreateFlow`'s "Interview me" entry point -- that's the access path that was missing from the
+preview's own nav. And converting a Story Builder beat/idea into a story (`convertBeatToEntityAction`
+in `lib/world/actions.ts`) calls `createEntityAction` directly and never routes through
+`EntityCreateFlow` at all -- confirmed by reading the action, it was never wired to interview mode, by
+design (it's an in-place canvas conversion, not a navigation flow), not a regression.
+
+`tsc --noEmit` and `npm run build` both clean. Committed together and pushed to `claude/phase-11`,
+updating PR #5 in place.
+
 ### Session 2026-11-29: Gate B close-out, merge to master
 
 Branch `claude/phase-10-backlog`. Pushed the B1-B7 commits plus two doc-only commits already made
@@ -3835,6 +3892,7 @@ Errors are logged here when found and again when fixed.
 | 2026-11-27 | Story Builder: the N-shortcut's typing guard only checked `document.activeElement` for an input/textarea/contenteditable, so pressing N while the box popup was open (focus anywhere else in it, e.g. a button) still created a new idea box on the canvas underneath the dimmed popup. | 2026-11-27 | The keydown handler now also bails out while `popupTarget` or `mergeRequest` is set, not only while a text field has focus. `components/story-builder-canvas.tsx`. |
 | 2026-11-27 | Story Builder: live-verifying SB8's keyboard moves (real `APP_DATABASE_URL`) showed every arrow nudge moving a selected box 5px further than the custom step (165px/25px landed in `boards.nodePositions` instead of the intended 160px/20px), compounding on every press. Root cause: React Flow's own built-in arrow-key accessibility nudge (default 5px, on unless `disableKeyboardA11y` is set) was stacking with `nudgeSelected`'s own keydown handler. Confirmed via the library's own "Moved selected node..." a11y live-region announcement firing alongside the app's handler. Left unchecked, the drift would have compounded past a half-year (80px) after ~16 presses in one direction and started landing `startYear` one year off from the number of presses. | 2026-11-27 | Added `disableKeyboardA11y` to the `<ReactFlow>` element. Re-verified live: one `ArrowRight`/`ArrowDown` press now lands exactly +160/+20 in `boards.nodePositions`, with no residual drift. `components/story-builder-canvas.tsx`. |
 | 2026-11-27 | Story Builder: Fit View does not actually fit real, widely-spread data. `minZoom={0.2}` combined with `YEAR_WIDTH = 160` means any two boxes more than ~27 years apart cannot be brought into frame -- Fit View clamps at `minZoom` rather than zooming out further, leaving every box entirely outside the visible canvas (confirmed via each node's `getBoundingClientRect()` falling well outside the canvas wrapper's bounds after clicking Fit View on a 156-year-apart test spread: a character at year 4 and an event at year 160). The resulting broken zoom/pan also persists, since the viewport is saved to `boards.viewport`. The Traveler's story spans centuries, so this is not an edge case. | 2026-11-27 | Asked Bobby: lower `minZoom` rather than remove it. Real `events`/`stories` run roughly year 0 to year 2000, so `minZoom` is now `0.002` (room past that full span). Re-verified live: a 156-year spread (the original failing case) now shows both boxes genuinely on screen after Fit View; a near-maximum ~2000-year spread (year 4 to year 2000) now lands both boxes inside the canvas bounds too, though at that extreme each box is sub-pixel (the inherent cost of fitting a multi-century spread into one view, not a further bug -- the user zooms into a cluster manually from there). `components/story-builder-canvas.tsx`. |
+| 2026-11-30 | Story Builder box popup (Characters/Locations/Events/Items/Lore linker, `InvolvesQuestion` in `components/story-builder-box-popup.tsx`): typing "Sero" to link C1 reported "No character found for 'Sero'" even though Sero is C1 and exists. Root cause, confirmed with a direct read-only query against `APP_DATABASE_URL`: C1's `name` column is stored as `"SERO"` (all caps), and `resolveCodeLookup`'s name-search fallback (`lib/world/queries.ts`) used Postgres' case-sensitive `like()`, which never matches different-case input against an all-caps (or any differently-cased) stored name. Flagged live by Bobby. | 2026-11-30 | Switched all three `like()` calls in that fallback (events, stories, every other world table) to drizzle-orm's `ilike()`. Confirmed with a direct DB query that `ilike('%Sero%')` matches `"SERO"`; re-verified live by adding "Sero" to a story's Characters list through the same popup and confirming it resolved to SERO (C1). |
 
 ## Explicitly out of scope
 

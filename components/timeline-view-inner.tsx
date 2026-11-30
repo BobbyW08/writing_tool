@@ -13,9 +13,10 @@ import "./timeline-view.css";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ZoomOut, Search } from "lucide-react";
+import { ZoomOut, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { updateEventYearAction, updateEventLaneAction } from "@/lib/world/actions";
 import { ITEM_WIDTH_YEARS, msToSortOrder, sortOrderToMs, yearToMs, msToYear, type TimeGap } from "@/lib/timeline-scale";
+import { pickYearStep } from "@/lib/year-step";
 import { MultiSelect, type MultiSelectOption } from "@/components/ui/multi-select";
 import { TimelineMinimap } from "@/components/timeline-minimap";
 
@@ -213,6 +214,19 @@ export default function TimelineView({
     timelineRef.current?.updateScrollCanvas?.(start, end);
   }
 
+  // Fix 3: jump-to-year and +/-100 year navigation, so moving across a wide span doesn't require
+  // repeated dragging. Both keep the current zoom (span width) and re-center it on a target year.
+  function centerOnYear(year: number) {
+    const spanMs = visibleRange.end - visibleRange.start;
+    const centerMs = toMs(year);
+    goToRange(centerMs - spanMs / 2, centerMs + spanMs / 2);
+  }
+
+  function shiftYears(deltaYears: number) {
+    const centerYear = toYear((visibleRange.start + visibleRange.end) / 2);
+    centerOnYear(centerYear + deltaYears);
+  }
+
   const minZoom = useMemo(() => sortOrderToMs(2) - sortOrderToMs(0), []); // don't zoom in past ~2 "years"
   const maxZoom = useMemo(() => sortOrderToMs(2200) - sortOrderToMs(-100), []); // full range
 
@@ -258,6 +272,19 @@ export default function TimelineView({
     return () => ro.disconnect();
   }, []);
 
+  // Fix 1: at low zoom, a year label every single year piles on top of its neighbors. Step up to
+  // every 2nd, 5th, 10th... year as the on-screen spacing between year columns shrinks below a
+  // readable width, based on the span of (compressed) years actually visible right now.
+  const visibleYearSpan = useMemo(
+    () => Math.max(1, msToSortOrder(visibleRange.end) - msToSortOrder(visibleRange.start)),
+    [visibleRange],
+  );
+  const yearStep = useMemo(
+    () => pickYearStep(canvasWidthPx / visibleYearSpan),
+    [canvasWidthPx, visibleYearSpan],
+  );
+  const timeSteps = useMemo(() => ({ ...TIME_STEPS, year: yearStep }), [yearStep]);
+
   // Search and filter (W2 polish): search zooms to a matching event, the type filter dims
   // non-matching items without changing the layout (so lanes/groups never shift under a filter).
   const [search, setSearch] = useState("");
@@ -269,6 +296,13 @@ export default function TimelineView({
     if (!q) return [];
     return events.filter((e) => e.title.toLowerCase().includes(q)).slice(0, 8);
   }, [search, events]);
+
+  const [yearInput, setYearInput] = useState("");
+
+  function handleJumpToYear() {
+    const year = Number.parseInt(yearInput, 10);
+    if (Number.isFinite(year)) centerOnYear(year);
+  }
 
   function zoomToEvent(ev: TimelineEventInput) {
     const children = childrenByParent.get(ev.id) ?? [];
@@ -347,6 +381,29 @@ export default function TimelineView({
         <Button type="button" variant="outline" size="sm" onClick={() => goToRange(toMs(DEFAULT_START), toMs(DEFAULT_END))}>
           <ZoomOut className="size-4" /> Reset view
         </Button>
+
+        <div className="flex items-center gap-1">
+          <Button type="button" variant="outline" size="sm" onClick={() => shiftYears(-100)} title="Back 100 years">
+            <ChevronLeft className="size-4" /> 100
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => shiftYears(100)} title="Forward 100 years">
+            100 <ChevronRight className="size-4" />
+          </Button>
+        </div>
+
+        <div className="flex items-center gap-1">
+          <Input
+            value={yearInput}
+            onChange={(e) => setYearInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") handleJumpToYear(); }}
+            placeholder="Jump to year..."
+            inputMode="numeric"
+            className="h-9 w-32 text-sm"
+          />
+          <Button type="button" variant="outline" size="sm" onClick={handleJumpToYear}>
+            Go
+          </Button>
+        </div>
 
         <div className="relative w-56">
           <div className="relative">
@@ -498,7 +555,7 @@ export default function TimelineView({
           rightSidebarWidth={0}
           minZoom={minZoom}
           maxZoom={maxZoom}
-          timeSteps={TIME_STEPS}
+          timeSteps={timeSteps}
         >
           <TimelineHeaders>
             <DateHeader

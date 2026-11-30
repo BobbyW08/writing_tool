@@ -18,6 +18,14 @@ Bobby asked (2026-11-30) for a PR to be opened for Phase 11. That PR was opened 
 **PR #5**, `https://github.com/BobbyW08/writing_tool/pull/5`, `claude/phase-11` into `master`. Do
 not merge it yourself; that's Bobby's call.
 
+Also on 2026-11-30, three UX fixes (year-label overlap at low zoom on the Story Builder canvas and
+Master Timeline; Story Builder box not moving after editing a date on the entity's own page without
+a manual refresh; jump-to-year/+-100-year navigation on the Master Timeline) plus one bug Bobby found
+live (case-sensitive name search made "Sero" fail to match C1, stored as `"SERO"`, in the Story
+Builder's Characters/Locations/etc. linker) were committed and pushed to the same `claude/phase-11`
+branch, updating PR #5 in place. All browser-verified live; see the Working log's second
+2026-11-30 entry and the error log for detail. Not merged by this session.
+
 Also flagged to Bobby and still outstanding: a stray file `2026-11-28-entity-redesign-design.md` sits
 at the repo root. It's Phase 11's own source design doc, already fully merged into
 `traveler-wiki-build-plan.md`'s Phase 11 section. Deleting it needs Bobby's go-ahead (or his own

@@ -22,6 +22,7 @@ import {
 } from "@/lib/world/actions";
 import type { CanvasBeat, BoardNodePositions, ShelfEntry } from "@/lib/world/queries";
 import { YEAR_WIDTH, DEFAULT_START_YEAR, yearToX } from "@/lib/story-builder/canvas-scale";
+import { pickYearStep } from "@/lib/year-step";
 import { RELATIONSHIP_TYPES } from "@/lib/relationshipTypes";
 import { resolveMergePairing, type MergePairing } from "@/lib/story-builder/merge";
 import { EntryNode, type EntryNodeData, ENTRY_COLLECTION_LABELS } from "@/components/story-builder-entry-node";
@@ -60,10 +61,13 @@ function TimelineRuler() {
 
   const pxToYear = useCallback((screenX: number) => (screenX - x) / zoom / YEAR_WIDTH, [x, zoom]);
 
-  const startYear = Math.floor(pxToYear(0)) - 1;
-  const endYear = Math.ceil(pxToYear(width)) + 1;
+  // Below a comfortable zoom, skip labels so they don't pile on top of each other -- step up to
+  // every 2nd, 5th, 10th... year as the on-screen spacing between year marks shrinks.
+  const step = pickYearStep(YEAR_WIDTH * zoom);
+  const startYear = Math.floor(pxToYear(0) / step) * step - step;
+  const endYear = Math.ceil(pxToYear(width) / step) * step + step;
   const years: number[] = [];
-  for (let yr = startYear; yr <= endYear; yr++) years.push(yr);
+  for (let yr = startYear; yr <= endYear; yr += step) years.push(yr);
 
   return (
     <div
