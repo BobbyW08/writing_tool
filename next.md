@@ -14,9 +14,9 @@ live on `APP_DATABASE_URL` and correctly tracked in `__drizzle_migrations` -- no
 `tsc --noEmit`, `npm run build`, and a `scripts/rebuild-links.ts` dry run are all clean against the
 live database.
 
-Bobby asked (2026-11-30) for a PR to be opened for Phase 11. That PR was opened this session -- see
-the plan's working log for the session that opened it for the PR number/link. Do not merge it
-yourself; that's Bobby's call.
+Bobby asked (2026-11-30) for a PR to be opened for Phase 11. That PR was opened this session:
+**PR #5**, `https://github.com/BobbyW08/writing_tool/pull/5`, `claude/phase-11` into `master`. Do
+not merge it yourself; that's Bobby's call.
 
 Also flagged to Bobby and still outstanding: a stray file `2026-11-28-entity-redesign-design.md` sits
 at the repo root. It's Phase 11's own source design doc, already fully merged into

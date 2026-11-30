@@ -2894,7 +2894,9 @@ it -- harmless (a real, valid choice Bobby would make anyway) but flagged here f
 
 Checked off **BD4** and **Gate BD**. `tsc --noEmit`, `npm run build`, and `scripts/rebuild-links.ts`
 dry run (71 links from 372 records, 0 beats, matching the cleaned-up state) all ran clean against the
-live database to close out the session.
+live database to close out the session. Bobby asked for a PR for all of Phase 11 at this point --
+opened PR #5 (`https://github.com/BobbyW08/writing_tool/pull/5`), `claude/phase-11` into `master`,
+covering all of EN1-EN7/Gate EN and BD1-BD4/Gate BD. Not merged by this session; that's Bobby's call.
 
 ### Session 2026-11-29: Gate B close-out, merge to master
 
