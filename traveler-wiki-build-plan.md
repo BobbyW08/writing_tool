@@ -2443,7 +2443,10 @@ that doesn't match the ghost text clears it; typed text always wins.
       `drop-position.ts` precedent. `WORD` exported from `name-index.ts` for reuse (shared
       tokenizer). `scripts/test-predict-index.ts` / `npm run test:predict-index`, all passing.
       `tsc --noEmit` clean. Done 2026-11-30.
-- [ ] **P2.** Server action + corpus assembly (`buildPredictIndexAction()`).
+- [x] **P2.** Server action + corpus assembly (`lib/studio/predict-actions.ts`,
+      `buildPredictIndexAction()`), pulling `writing.plainText`, every world/event/story table's
+      `summary`/`body`/`details[].value`/`name`/`aliases`, and the event-specific free-text
+      fields. `npm run build` clean. Done 2026-11-30.
 - [ ] **P3.** Lexical plugin (`GhostTextNode`, `PredictPlugin`, commit/dismiss, entity-aware commit).
 - [ ] **P4.** In-session learning (fold each committed word in immediately).
 - [ ] **P5.** Browser verification with Playwright.
