@@ -160,7 +160,10 @@ function PredictPlugin({ nameIndex }: { nameIndex: NameIndex | null }) {
   const nameIndexRef = useRef<NameIndex | null>(nameIndex)
   nameIndexRef.current = nameIndex
   const ghostKeyRef = useRef<NodeKey | null>(null)
-  const activeRef = useRef<{ word: string; isEntity: boolean; prevWord: string | null } | null>(null)
+  // prefixLength, not a node reference: Lexical's own normalization merges plain sibling TextNodes
+  // back together between updates, so a node split off here would not reliably still be isolated
+  // by the time commit() runs later. commit() re-derives and re-splits fresh instead.
+  const activeRef = useRef<{ word: string; isEntity: boolean; prevWord: string | null; prefixLength: number } | null>(null)
 
   useEffect(() => {
     let active = true
@@ -185,22 +188,23 @@ function PredictPlugin({ nameIndex }: { nameIndex: NameIndex | null }) {
     if (!$isRangeSelection(selection) || !selection.isCollapsed()) return
     const anchor = selection.anchor
     if (anchor.type !== 'text') return
-    let node = anchor.getNode()
+    const node = anchor.getNode()
     if (!$isTextNode(node) || node instanceof MentionNode || $isGhostTextNode(node)) return
     if (anchor.offset !== node.getTextContentSize() || node.getNextSibling() !== null) return // only at the frontier
     const caret = wordUnderCaret(node.getTextContent().slice(0, anchor.offset))
     if (!caret) return
     const prediction = predictCompletion(index, caret.word, caret.prevWord)
     if (!prediction || !prediction.completion) return
-    if (caret.start > 0) {
-      const parts = node.splitText(caret.start)
-      node = parts[parts.length - 1]
-    }
     const ghost = $createGhostTextNode(prediction.completion)
     node.insertAfter(ghost)
     node.select(node.getTextContentSize(), node.getTextContentSize())
     ghostKeyRef.current = ghost.getKey()
-    activeRef.current = { word: prediction.word, isEntity: prediction.isEntity, prevWord: caret.prevWord }
+    activeRef.current = {
+      word: prediction.word,
+      isEntity: prediction.isEntity,
+      prevWord: caret.prevWord,
+      prefixLength: caret.word.length,
+    }
   }, [])
 
   useEffect(() => {
@@ -222,12 +226,20 @@ function PredictPlugin({ nameIndex }: { nameIndex: NameIndex | null }) {
       ghostKeyRef.current = null
       activeRef.current = null
       if (!ghost) return
-      const wordNode = ghost.getPreviousSibling()
+      const beforeGhost = ghost.getPreviousSibling()
       ghost.remove()
-      if (!$isTextNode(wordNode)) return
+      if (!$isTextNode(beforeGhost)) return
+      // Lexical's own normalization may have re-merged the originally-typed word back into a
+      // preceding sibling since refreshGhost ran, so re-isolate it fresh, right now, rather than
+      // relying on a node reference from an earlier update.
+      const splitPoint = beforeGhost.getTextContentSize() - active.prefixLength
+      const parts = splitPoint > 0 ? beforeGhost.splitText(splitPoint) : [beforeGhost]
+      const wordNode = parts[parts.length - 1]
       const term = active.isEntity ? nameIndexRef.current?.unique.get(active.word) : undefined
       if (term) {
-        wordNode.replace($createMentionNode(term.text, term.entry.code, term.entry.collection))
+        const chip = $createMentionNode(term.text, term.entry.code, term.entry.collection)
+        wordNode.replace(chip)
+        chip.selectNext(0, 0)
       } else {
         wordNode.setTextContent(active.word)
         wordNode.selectEnd()
