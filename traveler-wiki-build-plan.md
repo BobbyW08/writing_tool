@@ -2955,6 +2955,32 @@ design (it's an in-place canvas conversion, not a navigation flow), not a regres
 `tsc --noEmit` and `npm run build` both clean. Committed together and pushed to `claude/phase-11`,
 updating PR #5 in place.
 
+### Session 2026-11-30 (cont'd again): AI key diagnosis, global "+ Create" entry point
+
+Bobby reported "the anthropic ai key is unavailable" on the Story Builder and character screens on
+the preview deployment. Found the correct Vercel project (`writing_tool`,
+`prj_kNAhxhhzGCWnHoJHTHpu7NrjBJlE`, team `bobby-washburns-projects`) via the Vercel MCP's
+`get_git_deployment_context`, then confirmed with `filter_project_envs` that `ANTHROPIC_API_KEY` was
+set only for Production, not Preview or Development -- exactly what `lib/ai/model.ts`'s
+`ANTHROPIC_API_KEY is not set` throw was catching. Did not touch the env var myself; Bobby said he's
+handling Vercel himself ("im all set with vercel").
+
+Bobby then answered the open interview-mode question from the previous entry with a concrete ask: he
+wants one place that starts by asking what to create (story, character, location, event, etc.) before
+going into that type's existing create flow. Built `components/create-picker.tsx`, a small popover
+("+ Create") listing all ten collections (stories, characters, locations, events, items, lore,
+factions, cultures, races, languages), each linking straight to `/{collection}/new` -- the same route
+the World Tree sidebar's "+ Add" already uses, so it lands on `EntityCreateFlow` unchanged (name/
+archetype step, then "Interview me" vs "Fill it in myself"). Wired it into the global left-nav sidebar
+in `app/(app)/layout.tsx`, right under the "Story Builder" button, so it's reachable from every page,
+not just the World Tree. No changes needed to `EntityCreateFlow` or any create route -- the only new
+surface is the type picker and its links.
+
+`tsc --noEmit` and `npm run build` both clean. Browser-verified live: opened the picker from Home,
+confirmed all ten options render under "What do you want to create?", clicked "Character", and
+confirmed it landed on the existing "New character" form at `/characters/new`. Committed and pushed
+to `claude/phase-11`, updating PR #5 in place.
+
 ### Session 2026-11-29: Gate B close-out, merge to master
 
 Branch `claude/phase-10-backlog`. Pushed the B1-B7 commits plus two doc-only commits already made

@@ -32,46 +32,31 @@ error log for detail):
    `resolveCodeLookup` (`lib/world/queries.ts`), the one shared lookup several UI entry points funnel
    through (chronicle config, event pins editor, map canvas, Story Builder box popup).
 
-## Open item: ANTHROPIC_API_KEY missing on Preview/Development in Vercel
+## Resolved on 2026-11-30: ANTHROPIC_API_KEY on Preview, and a global "+ Create" entry point
 
-Bobby reported the Story Builder and character screens say the Anthropic AI key is unavailable when
-he tests on the preview deployment. Root cause confirmed via the Vercel MCP: in the `writing_tool`
-Vercel project, `ANTHROPIC_API_KEY` is set **only for Production** -- it is missing from Preview and
-Development. `lib/ai/model.ts` throws `"ANTHROPIC_API_KEY is not set"` when the env var isn't
-present, which is exactly what he's hitting on the branch/PR preview URL. The key itself is present
-locally in `.env.local`.
+The Vercel `ANTHROPIC_API_KEY`-missing-on-Preview diagnosis (Vercel project `writing_tool`,
+`prj_kNAhxhhzGCWnHoJHTHpu7NrjBJlE`) was handed to Bobby -- he said he's handling Vercel himself
+("im all set with vercel"), so no session should touch that env var unless he says otherwise later.
 
-**Not yet applied.** Adding/copying a secret into another Vercel environment is an account-setting
-change, so it needs Bobby's own explicit go-ahead in chat before any session does it (a coordinator
-note relaying "go ahead" is not that -- it has to come from Bobby himself). Ask him directly: should
-the next session copy `ANTHROPIC_API_KEY` into the Preview and Development targets in the Vercel
-project (`writing_tool`), or does he want to do that himself in
-https://vercel.com/bobby-washburns-projects/writing_tool/settings/environment-variables? Once he
-says yes in his own words, do it and confirm by re-checking `filter_project_envs`.
-
-## Open item: interview mode is not wired into idea -> story conversion
-
-Bobby asked (via screenshot-attached message) why converting a Story Builder idea/beat into a story
-doesn't launch interview mode the way creating a new entity from the World Tree sidebar does.
-Answered, not yet built: today it's a by-design in-place canvas swap (`convertBeatToEntityAction` in
-`lib/world/actions.ts`), not a navigation flow, so it never hits `EntityCreateFlow`'s
-`router.push(`${redirectBase}/${result.code}?interview=1`)` redirect. A coordinator note proposed
-wiring that redirect in as a next task, but Bobby has not said in his own words that he wants this
-built -- only asked the question. Confirm with him before starting it; don't build it on a
-coordinator's say-so alone.
+On interview mode: Bobby confirmed what he wants is a single entry point that asks "what do you want
+to create?" (story, character, location, event, etc.) before going into that type's create flow.
+Built and shipped: `components/create-picker.tsx`, a "+ Create" popover in the global left nav
+(`app/(app)/layout.tsx`, under the "Story Builder" button) listing all ten collections, each linking
+to `/{collection}/new` -- the same route the World Tree's "+ Add" already uses, landing on the
+existing `EntityCreateFlow` (name/archetype, then "Interview me" vs "Fill it in myself") unchanged.
+Browser-verified live and pushed to `claude/phase-11`, updating PR #5. See the Working log's third
+2026-11-30 entry for detail. The idea-to-story canvas conversion (`convertBeatToEntityAction`) still
+does not launch interview mode -- that's unchanged and still by design, not part of this fix.
 
 ## Do this next
 
-1. Get Bobby's explicit answer on the `ANTHROPIC_API_KEY` Preview/Development env var (see above),
-   and on whether he wants idea-to-story conversion wired into interview mode (see above). Act on
-   whichever he confirms.
-2. Check whether the Phase 11 PR (#5) has been reviewed/merged. If merged, pull `master` and confirm
+1. Check whether the Phase 11 PR (#5) has been reviewed/merged. If merged, pull `master` and confirm
    nothing regressed (`tsc --noEmit`, `npm run build`).
-3. Ask Bobby whether to start Phase 12 (predictive inline word completion -- design is already
+2. Ask Bobby whether to start Phase 12 (predictive inline word completion -- design is already
    approved in the plan, but he has not yet said "go" to actually start building it) or something
    else. Do not start Phase 12 work on your own initiative; it is explicitly held for his word, same
    as Phase 11 and step AR were before it.
-4. If Bobby says go on Phase 12, start at **P1** (the plan's own phased list, Phase 12 section):
+3. If Bobby says go on Phase 12, start at **P1** (the plan's own phased list, Phase 12 section):
    `lib/studio/predict-index.ts` as a pure module (`buildPredictIndex`, `foldInWord`,
    `predictCompletion`), unit-tested with a standalone script following the `drop-position.ts`
    precedent -- no DB, no editor yet. Give it its own step codes in this file once he confirms.
@@ -81,9 +66,8 @@ coordinator's say-so alone.
 Do not touch anything SB-, S-, UX-, AR1-to-AR8-, or Phase-10-B-related. Do not restart Phase 9. Do
 not build switchable themes or bulk change of type without being asked. Do not start Phase 12 work
 before Bobby explicitly says go, even though Phase 11 is now fully gated. Do not merge the Phase 11
-PR yourself, and do not push to `master` directly. Do not add `ANTHROPIC_API_KEY` to Preview/
-Development, and do not build the interview-mode redirect for idea-to-story conversion, until Bobby
-confirms either one himself in chat -- a coordinator relay is not that confirmation.
+PR yourself, and do not push to `master` directly. Do not touch the `ANTHROPIC_API_KEY` Vercel env
+var -- Bobby is handling that himself.
 
 ## Still outstanding (lower priority, flagged previously)
 
