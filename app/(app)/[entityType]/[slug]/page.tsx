@@ -286,6 +286,7 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
                   code={code}
                   docId={doc.id}
                   currentDetails={(doc.details ?? []).map(d => ({ label: d.label, value: d.value ?? "" }))}
+                  sheetSections={sheet?.sections}
                 />
 
                 {unkTagged && (

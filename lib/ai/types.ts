@@ -1,7 +1,7 @@
 // Shared types for the AI layer (step S4). No imports beyond zod, so this file is safe for both
 // server code and plain scripts.
 
-export type AiTask = 'quick_suggestions' | 'deep_suggestions' | 'writing_review'
+export type AiTask = 'quick_suggestions' | 'deep_suggestions' | 'writing_review' | 'interview'
 
 export const DEFAULT_MODELS: Record<AiTask, string> = {
   quick_suggestions: 'claude-haiku-4-5',
@@ -9,6 +9,8 @@ export const DEFAULT_MODELS: Record<AiTask, string> = {
   // Review writing (hard rule 1's one carve-out) needs to match Bobby's own voice closely, so it
   // defaults to the same model as deep_suggestions rather than the cheap quick-suggestions one.
   writing_review: 'claude-sonnet-4-5',
+  // Step EN5: mapping a free-write onto sheet questions needs the same care as writing review.
+  interview: 'claude-sonnet-4-5',
 }
 
 export type ProposalKind = 'field' | 'detail' | 'beat' | 'relationship'

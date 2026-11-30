@@ -7,6 +7,8 @@ import * as schema from '@/db/schema'
 import { ensureBuiltinTags } from '@/db/tags'
 import { updateDetailsAction, updateFieldAction, updateTagsAction, createRelationshipAction } from '@/lib/world/actions'
 import { generateDetailProposals, listPendingProposalsForCode, type PendingProposal } from './proposals'
+import { generateInterviewProposals } from './interview'
+import type { SheetSection } from '@/lib/sheets/templates'
 import { generateBeatCards, type BeatCard } from './beats'
 import { askAnything } from './ask-anything'
 import { runStoryHelper, generateWhatIfWrongCards } from './story-helpers'
@@ -54,6 +56,25 @@ export async function generateProposalsAction(code: string): Promise<{ ok: boole
     if (result.error) return { ok: false, error: result.error }
     revalidatePath('/ai-inbox')
     return { ok: true, created: result.created }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+// ─── generateInterviewProposalsAction ────────────────────────────────────────────
+// Step EN5: one model call mapping a free-write onto the record's own sheet questions. `sections`
+// comes from the already-resolved sheet the page rendered, so this never has to re-derive the
+// record's archetype/kind itself.
+export async function generateInterviewProposalsAction(
+  code: string,
+  freeWriteText: string,
+  sections: SheetSection[]
+): Promise<{ ok: boolean; created?: number; uncoveredSections?: string[]; error?: string }> {
+  try {
+    const result = await generateInterviewProposals(code.trim().toUpperCase(), freeWriteText, sections)
+    if (result.error) return { ok: false, error: result.error }
+    revalidatePath('/ai-inbox')
+    return { ok: true, created: result.created, uncoveredSections: result.uncoveredSections }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }

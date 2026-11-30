@@ -2390,8 +2390,30 @@ Two tracks, same cadence as SB1-SB8 and AR1-AR8. Bobby approved this breakdown 2
       against `APP_DATABASE_URL`, per the standing migrations rule. **Not yet applied to the live
       database** -- Bobby applies it by hand, or it runs automatically on the next `vercel-build`
       deploy. `tsc --noEmit` clean.
-- [ ] **EN5.** Interview mode: new `interview` AiTask, free-write intake, controlled-vocabulary
-      tables (traits/wounds/motivations), follow-up questions for uncovered sections.
+- [x] **EN5.** Interview mode: new `interview` AiTask, free-write intake, controlled-vocabulary
+      tables (traits/wounds/motivations), follow-up questions for uncovered sections. Done
+      2026-11-29. **Correction from Bobby, caught before building the wrong thing:** the
+      controlled-vocabulary tables are NOT part of interview mode -- "the interview mode should be
+      pulling questions from the templates. the draw from curated our-own words should be for the
+      autocomplete functionality" (a separate, not-yet-scoped feature). No vocab_terms table or seed
+      script was built; this was proposed via AskUserQuestion first (per the migrations rule) and
+      Bobby corrected it there, so nothing was generated. What was built: a new `interview` AiTask
+      (`lib/ai/types.ts`, sonnet-class like `writing_review`); `lib/ai/interview.ts`'s
+      `generateInterviewProposals(code, freeWriteText, sections)`, which prompts the model with the
+      free-write plus the record's own resolved sheet questions (section by section, from
+      `getEntitySheet`) and asks it to map answers onto the sheet's own question labels one for one,
+      skip anything not actually in the text, and list which whole sections the free-write never
+      touched -- reuses the existing `detail`/`field` proposal shape and the same `ai_proposals`
+      queue/accept-reject path as every other suggestion (hard rule 1), so no new schema or action
+      beyond `generateInterviewProposalsAction`. New `components/interview-box.tsx`: a free-write
+      box plus, once uncovered sections come back, one small follow-up textarea per uncovered
+      section that feeds a second generation pass. Wired into `AiAssistBar` as a new "Interview me
+      about this" button, shown only when the collection has a sheet. Browser-verified on C1: wrote
+      a free-write mentioning a fear and a motivation, got two proposals back correctly labeled
+      "Fears and phobias" and "Core motivations" (the sheet's own question labels, not invented
+      ones), the uncovered-sections follow-up UI appeared, and accepting a proposal landed it as an
+      ordinary Details row exactly like every other accepted AI suggestion. Both test rows removed
+      after verification. `tsc --noEmit` clean.
 - [ ] **EN6.** "Add new entity" flow wired end to end (archetype picker -> Interview or Manual).
 - [ ] **EN7.** Browser verification across archetypes + interview flow.
 - [ ] **Gate EN:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
