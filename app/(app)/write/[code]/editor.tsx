@@ -45,13 +45,13 @@ import { CodeNode } from '@lexical/code-core'
 import { LinkNode } from '@lexical/link'
 import { saveWriting } from '@/lib/studio/actions'
 import { listLinkableNames, type NameEntry } from '@/lib/studio/name-actions'
-import { buildIndex, findMatches, suggestForAt, suggestForTyping, wordUnderCaret, type NameIndex, type Suggestion } from '@/lib/studio/name-index'
+import { buildIndex, findMatches, suggestForAt, suggestForTyping, wordUnderCaret, lastWordBeforeCaret, type NameIndex, type Suggestion } from '@/lib/studio/name-index'
 import { ENTRY_DRAG_TYPE, type EntryDragPayload } from '@/lib/studio/drag'
 import { snapToWordBoundary, nearerSide, needsSpace } from '@/lib/studio/drop-position'
 import { MentionNode, $createMentionNode, proseTransformers, SHORTCUT_TRANSFORMERS, COLLECTION_LABEL, type CodeMap } from '@/lib/studio/mention-node'
 import { GhostTextNode, $createGhostTextNode, $isGhostTextNode } from '@/lib/studio/ghost-node'
 import { buildPredictIndexAction } from '@/lib/studio/predict-actions'
-import { buildPredictIndex, foldInWord, predictCompletion, type PredictIndex } from '@/lib/studio/predict-index'
+import { buildPredictIndex, foldInWord, predictCompletion, predictNextWord, type PredictIndex } from '@/lib/studio/predict-index'
 import { type WritingRecord } from '@/lib/studio/queries'
 import { recheckWritingAction } from '@/lib/continuity/actions'
 import { SnippetCheckStatus, type CheckSummary } from '@/components/snippet-check-status'
@@ -160,9 +160,12 @@ function PredictPlugin({ nameIndex }: { nameIndex: NameIndex | null }) {
   const nameIndexRef = useRef<NameIndex | null>(nameIndex)
   nameIndexRef.current = nameIndex
   const ghostKeyRef = useRef<NodeKey | null>(null)
-  // prefixLength, not a node reference: Lexical's own normalization merges plain sibling TextNodes
-  // back together between updates, so a node split off here would not reliably still be isolated
-  // by the time commit() runs later. commit() re-derives and re-splits fresh instead.
+  // prefixLength (how many already-typed characters the ghost completes, 0 for a whole-word
+  // prediction on a word boundary, Phase 12 P6) rather than a node reference: Lexical's own
+  // normalization merges plain sibling TextNodes back together between updates, so a node split
+  // off here would not reliably still be isolated by the time commit() runs later. commit() only
+  // ever removes `prefixLength` characters from the end of whatever node precedes the ghost, then
+  // inserts the full word fresh -- it never depends on that node's identity surviving untouched.
   const activeRef = useRef<{ word: string; isEntity: boolean; prevWord: string | null; prefixLength: number } | null>(null)
 
   useEffect(() => {
@@ -191,9 +194,17 @@ function PredictPlugin({ nameIndex }: { nameIndex: NameIndex | null }) {
     const node = anchor.getNode()
     if (!$isTextNode(node) || node instanceof MentionNode || $isGhostTextNode(node)) return
     if (anchor.offset !== node.getTextContentSize() || node.getNextSibling() !== null) return // only at the frontier
-    const caret = wordUnderCaret(node.getTextContent().slice(0, anchor.offset))
-    if (!caret) return
-    const prediction = predictCompletion(index, caret.word, caret.prevWord)
+    const textBefore = node.getTextContent().slice(0, anchor.offset)
+    const caret = wordUnderCaret(textBefore)
+    // Mid-word (P1-P5): completes the word being typed. On a word boundary -- caret right after
+    // whitespace, nothing of the next word typed yet (P6) -- predicts a whole word instead, from
+    // what usually follows the last completed word.
+    const lastWord = caret ? null : lastWordBeforeCaret(textBefore)
+    const prediction = caret
+      ? predictCompletion(index, caret.word, caret.prevWord)
+      : lastWord
+        ? predictNextWord(index, lastWord)
+        : null
     if (!prediction || !prediction.completion) return
     const ghost = $createGhostTextNode(prediction.completion)
     node.insertAfter(ghost)
@@ -202,8 +213,8 @@ function PredictPlugin({ nameIndex }: { nameIndex: NameIndex | null }) {
     activeRef.current = {
       word: prediction.word,
       isEntity: prediction.isEntity,
-      prevWord: caret.prevWord,
-      prefixLength: caret.word.length,
+      prevWord: caret ? caret.prevWord : lastWord,
+      prefixLength: caret ? caret.word.length : 0,
     }
   }, [])
 
@@ -229,19 +240,21 @@ function PredictPlugin({ nameIndex }: { nameIndex: NameIndex | null }) {
       const beforeGhost = ghost.getPreviousSibling()
       ghost.remove()
       if (!$isTextNode(beforeGhost)) return
-      // Lexical's own normalization may have re-merged the originally-typed word back into a
-      // preceding sibling since refreshGhost ran, so re-isolate it fresh, right now, rather than
-      // relying on a node reference from an earlier update.
-      const splitPoint = beforeGhost.getTextContentSize() - active.prefixLength
-      const parts = splitPoint > 0 ? beforeGhost.splitText(splitPoint) : [beforeGhost]
-      const wordNode = parts[parts.length - 1]
+      // Removes whatever of the word was already typed (nothing, for a P6 word-boundary
+      // prediction) and inserts the full word as a fresh node right after -- never splits
+      // beforeGhost, so nothing here depends on a node's identity surviving Lexical's own
+      // normalization between updates (see activeRef's comment above).
+      if (active.prefixLength > 0) {
+        beforeGhost.spliceText(beforeGhost.getTextContentSize() - active.prefixLength, active.prefixLength, '', false)
+      }
       const term = active.isEntity ? nameIndexRef.current?.unique.get(active.word) : undefined
       if (term) {
         const chip = $createMentionNode(term.text, term.entry.code, term.entry.collection)
-        wordNode.replace(chip)
+        beforeGhost.insertAfter(chip)
         chip.selectNext(0, 0)
       } else {
-        wordNode.setTextContent(active.word)
+        const wordNode = $createTextNode(active.word)
+        beforeGhost.insertAfter(wordNode)
         wordNode.selectEnd()
       }
       if (predictIndexRef.current) foldInWord(predictIndexRef.current, active.prevWord, active.word)

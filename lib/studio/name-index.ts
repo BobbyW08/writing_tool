@@ -184,6 +184,18 @@ export function wordUnderCaret(textBeforeCaret: string): CaretWord | null {
   return { start: offset + start, word: last[0], prevWord }
 }
 
+// The last completed word right before the caret, when the caret sits right after whitespace
+// (Phase 12, P6's word-boundary prediction) -- unlike wordUnderCaret, which requires the caret to
+// sit right at the end of an in-progress word. Punctuation between the word and the caret (a
+// period before the trailing space, say) is ignored, matching how buildPredictIndex's own bigram
+// pairs are built (word tokens only, independent of what punctuation separates them).
+export function lastWordBeforeCaret(textBeforeCaret: string): string | null {
+  if (!/\s$/.test(textBeforeCaret)) return null
+  const tail = textBeforeCaret.slice(-80).replace(/\s+$/, '')
+  const words = [...tail.matchAll(WORD)]
+  return words.length > 0 ? words[words.length - 1][0] : null
+}
+
 // ─── Names written out but not linked ────────────────────────────────────────
 
 export type NameMatch = { start: number; end: number; text: string; entry: NameEntry }

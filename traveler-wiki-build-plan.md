@@ -2477,8 +2477,30 @@ that doesn't match the ghost text clears it; typed text always wins.
       `MentionNode` left the old selection dangling (pointing at the now-replaced node), corrupting
       the next save -- fixed by calling `chip.selectNext(0, 0)` after the replace, matching
       `NameLinkPlugin`'s own established pattern for the same operation.
-- [ ] **P6 (phase 2).** Next-word prediction on word boundaries.
-- [ ] **Gate P12:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
+- [x] **P6 (phase 2).** Word-boundary next-word prediction, reusing `predict-index.ts` and
+      `PredictPlugin` as-is (no new data source, no new model, no `lib/ai/` call, now or ever).
+      `predictNextWord(index, prevWord)` (new, TDD'd into `scripts/test-predict-index.ts`): ranks
+      `bigram[prevWord]`'s candidates purely by how often they actually followed it (not by raw
+      unigram frequency, since nothing of the next word has been typed yet to narrow it down),
+      same `MIN_OCCURRENCES` threshold applied to the bigram pair itself. `lastWordBeforeCaret()`
+      (new, `lib/studio/name-index.ts`): the last completed word right before the caret, only when
+      the caret sits right after whitespace (distinct from `wordUnderCaret`, which requires the
+      caret to sit at the end of an in-progress word) -- punctuation between that word and the
+      caret is ignored, matching how `buildPredictIndex`'s own bigram pairs are built. `commit()`
+      was refactored along the way: it no longer splits `beforeGhost` at all (which fixed P5's
+      normalization bug by removing the mechanism that bug depended on) -- it now splices the
+      typed prefix off the end (a no-op when `prefixLength` is 0, the whole-word case) and inserts
+      the full committed word as a brand new node right after, uniformly for both the mid-word and
+      word-boundary paths. Verified live via Playwright (10 checks): a whole-word ghost appears
+      right on the word boundary from the bigram alone; Tab commits it keeping everything typed
+      before it; mid-word completion still fires normally afterward; backspacing below the prefix
+      minimum clears it and backspacing back to the boundary itself brings the whole-word ghost
+      back; a previous word never seen as bigram context shows nothing; nothing leaks into saved
+      Markdown or survives a reload. Full P1-P5 re-verification (15 checks) and the dedicated
+      space-commit check both stayed green throughout. `tsc --noEmit` and `npm run build` clean.
+      Done 2026-11-30.
+- [x] **Gate P12:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
+      Done 2026-11-30.
 ---
 ## Step G1: link index
 
@@ -2740,6 +2762,24 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-11-30: Phase 12 complete (P1-P6, Gate P12)
+
+Continued straight through P2-P6 in the same session (see the Steps checklist above for each
+step's own detail). The one thing worth calling out here beyond what's already in the checklist
+and error log: P5's browser verification (Playwright, invented words to rule out corpus
+coincidence) found two real bugs in the P3/P4 commit path -- both logged and fixed in the error
+log above -- and fixing the first one (Lexical silently re-merging a deliberately split-off word
+node before `commit()` could rely on it) led to reworking `commit()` to splice the typed prefix
+off `beforeGhost` and insert the committed word as a fresh node, rather than splitting and
+mutating in place. That rework turned out to directly serve P6 too: a whole-word prediction is
+just the `prefixLength === 0` case of the same splice-and-insert path, so P6 needed no commit-path
+changes of its own, only the new `predictNextWord`/`lastWordBeforeCaret` lookups and wiring them
+into `refreshGhost`. Five stray `Untitled` writing records accumulate per verification run (the
+real "New" button creates a real row); all were deleted after each run via `appDb.delete(...)`
+through `db/index.ts`/`db/schema.ts` directly (not raw SQL, not through `lib/studio/queries.ts`,
+which pulls in `server-only` and can't run outside the Next server), keyed on `code` to avoid any
+id/code mismatch risk.
 
 ### Session 2026-11-30: Phase 12 kickoff, P1 done
 

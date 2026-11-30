@@ -1,5 +1,5 @@
-// Rules for predictive inline word completion (Phase 12, P1). Run with: npx tsx scripts/test-predict-index.ts
-import { buildPredictIndex, foldInWord, predictCompletion } from '../lib/studio/predict-index'
+// Rules for predictive inline word completion (Phase 12, P1/P6). Run with: npx tsx scripts/test-predict-index.ts
+import { buildPredictIndex, foldInWord, predictCompletion, predictNextWord } from '../lib/studio/predict-index'
 
 let failed = 0
 function check(name: string, ok: boolean, detail = '') {
@@ -104,6 +104,39 @@ function check(name: string, ok: boolean, detail = '') {
   foldInWord(index, null, 'quoll')
   const withContext = predictCompletion(index, 'quo', 'the')
   check('a fold-in bigram still tips the ranking', withContext?.word === 'quokka', JSON.stringify(withContext))
+}
+
+// ─── predictNextWord: whole-word prediction on a word boundary (Phase 12, P6) ─
+
+{
+  const index = buildPredictIndex(['the loudest noise. the loudest crash. a quiet pause.'])
+  const p = predictNextWord(index, 'the')
+  check('predicts the whole next word from the bigram that actually follows it', p?.word === 'loudest', JSON.stringify(p))
+  check('the completion is the whole word, nothing already typed', p?.completion === 'loudest', JSON.stringify(p))
+}
+
+{
+  const index = buildPredictIndex(['Sero walked away. Sero walked home.'])
+  check('a bigram pair seen only once is too weak a signal to offer', predictNextWord(index, 'walked') === null)
+}
+
+{
+  const index = buildPredictIndex(['nothing here follows this word'])
+  check('a previous word never seen returns null', predictNextWord(index, 'unseen') === null)
+}
+
+{
+  // "fell" is twice as likely to be followed by "silent" as by "still" in this corpus.
+  const index = buildPredictIndex(['it fell silent. it fell silent. it fell still.'])
+  const p = predictNextWord(index, 'fell')
+  check('the most frequent successor wins', p?.word === 'silent', JSON.stringify(p))
+}
+
+{
+  const index = buildPredictIndex(['she said Sero. she said sero.'], ['Sero'])
+  const p = predictNextWord(index, 'said')
+  check('a predicted next word keeps its known display casing', p?.word === 'Sero', JSON.stringify(p))
+  check('a known entity name is flagged', p?.isEntity === true, JSON.stringify(p))
 }
 
 console.log(failed === 0 ? '\nAll checks passed.' : `\n${failed} check(s) failed.`)

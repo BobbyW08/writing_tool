@@ -92,6 +92,28 @@ export function predictCompletion(index: PredictIndex, prefix: string, prevWord:
   }
 }
 
+// Whole-word prediction on a word boundary (Phase 12, P6): nothing of the next word has been
+// typed yet, so this ranks candidates purely by how often they actually followed `prevWord` in
+// the corpus, not by raw frequency -- a word's own overall popularity is irrelevant here.
+export function predictNextWord(index: PredictIndex, prevWord: string): Prediction | null {
+  const row = index.bigram.get(prevWord.toLowerCase())
+  if (!row) return null
+
+  let best: string | null = null
+  let bestCount = -Infinity
+  for (const [lower, count] of row) {
+    if (count < MIN_OCCURRENCES) continue
+    if (best === null || count > bestCount || (count === bestCount && isBetterTieBreak(lower, best))) {
+      best = lower
+      bestCount = count
+    }
+  }
+  if (best === null) return null
+
+  const displayWord = index.display.get(best) ?? best
+  return { word: displayWord, completion: displayWord, isEntity: index.entityBoost.has(best) }
+}
+
 // Shorter completion wins; a further tie breaks alphabetically.
 function isBetterTieBreak(candidate: string, current: string): boolean {
   if (candidate.length !== current.length) return candidate.length < current.length
