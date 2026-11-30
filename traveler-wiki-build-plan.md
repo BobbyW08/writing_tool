@@ -2435,8 +2435,24 @@ Two tracks, same cadence as SB1-SB8 and AR1-AR8. Bobby approved this breakdown 2
       already open) and a test location through the Manual path (archetype left "decide later",
       full form appeared with the name pre-filled, created normally). Both test records deleted
       afterward via the UI's delete confirmation. `tsc --noEmit` clean.
-- [ ] **EN7.** Browser verification across archetypes + interview flow.
-- [ ] **Gate EN:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
+- [x] **EN7.** Browser verification across archetypes + interview flow. Done 2026-11-29. Full
+      interview-mode pass (free-write -> proposals -> accept -> reject -> follow-up questions) run
+      on two different collections: a character (C1, EN5) and a faction (test record F3, created
+      through the EN6 Interview path, archetype Government). On F3: a free-write about a governing
+      council produced 4 proposals correctly labeled with the Faction sheet's own question wording
+      ("Form of rule", "How decisions get made", "Internal factions or disagreements", "Rivals and
+      enemies"), the uncovered-sections follow-up correctly named the two untouched sections
+      ("Identity and purpose", "Resources and reach"), accepting one landed it as a Details row and
+      tagged the record AI/UNK, and rejecting another removed it from the queue with no record
+      written. Archetype picker and badge spot-checked across three collections during EN6
+      (Character: Protagonist/Antihero/Supporting Character; Location: archetype left "decide
+      later"; Faction: Government) in addition to Items/Lore/Cultures/Races/Languages/Themes
+      already verified individually in EN1-EN4. F3 deleted afterward via the UI. `npm run build`
+      clean (see Gate EN below).
+- [x] **Gate EN:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
+      Confirmed 2026-11-29: `npm run build` ran clean after EN6, and `tsc --noEmit` ran clean after
+      every step EN1-EN7. No relationship column or table changed in this track, so no link-index
+      edges needed adding.
 
 **Track B -- `BD` (the Story page as a board):**
 - [ ] **BD1.** Board layout: one column per `PLOT_TEMPLATES` stage, beats as cards, under the
