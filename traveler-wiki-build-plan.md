@@ -2414,7 +2414,27 @@ Two tracks, same cadence as SB1-SB8 and AR1-AR8. Bobby approved this breakdown 2
       ones), the uncovered-sections follow-up UI appeared, and accepting a proposal landed it as an
       ordinary Details row exactly like every other accepted AI suggestion. Both test rows removed
       after verification. `tsc --noEmit` clean.
-- [ ] **EN6.** "Add new entity" flow wired end to end (archetype picker -> Interview or Manual).
+- [x] **EN6.** "Add new entity" flow wired end to end (archetype picker -> Interview or Manual).
+      Done 2026-11-29. New `components/entity-create-flow.tsx` (`EntityCreateFlow`) replaces the
+      direct `NewEntityForm` render on `/[entityType]/new`: step 1 asks for a name and, on the 5
+      collections with an archetype picker, the archetype; step 2 offers "Interview me" (creates
+      the record immediately via the existing `createEntityAction` with just name + archetype, then
+      redirects to its page with `?interview=1`) or "Fill it in myself" (today's full
+      `NewEntityForm`, unchanged, pre-filled with the name/archetype already chosen). The record is
+      real the moment either path finishes step 1+2 -- never gated on any AI step (hard rule 1).
+      Added a shared `ARCHETYPE_FIELD_NAME` map in `lib/sheets/templates.ts` (characters->role,
+      locations/factions->kind, items->itemType, lore->category) and used it to replace the
+      duplicated inline ternaries in `[entityType]/[slug]/page.tsx` as well as feed the new flow.
+      `?interview=1` is read by the entity page and threaded through `AiAssistBar` to
+      `InterviewBox`'s new `autoOpen` prop, so choosing Interview lands straight on an opened
+      free-write box. "Change type" (`MoveEntryButton`, hard rule 6) was left as is -- after a type
+      change the destination page already surfaces the archetype picker and the Interview entry
+      point immediately, so no separate forced step was added there. Browser-verified: created a
+      test character through the Interview path (archetype picker shown, chose Supporting
+      Character, landed on the new record with the archetype badge set and the interview box
+      already open) and a test location through the Manual path (archetype left "decide later",
+      full form appeared with the name pre-filled, created normally). Both test records deleted
+      afterward via the UI's delete confirmation. `tsc --noEmit` clean.
 - [ ] **EN7.** Browser verification across archetypes + interview flow.
 - [ ] **Gate EN:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
 

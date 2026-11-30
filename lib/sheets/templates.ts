@@ -1343,6 +1343,16 @@ export const ARCHETYPE_OPTIONS: Record<string, ArchetypeOption[]> = {
   lore: LORE_ARCHETYPES,
 }
 
+// Which column holds the archetype/kind value, per collection -- the one other place (besides
+// ARCHETYPE_OPTIONS above) that would need a new entry if a ninth collection grows a picker.
+export const ARCHETYPE_FIELD_NAME: Record<string, string> = {
+  characters: 'role',
+  locations: 'kind',
+  factions: 'kind',
+  items: 'itemType',
+  lore: 'category',
+}
+
 const EXTENSIONS_BY_COLLECTION: Record<string, ArchetypeExtension[]> = {
   characters: CHARACTER_EXTENSIONS,
   locations: LOCATION_EXTENSIONS,

@@ -11,7 +11,7 @@ import { RELATIONSHIP_TYPES } from "@/lib/relationshipTypes";
 import { EditableField } from "@/components/editable-field";
 import { DetailsEditor } from "@/components/details-editor";
 import { SheetEditor } from "@/components/sheet-editor";
-import { getEntitySheet, ARCHETYPE_OPTIONS } from "@/lib/sheets/templates";
+import { getEntitySheet, ARCHETYPE_OPTIONS, ARCHETYPE_FIELD_NAME } from "@/lib/sheets/templates";
 import { nonSheetRows, sheetAnswers, sheetLabels, hiddenSheetKeys, customSheetFields } from "@/lib/sheets/answers";
 import { RelationshipEditor } from "@/components/relationship-editor";
 import { RecordActions } from "@/components/record-actions";
@@ -82,8 +82,15 @@ type RelRow = {
   notes?: string | null;
 };
 
-export default async function EntityReadPage({ params }: { params: Promise<{ entityType: string; slug: string }> }) {
+export default async function EntityReadPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ entityType: string; slug: string }>;
+  searchParams?: Promise<{ interview?: string }>;
+}) {
   const { entityType, slug } = await params;
+  const autoOpenInterview = (await searchParams)?.interview === "1";
   const label = WORLD_COLLECTIONS[entityType];
   if (!label) notFound();
 
@@ -113,12 +120,7 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
   const answers = sheetAnswers(doc.details);
   // The archetype/kind value lives on a different column per collection (Phase 11, EN1) -- this is
   // the one that picks which sheet variant renders.
-  const archetypeValue = entityType === "characters" ? doc.role
-    : entityType === "locations" ? doc.kind
-    : entityType === "factions" ? doc.kind
-    : entityType === "items" ? doc.itemType
-    : entityType === "lore" ? doc.category
-    : null;
+  const archetypeValue = (ARCHETYPE_FIELD_NAME[entityType] ? (doc as Record<string, unknown>)[ARCHETYPE_FIELD_NAME[entityType]] : null) as string | null;
   const sheet = getEntitySheet(entityType, archetypeValue);
   const sheetLabelsMap = sheetLabels(doc.details);
   const hiddenKeys = hiddenSheetKeys(doc.details);
@@ -193,12 +195,7 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
   }));
   // Quick-facts strip (EN2): the same fixed fields the infobox shows, as a one-line summary at the
   // top -- minus status and the archetype field, since those already get their own badge.
-  const archetypeFieldName = entityType === "characters" ? "role"
-    : entityType === "locations" ? "kind"
-    : entityType === "factions" ? "kind"
-    : entityType === "items" ? "itemType"
-    : entityType === "lore" ? "category"
-    : null;
+  const archetypeFieldName = ARCHETYPE_FIELD_NAME[entityType] ?? null;
   const quickFacts = fixedFields
     .filter(({ def, value }) => def.field !== "status" && def.field !== archetypeFieldName && value != null && value !== "")
     .map(({ def, value }) => ({
@@ -287,6 +284,7 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
                   docId={doc.id}
                   currentDetails={(doc.details ?? []).map(d => ({ label: d.label, value: d.value ?? "" }))}
                   sheetSections={sheet?.sections}
+                  autoOpenInterview={autoOpenInterview}
                 />
 
                 {unkTagged && (

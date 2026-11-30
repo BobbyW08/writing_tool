@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { NewEntityForm } from "@/components/new-entity-form";
+import { EntityCreateFlow } from "@/components/entity-create-flow";
 import { COLLECTION_FIELDS } from "@/lib/world/fields";
+import { ARCHETYPE_OPTIONS, ARCHETYPE_FIELD_NAME, getEntitySheet } from "@/lib/sheets/templates";
 
 const WORLD_COLLECTIONS: Record<string, { label: string; plural: string }> = {
   characters: { label: 'Character', plural: 'Characters' },
@@ -20,6 +21,7 @@ export default async function NewEntityPage({ params }: { params: Promise<{ enti
   if (!meta) notFound();
 
   const fields = COLLECTION_FIELDS[entityType] ?? [];
+  const hasSheet = Boolean(getEntitySheet(entityType, null));
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -29,10 +31,13 @@ export default async function NewEntityPage({ params }: { params: Promise<{ enti
         </Link>
         <h1 className="mt-1 text-2xl font-semibold">New {meta.label.toLowerCase()}</h1>
       </div>
-      <NewEntityForm
+      <EntityCreateFlow
         collection={entityType}
         fields={fields}
         redirectBase={`/${entityType}`}
+        archetypeField={ARCHETYPE_FIELD_NAME[entityType]}
+        archetypeOptions={ARCHETYPE_OPTIONS[entityType]}
+        hasSheet={hasSheet}
       />
     </div>
   );

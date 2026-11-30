@@ -13,12 +13,14 @@ export function InterviewBox({
   code,
   sections,
   onProposed,
+  autoOpen,
 }: {
   code: string;
   sections: SheetSection[];
   onProposed: () => void;
+  autoOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(autoOpen));
   const [text, setText] = useState("");
   const [pending, startTransition] = useTransition();
   const [uncovered, setUncovered] = useState<string[]>([]);

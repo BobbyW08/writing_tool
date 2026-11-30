@@ -20,12 +20,14 @@ export function AiAssistBar({
   docId,
   currentDetails,
   sheetSections,
+  autoOpenInterview,
 }: {
   collection: string;
   code: string;
   docId: number;
   currentDetails: { label: string; value: string }[];
   sheetSections?: SheetSection[];
+  autoOpenInterview?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [proposals, setProposals] = useState<PendingProposal[] | null>(null);
@@ -70,7 +72,7 @@ export function AiAssistBar({
           Prompts
         </Button>
         {sheetSections && sheetSections.length > 0 && (
-          <InterviewBox code={code} sections={sheetSections} onProposed={refreshProposals} />
+          <InterviewBox code={code} sections={sheetSections} onProposed={refreshProposals} autoOpen={autoOpenInterview} />
         )}
       </div>
 
