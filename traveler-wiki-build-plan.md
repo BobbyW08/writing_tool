@@ -2447,8 +2447,22 @@ that doesn't match the ghost text clears it; typed text always wins.
       `buildPredictIndexAction()`), pulling `writing.plainText`, every world/event/story table's
       `summary`/`body`/`details[].value`/`name`/`aliases`, and the event-specific free-text
       fields. `npm run build` clean. Done 2026-11-30.
-- [ ] **P3.** Lexical plugin (`GhostTextNode`, `PredictPlugin`, commit/dismiss, entity-aware commit).
-- [ ] **P4.** In-session learning (fold each committed word in immediately).
+- [x] **P3.** Lexical plugin. `lib/studio/ghost-node.ts`: `GhostTextNode` (plain `TextNode`
+      subclass, `isToken()`/non-selectable, muted `writing-ghost` class) plus `GHOST_TRANSFORMER`
+      (an export-only text-match transformer returning `''` for a `GhostTextNode`, wired into
+      `proseTransformers()` so ghost text can never leak into saved Markdown -- verified against
+      `@lexical/markdown`'s own export walk). `PredictPlugin` in `editor.tsx`: recomputes the
+      ghost on every real update (tagged `predict-ghost` so its own cosmetic updates don't
+      recurse), replaces wholesale rather than mutating, intercepts `KEY_TAB_COMMAND`/
+      `KEY_SPACE_COMMAND` to commit (entity-name completions commit as a `MentionNode` via an
+      exact-casing lookup in the existing `NameIndex`, otherwise as plain text), clears on any
+      keystroke that no longer matches. `tsc --noEmit` and `npm run build` clean. Not yet done:
+      Enter is not (yet) treated as a word-boundary learning signal -- only space is, left as a
+      conscious v1 gap, not a correctness bug.
+- [x] **P4.** In-session learning: `commit()` folds the completed word (and its predecessor, for
+      the bigram) into the live `PredictIndex` immediately. Also folds in *plain* (non-predicted)
+      words on a space boundary, so a brand-new word becomes predictable on its second occurrence
+      without a reload -- not just words reached via an active ghost.
 - [ ] **P5.** Browser verification with Playwright.
 - [ ] **P6 (phase 2).** Next-word prediction on word boundaries.
 - [ ] **Gate P12:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.

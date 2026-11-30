@@ -165,6 +165,25 @@ export function suggestForTyping(index: NameIndex, textBeforeCaret: string): Typ
   return null
 }
 
+// ─── Shared with lib/studio/predict-index.ts (Phase 12) ──────────────────────
+
+export type CaretWord = { start: number; word: string; prevWord: string | null }
+
+// The word currently being typed, right where the caret sits -- the same boundary check
+// suggestForTyping uses (cursor must sit right after the word, not after a space or punctuation),
+// factored out so the word-completion predictor can share it without duplicating the logic.
+export function wordUnderCaret(textBeforeCaret: string): CaretWord | null {
+  const tail = textBeforeCaret.slice(-80)
+  const offset = textBeforeCaret.length - tail.length
+  const words = [...tail.matchAll(WORD)]
+  if (words.length === 0) return null
+  const last = words[words.length - 1]
+  const start = last.index ?? 0
+  if (start + last[0].length !== tail.length) return null // cursor is after a space or punctuation
+  const prevWord = words.length >= 2 ? words[words.length - 2][0] : null
+  return { start: offset + start, word: last[0], prevWord }
+}
+
 // ─── Names written out but not linked ────────────────────────────────────────
 
 export type NameMatch = { start: number; end: number; text: string; entry: NameEntry }
