@@ -2348,9 +2348,8 @@ Two tracks, same cadence as SB1-SB8 and AR1-AR8. Bobby approved this breakdown 2
 ## Phase 12: Predictive inline word completion (added 2026-11-29)
 
 Merged from Bobby's design doc `2026-11-28-predictive-word-completion-design.md`, approved by
-Bobby 2026-11-29 (see "Decided by Bobby" below). Scope: comes after Phase 10 (B1-B7) and Phase 11
-in `next.md`. Not stepped yet -- like AR and Phase 11 before it, this is held until Bobby says go,
-at which point it gets its own step codes in `next.md`.
+Bobby 2026-11-29 (see "Decided by Bobby" below). Bobby said go on 2026-11-30 ("ok read and start
+next.md until you complete phase 12"). Stepped as P1-P6 in `next.md`, branch `claude/phase-12`.
 
 **Why:** Bobby wants Gmail Smart Compose-style predictive text in the full writing editor: typing
 3+ letters of a word shows the likely rest of it as inline ghost text, space (or Tab) commits it,
@@ -2438,6 +2437,18 @@ that doesn't match the ghost text clears it; typed text always wins.
 - Exact threshold constants (`BIGRAM_WEIGHT`, `ENTITY_BOOST`, minimum score) -- start with the
   design doc's reasoning, tune against Bobby's real corpus once built.
 - Whether the ghost-text styling needs its own CSS class or can reuse an existing muted-text token.
+
+### Steps
+- [x] **P1.** Pure prediction module (`lib/studio/predict-index.ts`), TDD'd against the
+      `drop-position.ts` precedent. `WORD` exported from `name-index.ts` for reuse (shared
+      tokenizer). `scripts/test-predict-index.ts` / `npm run test:predict-index`, all passing.
+      `tsc --noEmit` clean. Done 2026-11-30.
+- [ ] **P2.** Server action + corpus assembly (`buildPredictIndexAction()`).
+- [ ] **P3.** Lexical plugin (`GhostTextNode`, `PredictPlugin`, commit/dismiss, entity-aware commit).
+- [ ] **P4.** In-session learning (fold each committed word in immediately).
+- [ ] **P5.** Browser verification with Playwright.
+- [ ] **P6 (phase 2).** Next-word prediction on word boundaries.
+- [ ] **Gate P12:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
 ---
 ## Step G1: link index
 
@@ -2699,6 +2710,31 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-11-30: Phase 12 kickoff, P1 done
+
+Branch `claude/phase-12`, cut from `origin/master` (Phase 11 is done but still unmerged on PR #5, and
+Phase 12 has no code dependency on it, so it isn't stacked on `claude/phase-11`). This branch's
+working log doesn't show Phase 11's own close-out entry because that commit lives only on the
+unmerged `claude/phase-11` branch -- it will reappear once PR #5 merges; nothing wrong, not touched.
+
+Bobby said go on Phase 12 ("ok read and start next.md until you complete phase 12"). Assigned step
+codes P1-P6 in `next.md` and added a "### Steps" checklist to the Phase 12 section above (it had
+none before -- the design was written as prose only).
+
+Built P1 with TDD: wrote `scripts/test-predict-index.ts` first, watched it fail with
+`ERR_MODULE_NOT_FOUND` (module didn't exist yet), then wrote `lib/studio/predict-index.ts`
+(`buildPredictIndex`, `foldInWord`, `predictCompletion`) to make it pass. Exported `WORD` from
+`name-index.ts` so both modules tokenize identically, per the design's "sharing only the
+tokenizer... with name-index.ts." Confirmed empirically against `@lexical/markdown`'s own export
+walk (`LexicalMarkdown.dev.mjs`) that a `TextMatchTransformer.export()` returning `''` is pushed
+as-is (`result != null` is true for an empty string) rather than falling through to plain-text
+export -- this is the mechanism P3's `GhostTextNode` will use to keep ghost text out of saved
+Markdown; documented in `next.md`'s P3 bullet so the next session doesn't have to re-derive it.
+Also confirmed `editor.tsx`'s existing `nameIndex` pattern (`listLinkableNames()` returns plain
+`NameEntry[]`, the client calls `buildIndex()` itself) is the precedent P2 should mirror, so no
+Map/Set needs to cross the server-action boundary. `npm run test:predict-index` and
+`tsc --noEmit` both clean. Checked P1 off in the plan.
 
 ### Session 2026-11-29: Gate B close-out, merge to master
 

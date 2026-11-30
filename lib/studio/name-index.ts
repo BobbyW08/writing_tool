@@ -11,7 +11,9 @@ const STOPWORDS = new Set([
 ])
 
 const MIN_TERM = 3
-const WORD = /[\p{L}\p{N}'’-]+/gu
+// Shared with lib/studio/predict-index.ts (Phase 12): the one definition of "word" both the
+// entity-mention matcher and the word-completion predictor tokenize with.
+export const WORD = /[\p{L}\p{N}'’-]+/gu
 
 export type Term = { text: string; lower: string; entry: NameEntry }
 
