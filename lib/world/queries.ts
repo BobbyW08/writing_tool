@@ -1,5 +1,5 @@
 import 'server-only'
-import { eq, and, desc, inArray, like, or, isNotNull, gte, lte, ne } from 'drizzle-orm'
+import { eq, and, desc, inArray, ilike, or, isNotNull, gte, lte, ne } from 'drizzle-orm'
 import { appDb } from '@/db/index'
 import * as schema from '@/db/schema'
 import { currentCodes } from '@/lib/codes-history'
@@ -237,6 +237,70 @@ export async function getBeatInvolves(beatId: number) {
   return appDb.select({
     entryCollection: schema.beatInvolves.entryCollection, entryId: schema.beatInvolves.entryId,
   }).from(schema.beatInvolves).where(eq(schema.beatInvolves.beatId, beatId))
+}
+
+// Step BD3: "also in" overlap panel on the beats board. Read-only, no new column -- a story
+// surfaces here only when its year range overlaps the one being viewed AND it shares at least one
+// character via storyInvolves, so an unrelated story in the same era never shows up. Floating
+// stories and stories missing a year entirely are excluded on both sides: there's no fixed range to
+// compare. Most meaningful once a story is locked (next.md, BD3), but the query itself doesn't
+// check status -- that's left to the caller/UI if ever needed.
+export async function getOverlappingStories(storyId: number): Promise<{
+  code: string; name: string; startYear: number | null; endYear: number | null; yearLabel: string | null
+  sharedCharacters: { code: string; name: string }[]
+}[]> {
+  const [me] = await appDb.select({
+    startYear: schema.stories.startYear, endYear: schema.stories.endYear, floating: schema.stories.floating,
+  }).from(schema.stories).where(eq(schema.stories.id, storyId)).limit(1)
+  if (!me || me.floating || me.startYear == null) return []
+  const myStart = me.startYear
+  const myEnd = me.endYear ?? me.startYear
+
+  const myCharRows = await appDb.select({ entryId: schema.storyInvolves.entryId }).from(schema.storyInvolves)
+    .where(and(eq(schema.storyInvolves.storyId, storyId), eq(schema.storyInvolves.entryCollection, 'characters')))
+  const myCharIds = myCharRows.map(r => r.entryId)
+  if (myCharIds.length === 0) return []
+
+  const others = await appDb.select({
+    id: schema.stories.id, code: schema.stories.code, name: schema.stories.name,
+    startYear: schema.stories.startYear, endYear: schema.stories.endYear, yearLabel: schema.stories.yearLabel,
+    floating: schema.stories.floating,
+  }).from(schema.stories).where(ne(schema.stories.id, storyId))
+
+  const overlapping = others.filter(o =>
+    !o.floating && o.startYear != null && o.startYear <= myEnd && (o.endYear ?? o.startYear) >= myStart
+  )
+  if (overlapping.length === 0) return []
+
+  const otherIds = overlapping.map(o => o.id)
+  const theirCharRows = await appDb.select({
+    storyId: schema.storyInvolves.storyId, entryId: schema.storyInvolves.entryId,
+  }).from(schema.storyInvolves).where(and(
+    inArray(schema.storyInvolves.storyId, otherIds),
+    eq(schema.storyInvolves.entryCollection, 'characters'),
+    inArray(schema.storyInvolves.entryId, myCharIds),
+  ))
+  const sharedByStory = new Map<number, number[]>()
+  for (const r of theirCharRows) {
+    const list = sharedByStory.get(r.storyId) ?? []
+    list.push(r.entryId)
+    sharedByStory.set(r.storyId, list)
+  }
+  if (sharedByStory.size === 0) return []
+
+  const allSharedCharIds = [...new Set([...sharedByStory.values()].flat())]
+  const charRows = await appDb.select({ id: schema.characters.id, code: schema.characters.code, name: schema.characters.name })
+    .from(schema.characters).where(inArray(schema.characters.id, allSharedCharIds))
+  const charById = new Map(charRows.map(c => [c.id, { code: c.code, name: c.name }]))
+
+  return overlapping
+    .filter(o => sharedByStory.has(o.id))
+    .map(o => ({
+      code: o.code, name: o.name, startYear: o.startYear, endYear: o.endYear, yearLabel: o.yearLabel,
+      sharedCharacters: (sharedByStory.get(o.id) ?? [])
+        .map(id => charById.get(id))
+        .filter((c): c is { code: string; name: string } => !!c),
+    }))
 }
 
 // ─── getRelationshipsByCode ───────────────────────────────────────────────────
@@ -925,13 +989,13 @@ export async function resolveCodeLookup(query: string): Promise<{ code: string; 
     const table = collection === 'events' ? null : collection === 'stories' ? null : getWorldTable(collection)
     let result: { code: string; name: string } | null = null
     if (collection === 'events') {
-      const rows = await appDb.select({ code: schema.events.code, name: schema.events.name }).from(schema.events).where(like(schema.events.name, `%${query}%`)).limit(1)
+      const rows = await appDb.select({ code: schema.events.code, name: schema.events.name }).from(schema.events).where(ilike(schema.events.name, `%${query}%`)).limit(1)
       result = rows[0] ?? null
     } else if (collection === 'stories') {
-      const rows = await appDb.select({ code: schema.stories.code, name: schema.stories.name }).from(schema.stories).where(like(schema.stories.name, `%${query}%`)).limit(1)
+      const rows = await appDb.select({ code: schema.stories.code, name: schema.stories.name }).from(schema.stories).where(ilike(schema.stories.name, `%${query}%`)).limit(1)
       result = rows[0] ?? null
     } else if (table) {
-      const rows = await appDb.select({ code: table.code, name: table.name }).from(table as never).where(like(table.name, `%${query}%`)).limit(1)
+      const rows = await appDb.select({ code: table.code, name: table.name }).from(table as never).where(ilike(table.name, `%${query}%`)).limit(1)
       result = (rows[0] as { code: string; name: string }) ?? null
     }
     if (result?.code) return { code: result.code, collection, name: result.name }

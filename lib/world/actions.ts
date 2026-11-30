@@ -37,6 +37,15 @@ const WORLD_TABLE_MAP: Record<string, AnyTable> = {
   relationships: schema.relationships as unknown as AnyTable,
 }
 
+// Mirrors ENTITY_YEAR_FIELD in components/story-builder-canvas.tsx: the one field per collection
+// that decides where that entity's box sits on the Story Builder canvas.
+const CANVAS_YEAR_FIELD: Record<string, string> = {
+  events: 'startYear',
+  stories: 'startYear',
+  items: 'createdYear',
+  locations: 'foundedYear',
+}
+
 function getTable(collection: string) {
   if (collection === 'events') return schema.events as unknown as AnyTable
   if (collection === 'stories') return schema.stories as unknown as AnyTable
@@ -202,8 +211,22 @@ export async function createBeatAction(data: {
   order: number
   startYear?: number | null
   yearLabel?: string | null
+  stage?: string | null
 }): Promise<{ id: number; code?: string; error?: string }> {
   return createEntityAction('beats', data)
+}
+
+// Step BD2: dragging a card between the beats board's columns. Changes only which stage of the
+// story's chosen plot structure the beat sits in -- never startYear/yearLabel (hard rule 3/18, a
+// drag never carries two meanings at once).
+export async function updateBeatStageAction(beatId: number, stage: string | null): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await appDb.update(schema.beats).set({ stage, updatedAt: new Date() }).where(eq(schema.beats.id, beatId))
+    revalidatePath('/stories')
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: String(err) }
+  }
 }
 
 export async function updateBeatInvolvesAction(
@@ -465,6 +488,14 @@ export async function updateFieldAction(
 
     if (collection === 'events' && (field === 'startYear' || field === 'yearLabel')) {
       await checkEventLabelMismatch(id)
+    }
+
+    // Fix 2: a box's horizontal position on the Story Builder canvas is read straight from the
+    // record's own year field (hard rule 18). Editing that field from an entity's own detail page
+    // doesn't touch /story-builder, so without this its canvas card stays put until a manual
+    // refresh re-fetches it.
+    if (CANVAS_YEAR_FIELD[collection] === field) {
+      revalidatePath('/story-builder')
     }
 
     revalidatePath(`/${collection}`)

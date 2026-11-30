@@ -8,19 +8,26 @@ import { PromptsMenu } from "@/components/prompts-menu";
 import { generateProposalsAction, listProposalsForCodeAction } from "@/lib/ai/actions";
 import type { ProposedValue } from "@/lib/ai/types";
 import type { PendingProposal } from "@/lib/ai/proposals";
+import type { SheetSection } from "@/lib/sheets/templates";
+import { InterviewBox } from "@/components/interview-box";
 
 // "Ask AI anywhere" (step S6): one button, scoped to this record, plus the prompts menu button.
-// The same bar is used on every world-entry page and the event page.
+// The same bar is used on every world-entry page and the event page. Step EN5 adds the interview
+// entry point, shown only on a collection with a sheet to interview against.
 export function AiAssistBar({
   collection,
   code,
   docId,
   currentDetails,
+  sheetSections,
+  autoOpenInterview,
 }: {
   collection: string;
   code: string;
   docId: number;
   currentDetails: { label: string; value: string }[];
+  sheetSections?: SheetSection[];
+  autoOpenInterview?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [proposals, setProposals] = useState<PendingProposal[] | null>(null);
@@ -35,6 +42,11 @@ export function AiAssistBar({
     });
   }, [code]);
 
+  async function refreshProposals() {
+    const refreshed = await listProposalsForCodeAction(code);
+    if (refreshed.ok && refreshed.proposals) setProposals(refreshed.proposals);
+  }
+
   const askAi = () =>
     startTransition(async () => {
       const result = await generateProposalsAction(code);
@@ -42,8 +54,7 @@ export function AiAssistBar({
         toast.error(result.error);
         return;
       }
-      const refreshed = await listProposalsForCodeAction(code);
-      if (refreshed.ok && refreshed.proposals) setProposals(refreshed.proposals);
+      await refreshProposals();
       toast.success(result.created ? `${result.created} suggestion(s) added.` : "No suggestions this time.");
     });
 
@@ -60,6 +71,9 @@ export function AiAssistBar({
         <Button type="button" size="sm" variant="outline" onClick={() => setPromptsOpen(true)}>
           Prompts
         </Button>
+        {sheetSections && sheetSections.length > 0 && (
+          <InterviewBox code={code} sections={sheetSections} onProposed={refreshProposals} autoOpen={autoOpenInterview} />
+        )}
       </div>
 
       {proposals && proposals.length > 0 && (

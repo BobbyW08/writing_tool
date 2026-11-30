@@ -11,8 +11,8 @@ import { RELATIONSHIP_TYPES } from "@/lib/relationshipTypes";
 import { EditableField } from "@/components/editable-field";
 import { DetailsEditor } from "@/components/details-editor";
 import { SheetEditor } from "@/components/sheet-editor";
-import { SHEET_TEMPLATES } from "@/lib/sheets/templates";
-import { nonSheetRows, sheetAnswers } from "@/lib/sheets/answers";
+import { getEntitySheet, ARCHETYPE_OPTIONS, ARCHETYPE_FIELD_NAME } from "@/lib/sheets/templates";
+import { nonSheetRows, sheetAnswers, sheetLabels, hiddenSheetKeys, customSheetFields } from "@/lib/sheets/answers";
 import { RelationshipEditor } from "@/components/relationship-editor";
 import { RecordActions } from "@/components/record-actions";
 import { COLLECTION_FIELDS } from "@/lib/world/fields";
@@ -51,6 +51,9 @@ type EntryDoc = {
   gapPrompt?: string | null;
   details?: { label: string; value?: string | null; inInfobox?: boolean | null; id?: string | null }[] | null;
   category?: string | null;
+  role?: string | null;
+  kind?: string | null;
+  itemType?: string | null;
   body?: string | null;
   tagIds?: number[] | null;
   tags?: ResolvedTag[] | null;
@@ -79,8 +82,15 @@ type RelRow = {
   notes?: string | null;
 };
 
-export default async function EntityReadPage({ params }: { params: Promise<{ entityType: string; slug: string }> }) {
+export default async function EntityReadPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ entityType: string; slug: string }>;
+  searchParams?: Promise<{ interview?: string }>;
+}) {
   const { entityType, slug } = await params;
+  const autoOpenInterview = (await searchParams)?.interview === "1";
   const label = WORLD_COLLECTIONS[entityType];
   if (!label) notFound();
 
@@ -108,7 +118,14 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
   const motifEvents = isMotif ? await getMotifEvents(doc.id) : [];
 
   const answers = sheetAnswers(doc.details);
-  const sheet = SHEET_TEMPLATES[entityType] ?? null;
+  // The archetype/kind value lives on a different column per collection (Phase 11, EN1) -- this is
+  // the one that picks which sheet variant renders.
+  const archetypeValue = (ARCHETYPE_FIELD_NAME[entityType] ? (doc as Record<string, unknown>)[ARCHETYPE_FIELD_NAME[entityType]] : null) as string | null;
+  const sheet = getEntitySheet(entityType, archetypeValue);
+  const sheetLabelsMap = sheetLabels(doc.details);
+  const hiddenKeys = hiddenSheetKeys(doc.details);
+  const customFields = customSheetFields(doc.details);
+  const archetypeLabel = ARCHETYPE_OPTIONS[entityType]?.find(o => o.value === archetypeValue)?.label ?? null;
   const allTexts = [doc.summary, doc.gapPrompt, ...(doc.details?.map(d => d.value) ?? [])];
   const codeMap = await buildCodeMap(allTexts);
   const unkTagged = isUnk(doc.tagIds ?? null);
@@ -176,6 +193,17 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
     def,
     value: (doc as Record<string, unknown>)[def.field],
   }));
+  // Quick-facts strip (EN2): the same fixed fields the infobox shows, as a one-line summary at the
+  // top -- minus status and the archetype field, since those already get their own badge.
+  const archetypeFieldName = ARCHETYPE_FIELD_NAME[entityType] ?? null;
+  const quickFacts = fixedFields
+    .filter(({ def, value }) => def.field !== "status" && def.field !== archetypeFieldName && value != null && value !== "")
+    .map(({ def, value }) => ({
+      label: def.label,
+      value: typeof value === "object" && value !== null
+        ? (value as { name?: string }).name ?? String(value)
+        : String(value),
+    }));
   const infoboxDetails = (doc.details ?? [])
     .filter(d => d.inInfobox)
     .map(d => ({ label: d.label, value: d.value ?? "" }));
@@ -214,12 +242,27 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
                   UNK
                 </span>
               )}
+              {archetypeLabel && (
+                <span className="rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                  {archetypeLabel}
+                </span>
+              )}
             </div>
             {code && <p className="font-mono text-xs text-muted-foreground">{code}</p>}
             {Array.isArray(doc.aliases) && doc.aliases.length > 0 && (
               <p className="text-sm text-muted-foreground">
                 Also known as: {(doc.aliases as { alias: string }[]).map(a => a.alias).join(", ")}
               </p>
+            )}
+            {(doc.status || quickFacts.length > 0) && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                {doc.status && <StatusBadge status={doc.status} />}
+                {quickFacts.map(({ label, value }) => (
+                  <span key={label} className="text-xs text-muted-foreground">
+                    <span className="font-semibold">{label}:</span> {value}
+                  </span>
+                ))}
+              </div>
             )}
           </div>
         </div>
@@ -240,6 +283,8 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
                   code={code}
                   docId={doc.id}
                   currentDetails={(doc.details ?? []).map(d => ({ label: d.label, value: d.value ?? "" }))}
+                  sheetSections={sheet?.sections}
+                  autoOpenInterview={autoOpenInterview}
                 />
 
                 {unkTagged && (
@@ -320,6 +365,9 @@ export default async function EntityReadPage({ params }: { params: Promise<{ ent
                       docId={doc.id}
                       sections={sheet.sections}
                       answers={answers}
+                      labels={sheetLabelsMap}
+                      hiddenKeys={hiddenKeys}
+                      customFields={customFields}
                       codeMap={codeMap}
                       openFirst={entityType === "characters"}
                       credit={sheet.credit}

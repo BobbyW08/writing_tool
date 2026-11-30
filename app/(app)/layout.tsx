@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { NameSearch } from "@/components/name-search";
 import { WorldTreeAside } from "@/components/world-tree-aside";
 import { MainNav } from "@/components/main-nav";
+import { CreatePicker } from "@/components/create-picker";
 import { getWorldTreeNodes } from "@/lib/world/queries";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,8 @@ export default async function AppLayout({ children, modal }: { children: React.R
             >
               Story Builder
             </Link>
+
+            <CreatePicker />
 
             <MainNav />
           </nav>

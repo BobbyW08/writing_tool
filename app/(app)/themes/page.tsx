@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { getAllThemesWithInverse, getThemeArcs, getThemeEvents, type ThemeWithInverse } from "@/lib/arcs/queries";
+import { buildCodeMap } from "@/lib/world/queries";
 import { EditableField } from "@/components/editable-field";
 import { RecordActions } from "@/components/record-actions";
 import { ThemePairPicker } from "@/components/theme-pair-picker";
+import { SheetEditor } from "@/components/sheet-editor";
+import { getEntitySheet } from "@/lib/sheets/templates";
+import { sheetAnswers, sheetLabels, hiddenSheetKeys, customSheetFields } from "@/lib/sheets/answers";
 
 const STRAND_OPTIONS = [
   { label: "Development", value: "development" },
@@ -46,6 +50,9 @@ function ThemeStrip({ events }: { events: { id: number; code: string; name: stri
 
 async function ThemeSide({ theme, pairCandidates }: { theme: ThemeWithInverse; pairCandidates: { id: number; code: string; name: string }[] }) {
   const [arcs, events] = await Promise.all([getThemeArcs(theme.id), getThemeEvents(theme.id)]);
+  const sheet = getEntitySheet("themes", null);
+  const answers = sheetAnswers(theme.details);
+  const codeMap = await buildCodeMap(Object.values(answers));
   return (
     <div id={theme.code} className="flex-1 space-y-2 rounded-md border p-4">
       <div className="flex items-center justify-between gap-2">
@@ -96,6 +103,19 @@ async function ThemeSide({ theme, pairCandidates }: { theme: ThemeWithInverse; p
         </div>
       )}
       {arcs.length === 0 && events.length === 0 && <p className="text-xs italic text-muted-foreground">Not linked to anything yet.</p>}
+      {sheet && (
+        <SheetEditor
+          collection="themes"
+          docId={theme.id}
+          sections={sheet.sections}
+          answers={answers}
+          labels={sheetLabels(theme.details)}
+          hiddenKeys={hiddenSheetKeys(theme.details)}
+          customFields={customSheetFields(theme.details)}
+          codeMap={codeMap}
+          credit={sheet.credit}
+        />
+      )}
     </div>
   );
 }

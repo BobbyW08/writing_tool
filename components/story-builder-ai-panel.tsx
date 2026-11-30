@@ -49,8 +49,8 @@ type Tool = "writing" | "facts" | "next" | "ask" | "whatif" | HelperKind | null;
 // Step SB7: the popup's "AI helpers" panel and "AI results" row (plan, "Expanded box (popup)").
 // Review writing and Review facts are the exact UX4 lanes (components/review-workspace.tsx),
 // reused here scoped to this one writing record instead of a whole-story piece picker. What happens
-// next reuses the existing beat-card generator (components/story-beats-lane.tsx's "Suggest next
-// beats"). Ask AI anything was the one "more helper ideas" chip built at step SB7; step B2 added
+// next reuses the existing beat-card generator (components/beats-board.tsx's "Suggest next
+// beats", step BD1). Ask AI anything was the one "more helper ideas" chip built at step SB7; step B2 added
 // the rest (lib/ai/story-helpers.ts): six read-only chips sharing Ask AI anything's plain-answer
 // shape, plus "What if it went wrong", whose proposals become beats like "What happens next" does.
 export function StoryAiPanel({ writingId, storyId, storyCode }: { writingId: number; storyId: number; storyCode: string }) {

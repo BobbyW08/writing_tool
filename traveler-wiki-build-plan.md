@@ -2320,29 +2320,177 @@ once a story is locked, since an idea-stage story's years are usually still prov
 Two tracks, same cadence as SB1-SB8 and AR1-AR8. Bobby approved this breakdown 2026-11-29.
 
 **Track A -- `EN` (entity pages, archetypes, interview mode):**
-- [ ] **EN1.** Archetype/kind select UI wired to `characters.role`/`locations.kind`, picking a
-      template variant in `lib/sheets/templates.ts` (manual entry only, no interview yet).
-- [ ] **EN2.** Page layout redesign: quick-facts strip, archetype badge, icon+hint per question,
-      hide (x) control, inline add-question/add-group/add-attribute.
-- [ ] **EN3.** Template catalog: write every archetype template (characters, locations,
-      cultures/races/languages/events, factions, items, lore).
-- [ ] **EN4.** Narrative-device Lore kinds (Conflict, Stakes & Consequences, Foreshadowing, Trope) +
+- [x] **EN1.** Archetype/kind select UI wired to `characters.role`/`locations.kind`, picking a
+      template variant in `lib/sheets/templates.ts` (manual entry only, no interview yet). Done
+      2026-11-29. Built the full variant mechanism (not just a stub): `getEntitySheet(collection,
+      archetype)` resolves a base sheet plus either (a) 2-4 extra questions merged into one existing
+      section (most archetypes) or (b) a whole extra section prepended (the two Proust
+      Questionnaires; Lore's narrative-device kinds). `characters.role` and `locations.kind` (both
+      previously unused free text/select) now drive it; `items.itemType` converted from free text to
+      select; `factions.kind` and `lore.category` had their option lists checked against live data
+      first (`factions.kind` was all-null, safe to replace; `lore.category` had 101 real rows across
+      10 legacy values -- kept every one of them selectable alongside the new archetype values,
+      "Other" always falls back to the base sheet with nothing lost). Browser-verified: C1 (Sero) set
+      to Protagonist -- Quick Take section appears unconditionally, "Protagonist notes" group (Arc,
+      Agency, cost) merges into Goals and motivations (5 base fields -> 8); L1 (Caldor) set to City --
+      Population and politics section goes from 58 to 61 fields (the 3 City-specific questions).
+      Both persisted after reload. `tsc --noEmit` clean.
+- [x] **EN2.** Page layout redesign: quick-facts strip, archetype badge, icon+hint per question,
+      hide (x) control, inline add-question/add-group/add-attribute. Done 2026-11-29. Archetype
+      badge (pill next to the title) and a quick-facts strip (status badge + the infobox's own
+      fixed fields, minus status and the archetype field themselves, as a one-line row) added to
+      the entry page header. `SheetEditor` rewritten: every question gets a `MessageCircleQuestion`
+      icon next to its label (lucide-react, already a dependency) plus its hint line underneath
+      when one is written; an X next to each question hides it (persisted as a reserved
+      `sheet:__hidden__` details row, decoded by new `hiddenSheetKeys()`/`sheetLabels()` helpers in
+      `lib/sheets/answers.ts`) with an "N hidden questions" toggle to reveal and unhide; "+ Add a
+      question" per section appends a custom question into an "Additional questions" group
+      (persisted as `sheet:__custom__`, decoded by `customSheetFields()`) -- both reserved rows use
+      the existing `sheet:` prefix so `updateDetailsAction`'s "keep every sheet: row as-is" logic
+      preserves them for free, and both are explicitly excluded from `sheetAnswers()`/`sheetLabels()`
+      so neither renders as a question. Add-attribute reuses the existing `DetailsEditor` already on
+      the page (not `EntityFieldsEditor`, which turned out to be unwired and uses
+      a different, flatter data shape -- a scope call, noted here for the same reason). An "Other
+      answers" fold shows any answer under a key the current archetype no longer asks, with its
+      original saved label, so switching archetypes never drops data. Browser-verified: hide/unhide
+      persists across reload on C1; "+ Add a question" on Quick take added "Signature object" and
+      it persisted; answering Protagonist's "Arc" field then switching C1 to Antihero moved that
+      answer into "Other answers" (0/5 for Goals and motivations, down from 0/8) with its label and
+      text intact, and switching back to Protagonist picks it back up. `tsc --noEmit` clean.
+- [x] **EN3.** Template catalog: write every archetype template (characters, locations,
+      cultures/races/languages/events, factions, items, lore). Done 2026-11-29, same pass as EN1
+      (the mechanism and its content were built together -- a resolver with nothing to resolve isn't
+      verifiable). Full catalog: all 10 character archetypes + both Proust Questionnaires (public
+      domain, used as written, hard rule 17's own exception); all 8 location archetypes; new base
+      sheets for Cultures, Species (races), Language (single template each, no picker, matching how
+      characters/locations worked before archetypes existed); new Faction sheet + Government/
+      Business-Institution archetypes; new Item sheet + Armor/Weapon archetypes; new Lore sheet +
+      10 world-building archetypes (Magic, Religion, Technology, Time, Food, Flora, Fauna, Sport,
+      Trade, Transportation) + Historical Event + the 4 narrative-device kinds (Conflict, Stakes &
+      Consequences, Foreshadowing, Trope) as prepended sections, since their shape (two parties in
+      opposition, a planted signal and its payoff) doesn't fit a world-building section. One scope
+      call: the design doc's "Cultures/Races/Languages/Events" naming maps the 4th one, Historical
+      Event, onto Lore (`category`) rather than the timeline `events` table -- Track A's own opening
+      line scopes itself to "Characters, Locations, Cultures, Races, Languages, Lore, Items,
+      Factions" only, Events isn't in it, and `events` already has its own rich structured fields
+      (whatHappened/whyItHappened/whatItCaused/whatWasLearned) serving the same purpose.
+- [x] **EN4.** Narrative-device Lore kinds (Conflict, Stakes & Consequences, Foreshadowing, Trope) +
       Theme's deeper prompts + the `story_themes` migration (shape proposed to Bobby first, per the
-      migrations rule).
-- [ ] **EN5.** Interview mode: new `interview` AiTask, free-write intake, controlled-vocabulary
-      tables (traits/wounds/motivations), follow-up questions for uncovered sections.
-- [ ] **EN6.** "Add new entity" flow wired end to end (archetype picker -> Interview or Manual).
-- [ ] **EN7.** Browser verification across archetypes + interview flow.
-- [ ] **Gate EN:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
+      migrations rule). Done 2026-11-29. The four narrative-device Lore kinds were already built in
+      EN3 (as prepended sections on the Lore sheet, since their shape doesn't fit a world-building
+      section). Added a new single `themes` sheet template ("Going deeper": subtheme, statement of
+      purpose, how it threads through plot/conflict/character/symbol -- Reedsy-shaped prompts, our
+      own wording) wired into `app/(app)/themes/page.tsx`'s `ThemeSide`, the live theme-editing
+      surface (themes have no `[slug]` page of their own). Browser-verified: answered "Subtheme" on
+      one theme, reloaded, it persisted (0 of 6 -> 1 of 6), then cleared it back to test-clean.
+      `story_themes` (story_id, theme_id, stance default 'expresses', unique pair, two indexes --
+      exactly `arc_themes`'s shape) and `beats.stage` (nullable text, no default, for step BD2) added
+      to `db/schema.ts` and generated via `drizzle-kit generate --config=drizzle.app.config.ts` into
+      `db/migrations/0020_fair_romulus.sql` -- generation only, no DB connection and no `migrate` run
+      against `APP_DATABASE_URL`, per the standing migrations rule. **Not yet applied to the live
+      database** -- Bobby applies it by hand, or it runs automatically on the next `vercel-build`
+      deploy. `tsc --noEmit` clean.
+- [x] **EN5.** Interview mode: new `interview` AiTask, free-write intake, controlled-vocabulary
+      tables (traits/wounds/motivations), follow-up questions for uncovered sections. Done
+      2026-11-29. **Correction from Bobby, caught before building the wrong thing:** the
+      controlled-vocabulary tables are NOT part of interview mode -- "the interview mode should be
+      pulling questions from the templates. the draw from curated our-own words should be for the
+      autocomplete functionality" (a separate, not-yet-scoped feature). No vocab_terms table or seed
+      script was built; this was proposed via AskUserQuestion first (per the migrations rule) and
+      Bobby corrected it there, so nothing was generated. What was built: a new `interview` AiTask
+      (`lib/ai/types.ts`, sonnet-class like `writing_review`); `lib/ai/interview.ts`'s
+      `generateInterviewProposals(code, freeWriteText, sections)`, which prompts the model with the
+      free-write plus the record's own resolved sheet questions (section by section, from
+      `getEntitySheet`) and asks it to map answers onto the sheet's own question labels one for one,
+      skip anything not actually in the text, and list which whole sections the free-write never
+      touched -- reuses the existing `detail`/`field` proposal shape and the same `ai_proposals`
+      queue/accept-reject path as every other suggestion (hard rule 1), so no new schema or action
+      beyond `generateInterviewProposalsAction`. New `components/interview-box.tsx`: a free-write
+      box plus, once uncovered sections come back, one small follow-up textarea per uncovered
+      section that feeds a second generation pass. Wired into `AiAssistBar` as a new "Interview me
+      about this" button, shown only when the collection has a sheet. Browser-verified on C1: wrote
+      a free-write mentioning a fear and a motivation, got two proposals back correctly labeled
+      "Fears and phobias" and "Core motivations" (the sheet's own question labels, not invented
+      ones), the uncovered-sections follow-up UI appeared, and accepting a proposal landed it as an
+      ordinary Details row exactly like every other accepted AI suggestion. Both test rows removed
+      after verification. `tsc --noEmit` clean.
+- [x] **EN6.** "Add new entity" flow wired end to end (archetype picker -> Interview or Manual).
+      Done 2026-11-29. New `components/entity-create-flow.tsx` (`EntityCreateFlow`) replaces the
+      direct `NewEntityForm` render on `/[entityType]/new`: step 1 asks for a name and, on the 5
+      collections with an archetype picker, the archetype; step 2 offers "Interview me" (creates
+      the record immediately via the existing `createEntityAction` with just name + archetype, then
+      redirects to its page with `?interview=1`) or "Fill it in myself" (today's full
+      `NewEntityForm`, unchanged, pre-filled with the name/archetype already chosen). The record is
+      real the moment either path finishes step 1+2 -- never gated on any AI step (hard rule 1).
+      Added a shared `ARCHETYPE_FIELD_NAME` map in `lib/sheets/templates.ts` (characters->role,
+      locations/factions->kind, items->itemType, lore->category) and used it to replace the
+      duplicated inline ternaries in `[entityType]/[slug]/page.tsx` as well as feed the new flow.
+      `?interview=1` is read by the entity page and threaded through `AiAssistBar` to
+      `InterviewBox`'s new `autoOpen` prop, so choosing Interview lands straight on an opened
+      free-write box. "Change type" (`MoveEntryButton`, hard rule 6) was left as is -- after a type
+      change the destination page already surfaces the archetype picker and the Interview entry
+      point immediately, so no separate forced step was added there. Browser-verified: created a
+      test character through the Interview path (archetype picker shown, chose Supporting
+      Character, landed on the new record with the archetype badge set and the interview box
+      already open) and a test location through the Manual path (archetype left "decide later",
+      full form appeared with the name pre-filled, created normally). Both test records deleted
+      afterward via the UI's delete confirmation. `tsc --noEmit` clean.
+- [x] **EN7.** Browser verification across archetypes + interview flow. Done 2026-11-29. Full
+      interview-mode pass (free-write -> proposals -> accept -> reject -> follow-up questions) run
+      on two different collections: a character (C1, EN5) and a faction (test record F3, created
+      through the EN6 Interview path, archetype Government). On F3: a free-write about a governing
+      council produced 4 proposals correctly labeled with the Faction sheet's own question wording
+      ("Form of rule", "How decisions get made", "Internal factions or disagreements", "Rivals and
+      enemies"), the uncovered-sections follow-up correctly named the two untouched sections
+      ("Identity and purpose", "Resources and reach"), accepting one landed it as a Details row and
+      tagged the record AI/UNK, and rejecting another removed it from the queue with no record
+      written. Archetype picker and badge spot-checked across three collections during EN6
+      (Character: Protagonist/Antihero/Supporting Character; Location: archetype left "decide
+      later"; Faction: Government) in addition to Items/Lore/Cultures/Races/Languages/Themes
+      already verified individually in EN1-EN4. F3 deleted afterward via the UI. `npm run build`
+      clean (see Gate EN below).
+- [x] **Gate EN:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
+      Confirmed 2026-11-29: `npm run build` ran clean after EN6, and `tsc --noEmit` ran clean after
+      every step EN1-EN7. No relationship column or table changed in this track, so no link-index
+      edges needed adding.
 
 **Track B -- `BD` (the Story page as a board):**
-- [ ] **BD1.** Board layout: one column per `PLOT_TEMPLATES` stage, beats as cards, under the
-      existing `boards` mechanism.
-- [ ] **BD2.** Drag-to-change-stage (stage/order only, never year -- hard rule 3/18).
-- [ ] **BD3.** Story lock badge/button (reusing `stories.status`) + the new overlap-detection query
-      + its badge/panel.
-- [ ] **BD4.** Browser verification.
-- [ ] **Gate BD:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
+- [x] **BD1.** Board layout built at `/stories/[code]/beats` (the existing Story Builder route --
+      "the Story page" in next.md's own BD1 wording turned out to mean the beats/Story Builder
+      page, since that's the one holding `story-beats-lane.tsx`'s data next.md names explicitly, not
+      the separate tabbed `/stories/[code]` overview page): one column per the story's chosen
+      `PLOT_TEMPLATES` stage plus an "Unplaced" column, beats as draggable cards
+      (`components/beats-board.tsx`), reusing the `plotTemplateById`/`PLOT_TEMPLATES` helpers and the
+      same template-choice mechanic `PlotOutline` already uses (writes the same `plot.template` sheet
+      answer). No new board (D) type was added -- next.md's "no new board type" is honored by not
+      introducing a `boards` row at all; the layout is a plain page, same footing as the pre-existing
+      `story-board` (all-stories) board. Opening a card opens the existing `StoryBuilderBoxPopup`
+      (SB6). The old single-lane `components/story-beats-lane.tsx` is now dead code and was deleted.
+- [x] **BD2.** `updateBeatStageAction` (`lib/world/actions.ts`) writes only `beats.stage` on drop,
+      never `startYear`/`yearLabel` (hard rule 3/18). Drag-and-drop built with `@dnd-kit/core`
+      (`useDraggable`/`useDroppable`), the same pattern as `components/story-board-client.tsx`.
+      **Not yet browser-verified against live data** -- see caveat below.
+- [x] **BD3.** No new lock column: the pre-existing `RecordActions` status select (which includes
+      "Locked (canon)") already sits on `/stories/[code]`'s header, and the beats board shows its own
+      small "Locked (canon)" badge when `status === 'locked'`. Added `getOverlappingStories(storyId)`
+      (`lib/world/queries.ts`) -- read-only, no new column: finds every other non-floating story whose
+      year range overlaps this one AND that shares at least one character via `storyInvolves`,
+      returning the matched characters. Surfaced as a small "Also happening around here" panel above
+      the board.
+- [x] **BD4.** Browser verification. Done 2026-11-30, against the live dev server and real
+      `APP_DATABASE_URL` data (see the working log entry for the full trace): per-stage columns plus
+      "Unplaced", drag-and-drop updates only `beats.stage`, the "Locked (canon)" badge, and the
+      "Also happening around here" overlap panel all confirmed working, using a temporary fixture
+      built and torn down through the actual UI.
+- [x] **Gate BD:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
+      All confirmed 2026-11-30, plus a clean `scripts/rebuild-links.ts` dry run.
+
+      **Resolved 2026-11-30:** the migration adding `beats.stage` and `story_themes`
+      (`db/migrations/0020_fair_romulus.sql`, generated back in step EN4) is now applied live on
+      `APP_DATABASE_URL` (`traveler_app` on Neon project `falling-cloud-40173105`) -- confirmed by
+      querying `information_schema.columns`/`__drizzle_migrations` directly, with the tracked row's
+      hash matching the migration file's own sha256 exactly (a clean `drizzle-kit migrate`, no sync
+      gap). Bobby applied it by hand between sessions, per the instruction left for him.
 
 ---
 ## Phase 12: Predictive inline word completion (added 2026-11-29)
@@ -2699,6 +2847,139 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-11-30: BD4/Gate BD, Phase 11 fully closed out
+
+Branch `claude/phase-11`, continuing from the blocked state `next.md` left on 2026-11-29. First
+confirmed (read-only `information_schema`/`__drizzle_migrations` queries against `APP_DATABASE_URL`)
+that migration `0020_fair_romulus.sql` had since been applied live -- `beats.stage` and `story_themes`
+both exist, and the tracking table's row for it (hash `3627078f...`) matches the file's own sha256
+exactly, so the migration went in cleanly via `drizzle-kit migrate` with no sync gap this time (the
+two-row duplicate for migration 0019 is the pre-existing, already-logged 2026-11-29 byproduct, not a
+new one). Bobby must have run `npm run db:migrate` himself since the last session, per the
+instruction left for him.
+
+**Browser verification tooling:** Playwright was not installed anywhere on the machine (not in
+`node_modules`, no global install, no MCP tool) despite the standing instruction to use it over
+Claude-in-Chrome. Asked Bobby; he said to install it. Installed globally (`npm install -g playwright`
++ `npx playwright install chromium`) rather than adding it to the project's own dependencies, since
+it isn't part of the stack table and this was a one-off verification need, not a committed project
+tool.
+
+**BD4, browser-verified end to end** against the real dev server and live `APP_DATABASE_URL` (no
+synthetic/mocked data): on S1 ("Nobody"), chose the "Three acts" plot template and confirmed the
+board rendered one column per stage (Beginning/Middle/End); added a beat via "+ Add beat"; dragged it
+from Beginning to Middle with `@dnd-kit` pointer events and confirmed via a read-only DB query that
+only `beats.stage` changed (`start_year`/`year_label` stayed `null`) -- BD2's hard-rule-3/18 guarantee
+holds live, not just in the code. Used "Suggest next beats" once and picked a card to also confirm the
+"Unplaced" column appears/disappears correctly (it only renders when a beat has no stage). Set S1's
+status to `locked` via the existing `RecordActions` select and confirmed the "Locked (canon)" badge
+appears on the beats board. For BD3's overlap panel, there was no existing data with both an
+overlapping year range and a shared character (checked -- zero rows in `story_involves` project-wide),
+so built a real fixture through the actual UI rather than writing SQL directly (the auto-mode guard
+correctly refused a direct raw-SQL write to `APP_DATABASE_URL` when first attempted, which was the
+right call): on `/story-builder`, dragged S2 ("The Wife He Couldn't Save", years 23-25) and C2
+("Giana") onto the canvas, then dragged Giana onto both the S1 and S2 boxes and confirmed each
+"appears in" merge (rule 19) -- this wrote real `story_involves` rows and `appears_in` relationships
+through `addStoryInvolvesAction`, syncing the link index same as any real use would. Reloaded S1's
+beats board and confirmed "Also happening around here" correctly named S2 and Giana. **Fully cleaned
+up afterward, also through the UI**: removed both `appears_in` relationships from the Connections tab,
+removed both `story_involves` chips via the entry popup's x button, deleted the two test beats,
+removed the S2/Giana boxes from the canvas (position only, not the records), and reverted S1's status
+back to `in_development`. A final read-only pass confirmed the database matches its pre-session state
+exactly (same story statuses, zero beats on S1, empty `story_involves`, no stray relationships beyond
+the one pre-existing `C1 spouse_of C2` row). One state not reverted: S1 now has "Three acts" saved as
+its chosen plot template (`plot.template` sheet answer), since the UI has no "unchoose" control for
+it -- harmless (a real, valid choice Bobby would make anyway) but flagged here for transparency.
+
+Checked off **BD4** and **Gate BD**. `tsc --noEmit`, `npm run build`, and `scripts/rebuild-links.ts`
+dry run (71 links from 372 records, 0 beats, matching the cleaned-up state) all ran clean against the
+live database to close out the session. Bobby asked for a PR for all of Phase 11 at this point --
+opened PR #5 (`https://github.com/BobbyW08/writing_tool/pull/5`), `claude/phase-11` into `master`,
+covering all of EN1-EN7/Gate EN and BD1-BD4/Gate BD. Not merged by this session; that's Bobby's call.
+
+### Session 2026-11-30 (cont'd): three Story Builder/Timeline UX fixes, Sero name-search bug
+
+Same branch, same PR #5. Bobby flagged three UX issues and one data bug from the live Vercel preview.
+
+**Fix 1, year-label overlap at low zoom.** Both the Story Builder canvas ruler (`TimelineRuler` in
+`components/story-builder-canvas.tsx`) and the Master Timeline's year header (`components/timeline-
+view-inner.tsx`) drew one tick/label per calendar year unconditionally, so zooming out packed dozens
+of overlapping labels into a few pixels. Added `lib/year-step.ts` (`pickYearStep`), shared by both:
+picks the smallest "nice" interval (1/2/5/10/20/25/50/100/...) whose labels land at least ~50px apart
+on screen, given the current px-per-year. The canvas ruler now steps its loop by that interval instead
+of 1; the Timeline page passes a dynamic `timeSteps.year` (recomputed from the visible span and canvas
+width) into `react-calendar-timeline` instead of a fixed `year: 1`. Browser-verified live: zooming the
+Story Builder canvas out through several levels showed the ruler step up from every 1 year to every
+10, then every 20, with clean non-overlapping spacing at each level.
+
+**Fix 2, Story Builder box not moving after an edit elsewhere.** Editing a story's `startYear` (or any
+collection's own canvas-position field) from its own detail page saved correctly but didn't move its
+box on `/story-builder` without a manual browser refresh -- `updateFieldAction` (`lib/world/
+actions.ts`) only ever called `revalidatePath` for the edited record's own collection route, never
+`/story-builder`. Added a `CANVAS_YEAR_FIELD` map (mirrors `ENTITY_YEAR_FIELD` in `story-builder-
+canvas.tsx`: events/stories -> `startYear`, items -> `createdYear`, locations -> `foundedYear`) and
+revalidate `/story-builder` too whenever that specific field is the one being saved. Browser-verified
+live: changed S75 ("Sero's Born")'s `startYear` from 0 to 40 on its detail page, then followed the
+sidebar's "Story Builder" link (client-side navigation, no hard reload) and confirmed its box had
+already moved to Year 40 with no manual refresh. Reverted the test edit back to 0 afterward.
+
+**Fix 3, no way to jump across a wide span on the Timeline.** Added "< 100" / "100 >" buttons (re-
+center the current view 100 years back/forward, same zoom) and a "Jump to year..." input + Go button
+(re-centers on a typed year) next to the existing "Reset view" control on `/timeline`, using the
+page's existing `goToRange`/`toMs`/`toYear` helpers so gap-compressed years are handled the same way
+search and era-focus already do. Browser-verified live: clicking "100 >" from a view of Year -81-139
+moved it to exactly Year 19-239; typing "650" and clicking Go centered the view on Year 539-759.
+
+**Bug found mid-session (not one of the three, but flagged live by Bobby and fixed in the same
+commit): "No character found for 'Sero'" in the Story Builder's per-box Characters/Locations/Events/
+Items/Lore linker** (`InvolvesQuestion` in `components/story-builder-box-popup.tsx`), even though Sero
+is C1 and exists. Root cause, confirmed with a direct read-only query against `APP_DATABASE_URL`:
+C1's `name` column is stored as `"SERO"` (all caps), and `resolveCodeLookup`'s name-search fallback
+(`lib/world/queries.ts`) used Postgres' case-sensitive `like()`, so typing "Sero" (or any non-matching
+case) never matched. Switched all three `like()` calls in that fallback (events, stories, every other
+world table) to drizzle-orm's `ilike()`. Confirmed with a direct DB query that `ilike('%Sero%')`
+matches `"SERO"`; browser-verified live by adding "Sero" to S75's Characters list through the same
+popup Bobby had used and confirming it resolved to SERO (C1) instead of erroring, then removed the
+test link.
+
+Also answered two questions Bobby raised about interview mode while this work was in progress (no
+code changes, since neither turned out to be a bug): the "+ Add" link next to each collection header
+in the World Tree sidebar (`components/world-tree.tsx`) goes to `/{collection}/new`, which is
+`EntityCreateFlow`'s "Interview me" entry point -- that's the access path that was missing from the
+preview's own nav. And converting a Story Builder beat/idea into a story (`convertBeatToEntityAction`
+in `lib/world/actions.ts`) calls `createEntityAction` directly and never routes through
+`EntityCreateFlow` at all -- confirmed by reading the action, it was never wired to interview mode, by
+design (it's an in-place canvas conversion, not a navigation flow), not a regression.
+
+`tsc --noEmit` and `npm run build` both clean. Committed together and pushed to `claude/phase-11`,
+updating PR #5 in place.
+
+### Session 2026-11-30 (cont'd again): AI key diagnosis, global "+ Create" entry point
+
+Bobby reported "the anthropic ai key is unavailable" on the Story Builder and character screens on
+the preview deployment. Found the correct Vercel project (`writing_tool`,
+`prj_kNAhxhhzGCWnHoJHTHpu7NrjBJlE`, team `bobby-washburns-projects`) via the Vercel MCP's
+`get_git_deployment_context`, then confirmed with `filter_project_envs` that `ANTHROPIC_API_KEY` was
+set only for Production, not Preview or Development -- exactly what `lib/ai/model.ts`'s
+`ANTHROPIC_API_KEY is not set` throw was catching. Did not touch the env var myself; Bobby said he's
+handling Vercel himself ("im all set with vercel").
+
+Bobby then answered the open interview-mode question from the previous entry with a concrete ask: he
+wants one place that starts by asking what to create (story, character, location, event, etc.) before
+going into that type's existing create flow. Built `components/create-picker.tsx`, a small popover
+("+ Create") listing all ten collections (stories, characters, locations, events, items, lore,
+factions, cultures, races, languages), each linking straight to `/{collection}/new` -- the same route
+the World Tree sidebar's "+ Add" already uses, so it lands on `EntityCreateFlow` unchanged (name/
+archetype step, then "Interview me" vs "Fill it in myself"). Wired it into the global left-nav sidebar
+in `app/(app)/layout.tsx`, right under the "Story Builder" button, so it's reachable from every page,
+not just the World Tree. No changes needed to `EntityCreateFlow` or any create route -- the only new
+surface is the type picker and its links.
+
+`tsc --noEmit` and `npm run build` both clean. Browser-verified live: opened the picker from Home,
+confirmed all ten options render under "What do you want to create?", clicked "Character", and
+confirmed it landed on the existing "New character" form at `/characters/new`. Committed and pushed
+to `claude/phase-11`, updating PR #5 in place.
 
 ### Session 2026-11-29: Gate B close-out, merge to master
 
@@ -3637,6 +3918,7 @@ Errors are logged here when found and again when fixed.
 | 2026-11-27 | Story Builder: the N-shortcut's typing guard only checked `document.activeElement` for an input/textarea/contenteditable, so pressing N while the box popup was open (focus anywhere else in it, e.g. a button) still created a new idea box on the canvas underneath the dimmed popup. | 2026-11-27 | The keydown handler now also bails out while `popupTarget` or `mergeRequest` is set, not only while a text field has focus. `components/story-builder-canvas.tsx`. |
 | 2026-11-27 | Story Builder: live-verifying SB8's keyboard moves (real `APP_DATABASE_URL`) showed every arrow nudge moving a selected box 5px further than the custom step (165px/25px landed in `boards.nodePositions` instead of the intended 160px/20px), compounding on every press. Root cause: React Flow's own built-in arrow-key accessibility nudge (default 5px, on unless `disableKeyboardA11y` is set) was stacking with `nudgeSelected`'s own keydown handler. Confirmed via the library's own "Moved selected node..." a11y live-region announcement firing alongside the app's handler. Left unchecked, the drift would have compounded past a half-year (80px) after ~16 presses in one direction and started landing `startYear` one year off from the number of presses. | 2026-11-27 | Added `disableKeyboardA11y` to the `<ReactFlow>` element. Re-verified live: one `ArrowRight`/`ArrowDown` press now lands exactly +160/+20 in `boards.nodePositions`, with no residual drift. `components/story-builder-canvas.tsx`. |
 | 2026-11-27 | Story Builder: Fit View does not actually fit real, widely-spread data. `minZoom={0.2}` combined with `YEAR_WIDTH = 160` means any two boxes more than ~27 years apart cannot be brought into frame -- Fit View clamps at `minZoom` rather than zooming out further, leaving every box entirely outside the visible canvas (confirmed via each node's `getBoundingClientRect()` falling well outside the canvas wrapper's bounds after clicking Fit View on a 156-year-apart test spread: a character at year 4 and an event at year 160). The resulting broken zoom/pan also persists, since the viewport is saved to `boards.viewport`. The Traveler's story spans centuries, so this is not an edge case. | 2026-11-27 | Asked Bobby: lower `minZoom` rather than remove it. Real `events`/`stories` run roughly year 0 to year 2000, so `minZoom` is now `0.002` (room past that full span). Re-verified live: a 156-year spread (the original failing case) now shows both boxes genuinely on screen after Fit View; a near-maximum ~2000-year spread (year 4 to year 2000) now lands both boxes inside the canvas bounds too, though at that extreme each box is sub-pixel (the inherent cost of fitting a multi-century spread into one view, not a further bug -- the user zooms into a cluster manually from there). `components/story-builder-canvas.tsx`. |
+| 2026-11-30 | Story Builder box popup (Characters/Locations/Events/Items/Lore linker, `InvolvesQuestion` in `components/story-builder-box-popup.tsx`): typing "Sero" to link C1 reported "No character found for 'Sero'" even though Sero is C1 and exists. Root cause, confirmed with a direct read-only query against `APP_DATABASE_URL`: C1's `name` column is stored as `"SERO"` (all caps), and `resolveCodeLookup`'s name-search fallback (`lib/world/queries.ts`) used Postgres' case-sensitive `like()`, which never matches different-case input against an all-caps (or any differently-cased) stored name. Flagged live by Bobby. | 2026-11-30 | Switched all three `like()` calls in that fallback (events, stories, every other world table) to drizzle-orm's `ilike()`. Confirmed with a direct DB query that `ilike('%Sero%')` matches `"SERO"`; re-verified live by adding "Sero" to a story's Characters list through the same popup and confirming it resolved to SERO (C1). |
 
 ## Explicitly out of scope
 
