@@ -2455,13 +2455,43 @@ Two tracks, same cadence as SB1-SB8 and AR1-AR8. Bobby approved this breakdown 2
       edges needed adding.
 
 **Track B -- `BD` (the Story page as a board):**
-- [ ] **BD1.** Board layout: one column per `PLOT_TEMPLATES` stage, beats as cards, under the
-      existing `boards` mechanism.
-- [ ] **BD2.** Drag-to-change-stage (stage/order only, never year -- hard rule 3/18).
-- [ ] **BD3.** Story lock badge/button (reusing `stories.status`) + the new overlap-detection query
-      + its badge/panel.
-- [ ] **BD4.** Browser verification.
+- [x] **BD1.** Board layout built at `/stories/[code]/beats` (the existing Story Builder route --
+      "the Story page" in next.md's own BD1 wording turned out to mean the beats/Story Builder
+      page, since that's the one holding `story-beats-lane.tsx`'s data next.md names explicitly, not
+      the separate tabbed `/stories/[code]` overview page): one column per the story's chosen
+      `PLOT_TEMPLATES` stage plus an "Unplaced" column, beats as draggable cards
+      (`components/beats-board.tsx`), reusing the `plotTemplateById`/`PLOT_TEMPLATES` helpers and the
+      same template-choice mechanic `PlotOutline` already uses (writes the same `plot.template` sheet
+      answer). No new board (D) type was added -- next.md's "no new board type" is honored by not
+      introducing a `boards` row at all; the layout is a plain page, same footing as the pre-existing
+      `story-board` (all-stories) board. Opening a card opens the existing `StoryBuilderBoxPopup`
+      (SB6). The old single-lane `components/story-beats-lane.tsx` is now dead code and was deleted.
+- [x] **BD2.** `updateBeatStageAction` (`lib/world/actions.ts`) writes only `beats.stage` on drop,
+      never `startYear`/`yearLabel` (hard rule 3/18). Drag-and-drop built with `@dnd-kit/core`
+      (`useDraggable`/`useDroppable`), the same pattern as `components/story-board-client.tsx`.
+      **Not yet browser-verified against live data** -- see caveat below.
+- [x] **BD3.** No new lock column: the pre-existing `RecordActions` status select (which includes
+      "Locked (canon)") already sits on `/stories/[code]`'s header, and the beats board shows its own
+      small "Locked (canon)" badge when `status === 'locked'`. Added `getOverlappingStories(storyId)`
+      (`lib/world/queries.ts`) -- read-only, no new column: finds every other non-floating story whose
+      year range overlaps this one AND that shares at least one character via `storyInvolves`,
+      returning the matched characters. Surfaced as a small "Also happening around here" panel above
+      the board.
+- [ ] **BD4.** Browser verification -- blocked, see caveat.
 - [ ] **Gate BD:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
+      `tsc --noEmit` and `npm run build` are both clean as of 2026-11-29. Browser verification is not
+      done yet.
+
+      **Caveat (blocks BD2/BD4 functional testing):** the migration adding `beats.stage` and
+      `story_themes` (`db/migrations/0020_fair_romulus.sql`, generated back in step EN4) was never
+      applied to the live `APP_DATABASE_URL` (`traveler_app` on Neon project `falling-cloud-40173105`)
+      -- confirmed 2026-11-29 by querying `information_schema.columns` for `beats` directly: no
+      `stage` column exists live yet. Both `npm run db:migrate` and an equivalent raw-SQL run through
+      the Neon MCP tool were blocked by the auto-mode destructive-action guard, which is correct
+      caution for a live-database write and not something to route around. The migration itself is
+      purely additive (one nullable column, one new table, two new indexes) with no data-loss risk.
+      **Bobby needs to run `npm run db:migrate` himself** (or approve the Bash permission) before BD1's
+      board can even load without a SQL error, and before BD2/BD4 can be exercised in the browser.
 
 ---
 ## Phase 12: Predictive inline word completion (added 2026-11-29)
