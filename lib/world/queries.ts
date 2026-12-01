@@ -967,6 +967,8 @@ export async function getWorldTreeNodes() {
     }
   }
 
+  // Creation order within each collection (C1, C2, C3...), not DB scan order.
+  nodes.sort((a, b) => a.id - b.id)
   return nodes
 }
 

@@ -22,7 +22,9 @@ export default async function AppLayout({ children, modal }: { children: React.R
     <html lang="en">
       <body>
         <div className="flex min-h-screen">
-          {/* Nav panel */}
+          {/* One left sidebar: logo, search, Story Builder, main nav, then the World Tree
+              below it (step: move the World Tree under the main menu, 2026-12-01). The tree is
+              hidden on the Story Builder canvas -- see world-tree-aside.tsx. */}
           <nav className="flex w-56 shrink-0 flex-col gap-3 overflow-y-auto border-r bg-background px-2 py-3">
             <Link href="/" className="px-1 text-sm font-semibold tracking-wide">
               The Traveler
@@ -42,10 +44,9 @@ export default async function AppLayout({ children, modal }: { children: React.R
             <CreatePicker />
 
             <MainNav />
-          </nav>
 
-          {/* World tree panel -- hidden on the Story Builder flow, see world-tree-aside.tsx */}
-          <WorldTreeAside nodes={treeNodes} />
+            <WorldTreeAside nodes={treeNodes} />
+          </nav>
 
           {/* Main canvas */}
           <main className="min-w-0 flex-1 overflow-y-auto p-6">{children}</main>
