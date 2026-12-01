@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { updateFieldAction } from '@/lib/world/actions'
 import { ENTRY_DRAG_TYPE, type EntryDragPayload } from '@/lib/studio/drag'
 
@@ -43,6 +44,8 @@ const COLLECTION_PREFIXES: Record<string, string> = {
   factions: 'F', races: 'R', languages: 'G', lore: 'K', events: 'E', stories: 'S',
 }
 
+const COLLAPSE_STORAGE_KEY = 'world-tree-collapsed'
+
 function nodeHref(node: TreeNode) {
   if (node.collection === 'events') return `/events/${node.code}`
   if (node.collection === 'stories') return `/stories/${node.code}`
@@ -63,6 +66,31 @@ function buildTree(nodes: TreeNode[]): Map<number | null, TreeNode[]> {
     map.get(parent)!.push(n)
   }
   return map
+}
+
+// A section header with its own expand/collapse toggle (Characters, a story, a culture...).
+function SectionHeader({
+  expanded,
+  onToggle,
+  children,
+}: {
+  expanded: boolean
+  onToggle: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex items-center gap-1 px-1">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+        aria-label={expanded ? 'Collapse' : 'Expand'}
+      >
+        {expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+      </button>
+      {children}
+    </div>
+  )
 }
 
 function TreeNodeRow({
@@ -171,15 +199,35 @@ export function WorldTree({ nodes }: WorldTreeProps) {
   const dragIdRef = useRef<number | null>(null)
   const [dragOver, setDragOver] = useState<number | null>(null)
   const [dragError, setDragError] = useState('')
+  // Per-section expand/collapse, keyed "<mode>:<collection or code>". Missing from the map
+  // means expanded -- so every section starts open the first time it's seen.
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const router = useRouter()
 
-  // Persist mode to localStorage
+  // Persist mode and collapse state to localStorage
   useEffect(() => {
     try { setMode((localStorage.getItem('world-tree-mode') as Mode) ?? 'type') } catch {}
+    try {
+      const raw = localStorage.getItem(COLLAPSE_STORAGE_KEY)
+      if (raw) setCollapsed(JSON.parse(raw))
+    } catch {}
   }, [])
   function setModeAndSave(m: Mode) {
     setMode(m)
     try { localStorage.setItem('world-tree-mode', m) } catch {}
+  }
+  function toggleSection(key: string) {
+    setCollapsed(prev => {
+      const next = { ...prev, [key]: !(prev[key] ?? false) }
+      try { localStorage.setItem(COLLAPSE_STORAGE_KEY, JSON.stringify(next)) } catch {}
+      return next
+    })
+  }
+  // While filtering, every matching section stays open regardless of its saved state, so
+  // search always finds what it matches.
+  function isExpanded(key: string) {
+    if (filter) return true
+    return !(collapsed[key] ?? false)
   }
 
   const worldNodes = nodes.filter(n => !['events', 'stories'].includes(n.collection))
@@ -237,7 +285,8 @@ export function WorldTree({ nodes }: WorldTreeProps) {
     setDragId(null)
   }
 
-  // Group by collection for "by type" mode
+  // Group by collection for "by type" mode. `nodes` arrives sorted by creation order (id)
+  // from getWorldTreeNodes, so each group's own order (C1, C2, C3...) falls out for free.
   const byCollection = new Map<string, TreeNode[]>()
   for (const n of worldNodes) {
     if (!byCollection.has(n.collection)) byCollection.set(n.collection, [])
@@ -289,36 +338,41 @@ export function WorldTree({ nodes }: WorldTreeProps) {
               const tree = buildTree(colNodes.filter(n => !filter || matches(n, filter)))
               const roots = tree.get(null) ?? []
               if (filter && roots.length === 0 && !colNodes.some(n => matches(n, filter))) return null
+              const key = `type:${col}`
+              const expanded = isExpanded(key)
               return (
                 <div key={col}>
-                  <div className="flex items-center justify-between px-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <SectionHeader expanded={expanded} onToggle={() => toggleSection(key)}>
+                    <span className="flex-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                       {COLLECTION_LABELS[col]}
                     </span>
                     <Link
                       href={`/${col}/new`}
                       className="text-[10px] text-muted-foreground hover:text-foreground"
+                      onClick={(e) => e.stopPropagation()}
                     >
                       + Add
                     </Link>
-                  </div>
-                  {filter ? (
-                    colNodes.filter(n => matches(n, filter)).map(n => (
-                      <TreeNodeRow key={n.id} node={n} depth={0} dragOver={false}
-                        onDragStart={handleDragStart} onDragOver={handleDragOver} onDrop={handleDrop} />
-                    ))
-                  ) : (
-                    <RenderSubtree
-                      parentId={null}
-                      tree={buildTree(colNodes)}
-                      depth={0}
-                      filter={filter}
-                      dragOver={dragOver}
-                      dragId={dragId}
-                      onDragStart={handleDragStart}
-                      onDragOver={handleDragOver}
-                      onDrop={handleDrop}
-                    />
+                  </SectionHeader>
+                  {expanded && (
+                    filter ? (
+                      colNodes.filter(n => matches(n, filter)).map(n => (
+                        <TreeNodeRow key={n.id} node={n} depth={0} dragOver={false}
+                          onDragStart={handleDragStart} onDragOver={handleDragOver} onDrop={handleDrop} />
+                      ))
+                    ) : (
+                      <RenderSubtree
+                        parentId={null}
+                        tree={buildTree(colNodes)}
+                        depth={0}
+                        filter={filter}
+                        dragOver={dragOver}
+                        dragId={dragId}
+                        onDragStart={handleDragStart}
+                        onDragOver={handleDragOver}
+                        onDrop={handleDrop}
+                      />
+                    )
                   )}
                 </div>
               )
@@ -331,23 +385,27 @@ export function WorldTree({ nodes }: WorldTreeProps) {
             <p className="px-2 text-xs text-muted-foreground italic">No stories yet.</p>
           ) : (
             <div className="space-y-1">
-              {nodes.filter(n => n.collection === 'stories' && (!filter || matches(n, filter))).map(s => (
-                <div key={s.id}>
-                  <div className="flex items-center gap-1 px-1">
-                    <span className="font-mono text-[10px] text-muted-foreground">{s.code}</span>
-                    <Link href={`/stories/${s.code}`} className="text-sm hover:underline">{s.name}</Link>
+              {nodes.filter(n => n.collection === 'stories' && (!filter || matches(n, filter))).map(s => {
+                const key = `story:${s.code}`
+                const expanded = isExpanded(key)
+                return (
+                  <div key={s.id}>
+                    <SectionHeader expanded={expanded} onToggle={() => toggleSection(key)}>
+                      <span className="font-mono text-[10px] text-muted-foreground">{s.code}</span>
+                      <Link href={`/stories/${s.code}`} className="text-sm hover:underline" onClick={(e) => e.stopPropagation()}>{s.name}</Link>
+                    </SectionHeader>
+                    {expanded && worldNodes
+                      .filter(n => n.storyCode === s.code && (!filter || matches(n, filter)))
+                      .map(n => (
+                        <div key={n.id} className="pl-4">
+                          <TreeNodeRow node={n} depth={0} dragOver={false}
+                            onDragStart={handleDragStart} onDragOver={handleDragOver} onDrop={handleDrop} />
+                        </div>
+                      ))
+                    }
                   </div>
-                  {worldNodes
-                    .filter(n => n.storyCode === s.code && (!filter || matches(n, filter)))
-                    .map(n => (
-                      <div key={n.id} className="pl-4">
-                        <TreeNodeRow node={n} depth={0} dragOver={false}
-                          onDragStart={handleDragStart} onDragOver={handleDragOver} onDrop={handleDrop} />
-                      </div>
-                    ))
-                  }
-                </div>
-              ))}
+                )
+              })}
             </div>
           )
         )}
@@ -357,23 +415,27 @@ export function WorldTree({ nodes }: WorldTreeProps) {
             <p className="px-2 text-xs text-muted-foreground italic">No cultures yet.</p>
           ) : (
             <div className="space-y-1">
-              {worldNodes.filter(n => n.collection === 'cultures' && (!filter || matches(n, filter))).map(culture => (
-                <div key={culture.id}>
-                  <div className="flex items-center gap-1 px-1">
-                    <span className="font-mono text-[10px] text-muted-foreground">{culture.code}</span>
-                    <Link href={`/cultures/${culture.code}`} className="text-sm font-semibold hover:underline">{culture.name}</Link>
+              {worldNodes.filter(n => n.collection === 'cultures' && (!filter || matches(n, filter))).map(culture => {
+                const key = `culture:${culture.code}`
+                const expanded = isExpanded(key)
+                return (
+                  <div key={culture.id}>
+                    <SectionHeader expanded={expanded} onToggle={() => toggleSection(key)}>
+                      <span className="font-mono text-[10px] text-muted-foreground">{culture.code}</span>
+                      <Link href={`/cultures/${culture.code}`} className="text-sm font-semibold hover:underline" onClick={(e) => e.stopPropagation()}>{culture.name}</Link>
+                    </SectionHeader>
+                    {expanded && worldNodes
+                      .filter(n => n.cultureCode === culture.code && n.collection !== 'cultures' && (!filter || matches(n, filter)))
+                      .map(n => (
+                        <div key={n.id} className="pl-4">
+                          <TreeNodeRow node={n} depth={0} dragOver={false}
+                            onDragStart={handleDragStart} onDragOver={handleDragOver} onDrop={handleDrop} />
+                        </div>
+                      ))
+                    }
                   </div>
-                  {worldNodes
-                    .filter(n => n.cultureCode === culture.code && n.collection !== 'cultures' && (!filter || matches(n, filter)))
-                    .map(n => (
-                      <div key={n.id} className="pl-4">
-                        <TreeNodeRow node={n} depth={0} dragOver={false}
-                          onDragStart={handleDragStart} onDragOver={handleDragOver} onDrop={handleDrop} />
-                      </div>
-                    ))
-                  }
-                </div>
-              ))}
+                )
+              })}
             </div>
           )
         )}
