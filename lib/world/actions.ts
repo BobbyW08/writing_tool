@@ -673,9 +673,15 @@ export async function deleteEntityAction(
       await appDb.delete(schema.eventArcs).where(eq(schema.eventArcs.arcId, id))
       await appDb.delete(schema.arcThemes).where(eq(schema.arcThemes.arcId, id))
       await appDb.update(schema.arcs).set({ parentId: null }).where(eq(schema.arcs.parentId, id))
+    } else if (collection === 'stories') {
+      // Step EN4. storyInvolves/storyDramatizes/beats are not cleaned up here -- a pre-existing
+      // gap (neither has a DB-level cascade), found while adding this branch but out of scope for
+      // the story_themes fix; flagged in the error log, not fixed.
+      await appDb.delete(schema.storyThemes).where(eq(schema.storyThemes.storyId, id))
     } else if (collection === 'themes') {
       await appDb.delete(schema.arcThemes).where(eq(schema.arcThemes.themeId, id))
       await appDb.delete(schema.eventThemes).where(eq(schema.eventThemes.themeId, id))
+      await appDb.delete(schema.storyThemes).where(eq(schema.storyThemes.themeId, id))
       await appDb.update(schema.themes).set({ inverseThemeId: null }).where(eq(schema.themes.inverseThemeId, id))
     } else if (collection === 'maps') {
       const pins = await appDb.select({ id: schema.mapPins.id, code: schema.mapPins.code })
