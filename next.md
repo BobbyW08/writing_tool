@@ -7,18 +7,14 @@ file with the instructions for whatever comes after. The repo keeps exactly thre
 
 ## Where things stand
 
-As of 2026-12-07, `master` is fully reconciled: Phases 0-12 (including Phase 11's PR #5, PR #6's
-left-sidebar reorg, PR #3's AI-provider pin, and Phase 12's predictive word completion) are all
-merged, via PR #7 (`https://github.com/BobbyW08/writing_tool/pull/7`, merged 2026-12-07). `tsc
---noEmit`, `npm run build`, `npm run test:predict-index`, and a `scripts/rebuild-links.ts --dry-run`
-are all clean. All now-merged branches (`claude/phase-11`, `claude/phase-12`, `integration-staging`)
-are deleted locally; the remote copies (plus `claude/fix-ai-direct-anthropic` and
-`claude/left-sidebar-tree`) are still on GitHub, cleanup left to Bobby.
-
-**PR #8, the `story_themes` fix below, is open but not yet merged** (`https://github.com/BobbyW08/
-writing_tool/pull/8`) -- the auto-mode guard blocked `gh pr merge 8` the same way it blocked the
-first `gh pr merge 3`/`7` attempts, and this time it wasn't retried through since the session moved
-on to the Playwright pass per Bobby's own ordering. Needs Bobby's merge.
+As of 2026-12-07, `master` is fully reconciled and up to date: Phases 0-12 (Phase 11's PR #5, PR #6's
+left-sidebar reorg, PR #3's AI-provider pin, Phase 12's predictive word completion, all merged via
+PR #7) plus the `story_themes` fix below (PR #8, both merged 2026-12-07). `tsc --noEmit`, `npm run
+build`, `npm run test:predict-index`, and a `scripts/rebuild-links.ts --dry-run` are all clean on
+`master`. Local `master` is fast-forwarded to match; `claude/phase-11`, `claude/phase-12`,
+`integration-staging`, and `fix-story-themes` are deleted locally. The remote copies of the first
+three (plus `claude/fix-ai-direct-anthropic` and `claude/left-sidebar-tree`) are still on GitHub,
+cleanup left to Bobby.
 
 **Resolved this session: the `story_themes` gap.** EN4 (Phase 11) had added the `story_themes`
 table/migration but no action, query, UI, or link-index sync. Built to mirror `arc_themes`/
@@ -50,22 +46,46 @@ table/migration but no action, query, UI, or link-index sync. Built to mirror `a
   not fixed here.
 - `tsc --noEmit`, `npm run build`, and `scripts/rebuild-links.ts --dry-run` all clean throughout.
 
+**Done this session: full-site Playwright pass.** Two scripted passes (not committed, deleted after
+running) against the real dev server and live `APP_DATABASE_URL`, logged in:
+- **Route sweep** -- every route under `app/(app)/` with a real record code where one exists (both
+  list and detail pages for all eight world collections, events, stories (plus `/beats`), arcs
+  (plus `/coverage`), themes, timeline, node map, story board, story builder (plus `/pick` and
+  `/review`), maps, chronicles, boards, tables, compilations, snippets, the writing studio, gaps,
+  link health, continuity, review, search, AI inbox, and every collection's `/new` form) plus
+  console/page-error capture. **57/57 OK** -- no 404s, no 500s, no client-side exceptions, no
+  console errors anywhere.
+- **Interactive pass** on the trickier stateful features: the Story page's four tabs (Overview/
+  Connections/Timeline/Writing) switch correctly; the Writing Studio's Lexical editor loads and
+  Phase 12's predictive ghost-text completion fires correctly at the document frontier (typed "Ser"
+  at the end of a real document, got back ghost text "o", completing "Sero" -- a real entity in the
+  corpus, matched by `lib/studio/predict-index.ts`'s unigram/bigram index, not by special-casing
+  entity names); `/search` returns real matches; clicking a World Tree entry navigates correctly;
+  `/node-map`'s React Flow canvas renders. **No bugs found** -- two of my own test's checks initially
+  misread as failures and were run back down to confirms, not bugs (see below).
+- **Two false alarms, run down and confirmed not bugs:** (1) the ghost-text check first failed
+  because the test pressed `End` (end of line) instead of `Ctrl+End` (end of document) before
+  typing -- the feature only predicts at the absolute document frontier (`editor.tsx`'s
+  `refreshGhost`, "only at the frontier"), which is correct, deliberate behavior, not a bug; fixed
+  the test's cursor placement and it passed. (2) `/story-builder/S76` didn't render a canvas because
+  that specific story doesn't have one built yet -- the route is a per-story decision page
+  ("Write it myself" / "Use the Story Builder" / "Review what I have so far"), and its own copy
+  says plainly "the canvas is not built yet" for a story without one, routing to `/stories/[code]/
+  beats` instead. Working as designed; just not the right story to test the canvas itself against
+  (no story in the current data happens to have a built Story Builder canvas to click into).
+- Confirmed separately in the `story_themes` work above: live-verified add/persist/reverse-lookup/
+  remove on `/stories/[code]` and `/themes`.
+
+**Not covered in this pass** (empty in the current data, so nothing to click through): map pins
+(`/pins/[code]`, 0 `map-pins` rows), a real chronicle, a real table, a continuity flag -- the list
+pages for all of these render fine with an empty state, but no detail page could be exercised with
+real data. Also not covered: drag-and-drop on any canvas, the AI proposal accept/reject flow in
+`/ai-inbox` (no pending proposals existed to act on), and compilation reordering.
+
 ## Do this next
 
-**In progress / do next: full-site Playwright pass + report**, per Bobby's instruction this session.
-Go through every route in `app/(app)/` (see `traveler-wiki-build-plan.md`'s "Active routes" list in
-the Working log's "Data layer files" section, and the nav in `app/(app)/layout.tsx`, for the full
-list) with Playwright against the real dev server and live `APP_DATABASE_URL`, logged in, covering at
-minimum: Home, World Tree sidebar + every collection's list and at least one entry page per
-collection (including an archetype-templated one from Phase 11), the Writing Studio (`/write`,
-including Phase 12's predictive completion), Timeline, Story Builder canvas, the Story page (Overview/
-Connections/Timeline/Writing tabs, including the new Themes picker), Themes, Arcs, Node map,
-Relationship view, Maps, Chronicles, Boards, Tables, Gaps, Continuity inbox, Link health, Search, and
-the login/logout flow. Report findings back to Bobby directly (do not write a new standalone report
-file -- this is not one of the three kept docs); log any real bug found in the error log the same
-session it's found, fix it if small and clearly in scope, and flag anything larger for Bobby's call
-rather than fixing unprompted. Clean up any test data created during the pass, the same as every
-other browser-verification session in this project's history has.
+Nothing queued. Ask Bobby what's next -- nothing past Phase 12 (and this session's `story_themes`
+fix) is approved to start. Do not pick the next build-order item on your own initiative.
 
 ## Do not
 

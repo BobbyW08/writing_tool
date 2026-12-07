@@ -2930,7 +2930,7 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
 
-### Session 2026-12-07: PR #7 merged to master, story_themes gap fixed
+### Session 2026-12-07: PR #7 merged, story_themes gap fixed, full-site Playwright pass
 
 Resumed from the 2026-12-06 integration session. The earlier direct `gh pr merge 3` attempt had been
 blocked by the auto-mode destructive-action guard; after building the full integration branch and
@@ -2976,6 +2976,40 @@ confirming the "None yet." fallback text shows) that the removal itself worked c
 test-script false negative, not a product bug. A `scripts/rebuild-links.ts --dry-run` immediately
 before and after the whole test matched exactly (81 links, 384 records both times), confirming no
 stray state was left behind. `tsc --noEmit` and `npm run build` both clean throughout.
+
+Opened PR #8 for the `story_themes` fix. `gh pr merge 8` was blocked once by the auto-mode
+destructive-action guard (same as the earlier `gh pr merge 3`/`7` attempts); Bobby then asked for it
+directly mid-session and the merge went through. Pulled local `master` fast-forward, deleted the
+local `fix-story-themes` branch.
+
+**Full-site Playwright pass, per Bobby's third instruction this session.** Two scripted passes
+against the real dev server and live `APP_DATABASE_URL` (neither script committed, both deleted
+after running):
+- A route sweep of every page under `app/(app)/` -- both list and detail views (with a real record
+  code where one exists) for all eight world collections, events, stories (+ `/beats`), arcs
+  (+ `/coverage`), themes, timeline, node map, story board, story builder (+ `/pick`, `/review`),
+  maps, chronicles, boards, tables, compilations, snippets, the writing studio, gaps, link health,
+  continuity, review, search, the AI inbox, and every collection's `/new` form -- with console/
+  page-error capture. 57/57 OK: no 404s, no 500s, no client-side exceptions, no console errors.
+- An interactive pass on stateful features: the Story page's four tabs switch correctly; the
+  Writing Studio's Lexical editor loads and Phase 12's predictive ghost-text fires correctly at the
+  document frontier; `/search` returns real matches; a World Tree entry link navigates correctly;
+  `/node-map`'s React Flow canvas renders.
+- Two of the interactive checks first read as failures and were both run down to confirmed non-bugs:
+  (1) ghost-text didn't fire because the test pressed `End` (end of line) instead of `Ctrl+End` (end
+  of document) before typing -- `editor.tsx`'s `refreshGhost` only predicts "at the frontier"
+  (the very end of the whole document) by design; corrected the test's cursor placement and it
+  passed, completing "Ser" to "Sero" exactly as expected. (2) `/story-builder/S76` showed a decision
+  page ("Write it myself" / "Use the Story Builder" / "Review what I have so far") instead of a
+  canvas -- its own copy says "the canvas is not built yet" for a story without one, which is
+  correct behavior for that specific story; no story in the current data has a built canvas to
+  test the render against directly, so this remains unverified by this pass (not a known bug,
+  just not exercised).
+- Not covered, since the current data has none to click through: map pins, a real chronicle, a
+  real table, a continuity flag (all render a correct empty state on their list page); also not
+  covered: canvas drag-and-drop, the AI-proposal accept/reject flow (no pending proposals existed),
+  compilation reordering.
+- **No real bugs found anywhere in this pass.**
 
 ### Session 2026-12-06: integration -- Phase 12, PR #3, PR #6 and Phase 11 all reconciled onto master
 
