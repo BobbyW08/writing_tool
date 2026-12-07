@@ -1,4 +1,4 @@
-import { anthropic } from "@ai-sdk/anthropic";
+import { anthropic, checkAnthropicKey } from "@/lib/ai/provider";
 import { generateText, Output } from "ai";
 import type { z } from "zod";
 import { compareSchema, detectSchema, type CompareResult, type DetectResult, type EntityForCheck, type SnippetForCheck } from "./types";
@@ -63,6 +63,7 @@ function formatSnippet(s: SnippetForCheck): string {
 }
 
 async function ask<S extends z.ZodType>(system: string, prompt: string, schema: S): Promise<z.infer<S>> {
+  checkAnthropicKey();
   const { output } = await generateText({
     model: anthropic(MODEL),
     system,

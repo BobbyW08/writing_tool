@@ -13,13 +13,18 @@ import {
   $createRangeSelection,
   $createTextNode,
   $flushSyncAfterUpdate,
+  $getNodeByKey,
   $getRoot,
   $getSelection,
   $isElementNode,
   $isRangeSelection,
   $isTextNode,
   $setSelection,
+  COMMAND_PRIORITY_LOW,
+  KEY_SPACE_COMMAND,
+  KEY_TAB_COMMAND,
   type LexicalNode,
+  type NodeKey,
   type RangeSelection,
   TextNode,
 } from 'lexical'
@@ -40,10 +45,13 @@ import { CodeNode } from '@lexical/code-core'
 import { LinkNode } from '@lexical/link'
 import { saveWriting } from '@/lib/studio/actions'
 import { listLinkableNames, type NameEntry } from '@/lib/studio/name-actions'
-import { buildIndex, findMatches, suggestForAt, suggestForTyping, type NameIndex, type Suggestion } from '@/lib/studio/name-index'
+import { buildIndex, findMatches, suggestForAt, suggestForTyping, wordUnderCaret, lastWordBeforeCaret, type NameIndex, type Suggestion } from '@/lib/studio/name-index'
 import { ENTRY_DRAG_TYPE, type EntryDragPayload } from '@/lib/studio/drag'
 import { snapToWordBoundary, nearerSide, needsSpace } from '@/lib/studio/drop-position'
 import { MentionNode, $createMentionNode, proseTransformers, SHORTCUT_TRANSFORMERS, COLLECTION_LABEL, type CodeMap } from '@/lib/studio/mention-node'
+import { GhostTextNode, $createGhostTextNode, $isGhostTextNode } from '@/lib/studio/ghost-node'
+import { buildPredictIndexAction } from '@/lib/studio/predict-actions'
+import { buildPredictIndex, foldInWord, predictCompletion, predictNextWord, type PredictIndex } from '@/lib/studio/predict-index'
 import { type WritingRecord } from '@/lib/studio/queries'
 import { recheckWritingAction } from '@/lib/continuity/actions'
 import { SnippetCheckStatus, type CheckSummary } from '@/components/snippet-check-status'
@@ -135,6 +143,160 @@ function NameLinkPlugin({ index }: { index: NameIndex | null }) {
       }
     />
   )
+}
+
+// ─── Predictive inline word completion (Phase 12) ────────────────────────────
+// Ghost text inline after the caret, built only from Bobby's own corpus (lib/studio/predict-index.ts)
+// -- never an LLM call, never auto-inserted (hard rule 1). Tab or space commits it; any other
+// keystroke replaces or clears it, never mutates it in place.
+
+// Tags every update that only shows/hides/replaces the ghost node, so the recompute listener below
+// can tell its own cosmetic updates apart from Bobby's real edits and not recurse on itself.
+const GHOST_UPDATE_TAG = 'predict-ghost'
+
+function PredictPlugin({ nameIndex }: { nameIndex: NameIndex | null }) {
+  const [editor] = useLexicalComposerContext()
+  const predictIndexRef = useRef<PredictIndex | null>(null)
+  const nameIndexRef = useRef<NameIndex | null>(nameIndex)
+  nameIndexRef.current = nameIndex
+  const ghostKeyRef = useRef<NodeKey | null>(null)
+  // prefixLength (how many already-typed characters the ghost completes, 0 for a whole-word
+  // prediction on a word boundary, Phase 12 P6) rather than a node reference: Lexical's own
+  // normalization merges plain sibling TextNodes back together between updates, so a node split
+  // off here would not reliably still be isolated by the time commit() runs later. commit() only
+  // ever removes `prefixLength` characters from the end of whatever node precedes the ghost, then
+  // inserts the full word fresh -- it never depends on that node's identity surviving untouched.
+  const activeRef = useRef<{ word: string; isEntity: boolean; prevWord: string | null; prefixLength: number } | null>(null)
+
+  useEffect(() => {
+    let active = true
+    buildPredictIndexAction().then(({ texts, entityNames }) => {
+      if (active) predictIndexRef.current = buildPredictIndex(texts, entityNames)
+    })
+    return () => { active = false }
+  }, [])
+
+  // Replaces whatever ghost is showing (if any) with a fresh one for the current caret position,
+  // or with nothing. Always called from inside an editor.update().
+  const refreshGhost = useCallback(() => {
+    if (ghostKeyRef.current) {
+      const stale = $getNodeByKey(ghostKeyRef.current)
+      stale?.remove()
+      ghostKeyRef.current = null
+      activeRef.current = null
+    }
+    const index = predictIndexRef.current
+    if (!index) return
+    const selection = $getSelection()
+    if (!$isRangeSelection(selection) || !selection.isCollapsed()) return
+    const anchor = selection.anchor
+    if (anchor.type !== 'text') return
+    const node = anchor.getNode()
+    if (!$isTextNode(node) || node instanceof MentionNode || $isGhostTextNode(node)) return
+    if (anchor.offset !== node.getTextContentSize() || node.getNextSibling() !== null) return // only at the frontier
+    const textBefore = node.getTextContent().slice(0, anchor.offset)
+    const caret = wordUnderCaret(textBefore)
+    // Mid-word (P1-P5): completes the word being typed. On a word boundary -- caret right after
+    // whitespace, nothing of the next word typed yet (P6) -- predicts a whole word instead, from
+    // what usually follows the last completed word.
+    const lastWord = caret ? null : lastWordBeforeCaret(textBefore)
+    const prediction = caret
+      ? predictCompletion(index, caret.word, caret.prevWord)
+      : lastWord
+        ? predictNextWord(index, lastWord)
+        : null
+    if (!prediction || !prediction.completion) return
+    const ghost = $createGhostTextNode(prediction.completion)
+    node.insertAfter(ghost)
+    node.select(node.getTextContentSize(), node.getTextContentSize())
+    ghostKeyRef.current = ghost.getKey()
+    activeRef.current = {
+      word: prediction.word,
+      isEntity: prediction.isEntity,
+      prevWord: caret ? caret.prevWord : lastWord,
+      prefixLength: caret ? caret.word.length : 0,
+    }
+  }, [])
+
+  useEffect(() => {
+    return editor.registerUpdateListener(({ tags }) => {
+      if (tags.has(GHOST_UPDATE_TAG)) return
+      editor.update(refreshGhost, { tag: GHOST_UPDATE_TAG })
+    })
+  }, [editor, refreshGhost])
+
+  // Turns the showing ghost into real text: a MentionNode when it completes a known entity name
+  // (looked up by its exact display casing, same as a typed-and-matched name would be), otherwise
+  // plain text folded onto the word it completed. Learns the word either way (Phase 12, P4).
+  const commit = useCallback((insertSpaceAfter: boolean): boolean => {
+    const active = activeRef.current
+    const ghostKey = ghostKeyRef.current
+    if (!active || !ghostKey) return false
+    editor.update(() => {
+      const ghost = $getNodeByKey(ghostKey)
+      ghostKeyRef.current = null
+      activeRef.current = null
+      if (!ghost) return
+      const beforeGhost = ghost.getPreviousSibling()
+      ghost.remove()
+      if (!$isTextNode(beforeGhost)) return
+      // Removes whatever of the word was already typed (nothing, for a P6 word-boundary
+      // prediction) and inserts the full word as a fresh node right after -- never splits
+      // beforeGhost, so nothing here depends on a node's identity surviving Lexical's own
+      // normalization between updates (see activeRef's comment above).
+      if (active.prefixLength > 0) {
+        beforeGhost.spliceText(beforeGhost.getTextContentSize() - active.prefixLength, active.prefixLength, '', false)
+      }
+      const term = active.isEntity ? nameIndexRef.current?.unique.get(active.word) : undefined
+      if (term) {
+        const chip = $createMentionNode(term.text, term.entry.code, term.entry.collection)
+        beforeGhost.insertAfter(chip)
+        chip.selectNext(0, 0)
+      } else {
+        const wordNode = $createTextNode(active.word)
+        beforeGhost.insertAfter(wordNode)
+        wordNode.selectEnd()
+      }
+      if (predictIndexRef.current) foldInWord(predictIndexRef.current, active.prevWord, active.word)
+      if (insertSpaceAfter) {
+        const selection = $getSelection()
+        if ($isRangeSelection(selection)) selection.insertText(' ')
+      }
+    })
+    return true
+  }, [editor])
+
+  useEffect(() => {
+    const unregisterTab = editor.registerCommand(KEY_TAB_COMMAND, (event) => {
+      if (!activeRef.current) return false
+      event.preventDefault()
+      return commit(false)
+    }, COMMAND_PRIORITY_LOW)
+    const unregisterSpace = editor.registerCommand(KEY_SPACE_COMMAND, (event) => {
+      if (activeRef.current) {
+        event.preventDefault()
+        return commit(true)
+      }
+      // Nothing was predicted (too short, brand new, or below the repeat threshold) -- still
+      // learn the word being finished, so a repeat later this session becomes predictable
+      // without waiting for a reload (Phase 12, P4). Not handled, so space still falls through.
+      editor.update(() => {
+        const index = predictIndexRef.current
+        const selection = $getSelection()
+        if (!index || !$isRangeSelection(selection) || !selection.isCollapsed()) return
+        const anchor = selection.anchor
+        if (anchor.type !== 'text') return
+        const node = anchor.getNode()
+        if (!$isTextNode(node) || node instanceof MentionNode) return
+        const caret = wordUnderCaret(node.getTextContent().slice(0, anchor.offset))
+        if (caret) foldInWord(index, caret.prevWord, caret.word)
+      })
+      return false
+    }, COMMAND_PRIORITY_LOW)
+    return () => { unregisterTab(); unregisterSpace() }
+  }, [editor, commit])
+
+  return null
 }
 
 // ─── Names typed out but not linked yet ──────────────────────────────────────
@@ -495,7 +657,7 @@ export function WritingEditor({
     // initialConfig.nodes at registration time and throws "missing dependency ... for transformer"
     // if a referenced node type isn't registered -- which crashed every /write/[code] page (the
     // pre-existing Lexical #173 / React #418 bug, Phase 4 gap #2) before these two were added.
-    nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, CodeNode, LinkNode, MentionNode],
+    nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, CodeNode, LinkNode, MentionNode, GhostTextNode],
     onError: (err: Error) => console.error('[Writing Editor]', err),
     editorState: () => {
       $convertFromMarkdownString(record.text ?? '', transformers)
@@ -644,6 +806,7 @@ export function WritingEditor({
                 }}
               />
               <NameLinkPlugin index={nameIndex} />
+              <PredictPlugin nameIndex={nameIndex} />
               <DropEntryPlugin />
               <WordCountPlugin onCount={handleWordCount} />
             </div>
@@ -694,6 +857,10 @@ export function WritingEditor({
         }
         .writing-surface .writing-mention:hover {
           text-decoration-color: var(--primary);
+        }
+        .writing-surface .writing-ghost {
+          color: var(--muted-foreground);
+          opacity: 0.7;
         }
         .writing-surface[data-dropping='true'] {
           outline: 2px dashed var(--ring);
