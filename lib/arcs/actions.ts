@@ -92,6 +92,36 @@ export async function removeArcThemeAction(arcId: number, themeId: number): Prom
   }
 }
 
+// ─── story_themes (step EN4) ────────────────────────────────────────────────────
+// A story's own theme links, independent of any arc it sits under -- same shape and pattern as
+// arc_themes/event_themes above. Built 2026-12-07 to close the gap flagged in next.md: EN4 added
+// the table and migration but never this action/UI/link-sync.
+
+export async function setStoryThemeAction(
+  storyId: number, themeId: number, stance: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await appDb.insert(schema.storyThemes).values({ storyId, themeId, stance })
+      .onConflictDoUpdate({ target: [schema.storyThemes.storyId, schema.storyThemes.themeId], set: { stance } })
+    await syncLinksForRecord('stories', storyId)
+    revalidatePath('/stories')
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: String(err) }
+  }
+}
+
+export async function removeStoryThemeAction(storyId: number, themeId: number): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await appDb.delete(schema.storyThemes).where(and(eq(schema.storyThemes.storyId, storyId), eq(schema.storyThemes.themeId, themeId)))
+    await syncLinksForRecord('stories', storyId)
+    revalidatePath('/stories')
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: String(err) }
+  }
+}
+
 // ─── Story Builder popup's "Themes and arc" question (AR8) ────────────────────
 // Applies one arc/theme link to every event the story currently dramatizes (storyDramatizes).
 // A story has no arc/theme link of its own (rule 22) -- this is the bulk convenience the popup

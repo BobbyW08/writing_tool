@@ -179,8 +179,11 @@ the table above. A code with no record renders as plain text, never as a broken 
 21. **Arc, theme and scope links are always optional and never block a save.** Missing links appear
     as flags in the coverage view only. They are never validation errors. (Step AR.)
 22. **Only era, arc and story scales live in the `arcs` table.** A promoted beat is an event, and arc
-    and theme links attach to events. Planned beats (the `beats` table) are linked when promoted.
-    Motifs are entries of `type = 'motif'`, linked through the existing event links. (Step AR.)
+    links always attach to events. Theme links attach to events and arcs, and, since step EN4
+    (Phase 11), also directly to a story via `story_themes` -- Bobby's own ask, so a short story can
+    carry its own theme independent of whatever arc it sits under. Planned beats (the `beats` table)
+    are linked when promoted. Motifs are entries of `type = 'motif'`, linked through the existing
+    event links. (Step AR; `story_themes` added step EN4.)
 23. **AI-proposed arc, theme or scope links apply only after the user accepts them.** This extends
     rule 1 to the story-architecture layer.
 24. **Documentation is exactly three files:** `CLAUDE.md`, `next.md` and `traveler-wiki-build-plan.md`.

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getAllThemesWithInverse, getThemeArcs, getThemeEvents, type ThemeWithInverse } from "@/lib/arcs/queries";
+import { getAllThemesWithInverse, getThemeArcs, getThemeEvents, getThemeStories, type ThemeWithInverse } from "@/lib/arcs/queries";
 import { buildCodeMap } from "@/lib/world/queries";
 import { EditableField } from "@/components/editable-field";
 import { RecordActions } from "@/components/record-actions";
@@ -49,7 +49,7 @@ function ThemeStrip({ events }: { events: { id: number; code: string; name: stri
 }
 
 async function ThemeSide({ theme, pairCandidates }: { theme: ThemeWithInverse; pairCandidates: { id: number; code: string; name: string }[] }) {
-  const [arcs, events] = await Promise.all([getThemeArcs(theme.id), getThemeEvents(theme.id)]);
+  const [arcs, events, stories] = await Promise.all([getThemeArcs(theme.id), getThemeEvents(theme.id), getThemeStories(theme.id)]);
   const sheet = getEntitySheet("themes", null);
   const answers = sheetAnswers(theme.details);
   const codeMap = await buildCodeMap(Object.values(answers));
@@ -102,7 +102,18 @@ async function ThemeSide({ theme, pairCandidates }: { theme: ThemeWithInverse; p
           ))}
         </div>
       )}
-      {arcs.length === 0 && events.length === 0 && <p className="text-xs italic text-muted-foreground">Not linked to anything yet.</p>}
+      {stories.length > 0 && (
+        <div className="space-y-0.5">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Stories</p>
+          {stories.map(s => (
+            <div key={s.id} className="text-sm">
+              <Link href={`/stories/${s.code}`} className="hover:underline">{s.name}</Link>
+              <span className="ml-1 rounded bg-muted px-1 py-0.5 text-[10px] uppercase text-muted-foreground">{s.stance}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {arcs.length === 0 && events.length === 0 && stories.length === 0 && <p className="text-xs italic text-muted-foreground">Not linked to anything yet.</p>}
       {sheet && (
         <SheetEditor
           collection="themes"

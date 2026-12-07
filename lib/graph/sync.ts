@@ -303,6 +303,26 @@ async function extractEventThemesLinks(ownerCode: string, eventId: number): Prom
   return links
 }
 
+// Step EN4: which side of a theme's question a story argues, independent of any arc it sits
+// under. Same shape as extractArcThemesLinks.
+async function extractStoryThemesLinks(ownerCode: string, storyId: number): Promise<PendingLink[]> {
+  const rows = await appDb.select({ themeId: schema.storyThemes.themeId, stance: schema.storyThemes.stance })
+    .from(schema.storyThemes).where(eq(schema.storyThemes.storyId, storyId))
+  const links: PendingLink[] = []
+  for (const r of rows) {
+    const toCode = await codeForId('themes', r.themeId)
+    if (!toCode) continue
+    links.push({
+      key: linkKey('field', ownerCode, 'storyTheme', ownerCode, toCode),
+      fromCode: ownerCode, fromCollection: 'stories',
+      toCode, toCollection: 'themes',
+      source: 'field', type: 'storyTheme', fieldName: r.stance,
+      ownerCode, directed: true, startYear: null, endYear: null,
+    })
+  }
+  return links
+}
+
 // ─── parent: the `parentId` ("Part of") field ────────────────────────────────
 // Always within the owner's own collection (characters' parent is a character, an event's parent
 // is an event, and so on) — matches lib/world/queries.ts's resolveParent().
@@ -460,6 +480,7 @@ export async function computeOwnedLinks(collection: string, id: number): Promise
   if (collection === 'stories') {
     pending.push(...await extractStoryInvolvesLinks(ownerCode, record.id as number))
     pending.push(...await extractStoryDramatizesLinks(ownerCode, record.id as number))
+    pending.push(...await extractStoryThemesLinks(ownerCode, record.id as number))
   }
   if (collection === 'beats') pending.push(...await extractBeatInvolvesLinks(ownerCode, record.id as number))
   if (collection === 'map-pins') pending.push(...await extractMapPinLinksLinks(ownerCode, record.id as number))

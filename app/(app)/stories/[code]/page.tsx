@@ -6,11 +6,14 @@ import { getWritingListByStory, getWritingByCode, getStoryList } from "@/lib/stu
 import { getCheckSummary } from "@/lib/continuity/queries";
 import { createWriting } from "@/lib/studio/actions";
 import { floatingRangeText } from "@/lib/stories";
+import { getAllThemesWithInverse, getStoryThemes } from "@/lib/arcs/queries";
+import { setStoryThemeAction, removeStoryThemeAction } from "@/lib/arcs/actions";
 import { CodeText } from "@/components/code-text";
 import { EditableField } from "@/components/editable-field";
 import { RelationshipEditor } from "@/components/relationship-editor";
 import { RecordActions } from "@/components/record-actions";
 import { WhatLinksHere } from "@/components/what-links-here";
+import { LinkedPicker } from "@/components/linked-picker";
 import { StoryKeepWriting } from "@/components/story-keep-writing";
 import { PlotOutline } from "@/components/plot-outline";
 import { PLOT_TEMPLATE_KEY } from "@/lib/sheets/templates";
@@ -63,6 +66,12 @@ const FORMAT_OPTIONS = [
   { label: 'Other', value: 'other' },
 ];
 
+const STANCE_OPTIONS = [
+  { label: "Expresses", value: "expresses" },
+  { label: "Inverts", value: "inverts" },
+  { label: "Unresolved", value: "unresolved" },
+];
+
 export default async function StoryReadPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const story = await getStoryByCode(code);
@@ -97,10 +106,12 @@ export default async function StoryReadPage({ params }: { params: Promise<{ code
 
   // Step UX6b (board 10): the Timeline tab. Planned (not yet promoted) beats only -- a promoted
   // beat already shows up as an event via storyDramatizes, so showing both would duplicate it.
-  const [storyEvents, storyBeats, { docs: eraDocs }] = await Promise.all([
+  const [storyEvents, storyBeats, { docs: eraDocs }, storyThemes, allThemes] = await Promise.all([
     getEventsForStory(doc.id),
     getBeatsForStory(doc.id),
     getErasList(),
+    getStoryThemes(doc.id),
+    getAllThemesWithInverse(),
   ]);
   const plannedBeats = (storyBeats as { code: string; name: string; startYear: number | null; yearLabel: string | null; state: string }[])
     .filter((b) => b.state !== "promoted");
@@ -203,6 +214,17 @@ export default async function StoryReadPage({ params }: { params: Promise<{ code
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Still to decide</p>
                   <EditableField collection="stories" docId={doc.id} fieldName="gapPrompt" value={doc.gapPrompt} kind="textarea" placeholder="What still needs deciding?" className="text-sm" />
                 </div>
+
+                <LinkedPicker
+                  title="Themes"
+                  current={storyThemes.map(t => ({ id: t.id, code: t.code, name: t.name, tag: t.stance }))}
+                  options={allThemes.map(t => ({ id: t.id, code: t.code, name: t.name }))}
+                  tagOptions={STANCE_OPTIONS}
+                  tagLabel="Stance"
+                  hrefBase="/themes#"
+                  onAdd={setStoryThemeAction.bind(null, doc.id)}
+                  onRemove={removeStoryThemeAction.bind(null, doc.id)}
+                />
 
                 {doc.beats && doc.beats.length > 0 && (
                   <section>

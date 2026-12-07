@@ -49,6 +49,31 @@ export async function getArcThemes(arcId: number): Promise<ArcThemeRef[]> {
     .where(eq(schema.arcThemes.arcId, arcId));
 }
 
+// ─── story_themes (step EN4) ────────────────────────────────────────────────────
+// A story's own theme links, independent of any arc it sits under (Bobby's 2026-11-28 decision,
+// same shape as arc_themes -- see traveler-wiki-build-plan.md's Phase 11 Track A). Distinct from
+// `StoryThemeRef` above, which is AR8's read-only aggregation across a story's dramatized events.
+
+export type StoryOwnThemeRef = { id: number; code: string; name: string; stance: string };
+
+export async function getStoryThemes(storyId: number): Promise<StoryOwnThemeRef[]> {
+  return appDb
+    .select({ id: schema.themes.id, code: schema.themes.code, name: schema.themes.name, stance: schema.storyThemes.stance })
+    .from(schema.storyThemes)
+    .innerJoin(schema.themes, eq(schema.themes.id, schema.storyThemes.themeId))
+    .where(eq(schema.storyThemes.storyId, storyId));
+}
+
+export type ThemeStoryRef = { id: number; code: string; name: string; stance: string };
+
+export async function getThemeStories(themeId: number): Promise<ThemeStoryRef[]> {
+  return appDb
+    .select({ id: schema.stories.id, code: schema.stories.code, name: schema.stories.name, stance: schema.storyThemes.stance })
+    .from(schema.storyThemes)
+    .innerJoin(schema.stories, eq(schema.stories.id, schema.storyThemes.storyId))
+    .where(eq(schema.storyThemes.themeId, themeId));
+}
+
 // ─── Event edit view additions (AR4) ──────────────────────────────────────────
 
 export type EventArcRef = { id: number; code: string; name: string; scale: string; role: string };
@@ -77,6 +102,7 @@ export type ThemeWithInverse = ThemeRow & {
   inverse: { id: number; code: string; name: string } | null;
   arcCount: number;
   eventCount: number;
+  storyCount: number;
 };
 
 export async function getAllThemesWithInverse(): Promise<ThemeWithInverse[]> {
@@ -91,20 +117,24 @@ export async function getAllThemesWithInverse(): Promise<ThemeWithInverse[]> {
   const inverseById = new Map(inverses.map(i => [i.id, i]));
 
   const themeIds = themes.map(t => t.id);
-  const [arcCounts, eventCounts] = await Promise.all([
+  const [arcCounts, eventCounts, storyCounts] = await Promise.all([
     appDb.select({ themeId: schema.arcThemes.themeId }).from(schema.arcThemes).where(inArray(schema.arcThemes.themeId, themeIds)),
     appDb.select({ themeId: schema.eventThemes.themeId }).from(schema.eventThemes).where(inArray(schema.eventThemes.themeId, themeIds)),
+    appDb.select({ themeId: schema.storyThemes.themeId }).from(schema.storyThemes).where(inArray(schema.storyThemes.themeId, themeIds)),
   ]);
   const arcCountOf = new Map<number, number>();
   for (const r of arcCounts) arcCountOf.set(r.themeId, (arcCountOf.get(r.themeId) ?? 0) + 1);
   const eventCountOf = new Map<number, number>();
   for (const r of eventCounts) eventCountOf.set(r.themeId, (eventCountOf.get(r.themeId) ?? 0) + 1);
+  const storyCountOf = new Map<number, number>();
+  for (const r of storyCounts) storyCountOf.set(r.themeId, (storyCountOf.get(r.themeId) ?? 0) + 1);
 
   return themes.map(t => ({
     ...t,
     inverse: t.inverseThemeId != null ? (inverseById.get(t.inverseThemeId) ?? null) : null,
     arcCount: arcCountOf.get(t.id) ?? 0,
     eventCount: eventCountOf.get(t.id) ?? 0,
+    storyCount: storyCountOf.get(t.id) ?? 0,
   }));
 }
 
