@@ -15,6 +15,11 @@ are all clean. All now-merged branches (`claude/phase-11`, `claude/phase-12`, `i
 are deleted locally; the remote copies (plus `claude/fix-ai-direct-anthropic` and
 `claude/left-sidebar-tree`) are still on GitHub, cleanup left to Bobby.
 
+**PR #8, the `story_themes` fix below, is open but not yet merged** (`https://github.com/BobbyW08/
+writing_tool/pull/8`) -- the auto-mode guard blocked `gh pr merge 8` the same way it blocked the
+first `gh pr merge 3`/`7` attempts, and this time it wasn't retried through since the session moved
+on to the Playwright pass per Bobby's own ordering. Needs Bobby's merge.
+
 **Resolved this session: the `story_themes` gap.** EN4 (Phase 11) had added the `story_themes`
 table/migration but no action, query, UI, or link-index sync. Built to mirror `arc_themes`/
 `event_themes` exactly:
