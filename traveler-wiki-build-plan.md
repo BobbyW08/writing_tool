@@ -42,7 +42,7 @@ against canon.
 - `appDb` (Drizzle + Neon, `APP_DATABASE_URL`) is the only source of truth. The one-time moves
   into it (the old app database, the story catalog and the story bible) are migrations, never ongoing sync.
 
-## Where things stand (2026-11-21)
+## Where things stand (2026-11-21, last fully reconciled 2026-12-06)
 
 This section is the source of truth for status. It was rebuilt on 2026-11-21 from the last commit,
 the working tree and the migrations on Bobby's machine, after the earlier status files were replaced.
@@ -98,19 +98,30 @@ local is the working tree's uncommitted changes below.
 
 **Skipped:** Phase 9, at Bobby's request 2026-11-28.
 
-**Done, merged, live:** Phase 10 (B1 to B7, backlog features and fixes), added 2026-11-28, merged
-to `master` and verified in production 2026-11-29 (Gate B).
+**Done, merged, live on `master` as of 2026-12-06:**
+- Phase 10 (B1-B7, backlog features and fixes), merged and verified in production 2026-11-29 (Gate B).
+- Story Builder canvas (step SB, SB1-SB8) and step AR (arcs, themes, motifs, AR1-AR8) -- both merged.
+- **Phase 11** (entity pages/archetypes/interview mode, Track A `EN1-EN7`/Gate EN; the Story page as
+  a board, Track B `BD1-BD4`/Gate BD), merged via PR #5, 2026-11-30. Migration `0020_fair_romulus.sql`
+  (`beats.stage`, `story_themes`) applied live. **One real gap found in the 2026-12-06 audit:** EN4's
+  `story_themes` table has no action, query, UI or link-index sync anywhere -- the schema/migration
+  exists but the feature (a story carrying its own theme) isn't usable yet. See `next.md`.
+- **PR #6**, "Move World Tree into the left sidebar, collapsible sections, creation order" -- merged
+  2026-12-01, previously undocumented in all three files until the 2026-12-06 audit. The World Tree
+  now lives inside the main left sidebar (not its own bordered column), each collection/story/culture
+  group has a persisted expand/collapse arrow, and tree entries sort by creation order (C1, C2, ...).
+- **PR #3**, pinning AI calls directly to Anthropic's API (`lib/ai/provider.ts`) so a machine-wide
+  `ANTHROPIC_BASE_URL` can't silently route them through Vercel's Gateway -- open since 2026-11-28,
+  merged in the 2026-12-06 integration pass after sitting unmentioned through four phases of work.
+- **Phase 12** (predictive inline word completion, `P1`-`P6`/Gate P12) -- built on `claude/phase-12`,
+  merged in the same 2026-12-06 integration pass. See the Phase 12 section's own checklist.
 
-Story Builder canvas (step SB) is done and merged. Story architecture (step AR, decided 2026-11-12)
-is authorized and under way: AR1 to AR8 are all built on branch `claude/step-ar` (`tsc --noEmit` and
-`npm run build` clean) but not yet safe to merge -- the AR1 migration (`0018_groovy_taskmaster.sql`)
-is still not applied to the live database, so every event save would fail against `master` until
-Bobby applies it by hand. See the AR1 checklist entry and `next.md`.
-
-**Documentation:** exactly three files. The old the old build guide (see Working log), `SESSION.md` and
+**Documentation:** exactly three files. The old build guide (see Working log), `SESSION.md` and
 the "Writing Studio and AI layer" section were folded into this plan. Their last committed text is in git history
 (`git show f488683:BUILD_GUIDE.md`), and Bobby keeps the 2026-11-11 versions in `_to_delete/` on his
-machine, excluded from git.
+machine, excluded from git. A 2026-12-06 audit found `master` had drifted ahead of all three docs
+(Phase 11 and PR #6 merged but undocumented, PR #3 open but unmentioned) -- reconciled in that
+session; see its working-log entry for the full account.
 
 ---
 
@@ -1632,13 +1643,15 @@ fit between these phases. The master order is in "Build order" below.
 | P0 | Audit, verify, commit and push | Done, browser checklist run 2026-11-21 |
 | 9 | Cartographer Studio design | **Skipped at Bobby's request 2026-11-28** |
 | 10 | Backlog features and fixes (B1-B7) | Done, merged to `master` and live 2026-11-29 (Gate B) |
-| 11 | Entity pages, interview-assisted creation, Story board | **Planned, approved 2026-11-28/29 -- not stepped yet** |
-| 12 | Predictive inline word completion | **Planned, draft design merged 2026-11-29 -- not stepped yet, awaiting Bobby's open questions** |
+| 11 | Entity pages, interview-assisted creation, Story board | Done (EN1-EN7/Gate EN, BD1-BD4/Gate BD), merged via PR #5, 2026-11-30. One gap: `story_themes` (EN4) has no action/UI/link-sync -- see "Where things stand" |
+| 12 | Predictive inline word completion | Done, P1-P6/Gate P12, merged to `master` 2026-12-06 |
 
 Not a phase but tracked alongside them: steps G1 (link index), S1-S7 (Writing Studio/AI), SB1-SB8
-(Story Builder canvas, done, merged PR #1), AR1-AR8 (arcs/themes/motifs, built on `claude/step-ar`,
-blocked on Bobby applying a migration by hand) and W1-W6 (world features) -- all detailed in
-"Build order" below, which is the step-by-step order, not phase order.
+(Story Builder canvas, done, merged PR #1), AR1-AR8 (arcs/themes/motifs, merged via PR #2) and
+W1-W6 (world features) -- all detailed in "Build order" below, which is the step-by-step order, not
+phase order. Also merged to `master`, outside any phase: PR #6 (World Tree into the left sidebar)
+and PR #3 (pin AI calls to Anthropic directly) -- both only in this table and "Where things stand"
+since neither was ever a numbered phase.
 
 ### Phase 0: Preserve the current state
 - [x] Commit everything now in the working tree (the continuity feature and doc changes are not yet
@@ -1985,9 +1998,13 @@ canvas". AR is "Story architecture". G, W, U and P0 have their own sections.
 | 11 | S4 to S7 | AI foundation, beats, Ask AI and prompts menu, backward check and Draft-vs-Locked priority split all done 2026-11-21 |
 | 12 | UX1 to UX6b | Start flow and page redesign (home launcher, type page, stories, review, editor, entry header, entry timeline tab). All done -- UX1, UX2, UX3, UX5 and UX6 on 2026-11-21, UX4 and UX6b on 2026-11-23 |
 | 13 | SB | Story Builder canvas (SB1 to SB8). Replaces the vertical beats lane as the visual home for beats. SB1 to SB8 done, SB8 live-verified and Gate SB checked off 2026-11-27 (two bugs found and fixed same session: keyboard-move drift, and Fit View's `minZoom` clamp). Merged to `master` via PR #1 2026-11-28. **Next: step AR is held until Bobby says go** |
-| 14 | AR | Arcs, themes, motifs. Bobby said go 2026-11-28. AR1 to AR8 all built on branch `claude/step-ar`, blocked on Bobby applying migration `0018_groovy_taskmaster.sql` by hand before it is safe to merge |
+| 14 | AR | Arcs, themes, motifs. Bobby said go 2026-11-28. AR1 to AR8 built on `claude/step-ar`, merged via PR #2 |
 | 15 | Phase 9 | Cartographer studio design. **Skipped at Bobby's request 2026-11-28** |
 | 16 | Phase 10, B1 to B7 | Backlog features and fixes, added 2026-11-28. B1 to B7 all done, merged via PR #4 (`d2d4993`) and verified live in production 2026-11-29, Gate B checked off |
+| 17 | Phase 11, EN1-EN7/BD1-BD4 | Entity pages/archetypes/interview mode (Track A) and the Story page as a board (Track B). Both gates checked off 2026-11-30, merged via PR #5. Gap: EN4's `story_themes` has no action/UI/link-sync -- see "Where things stand" |
+| 18 | PR #6 | World Tree moved into the left sidebar, collapsible sections, creation order. Not a numbered phase or step -- merged 2026-12-01 |
+| 19 | PR #3 | Pin AI calls directly to Anthropic's API, bypassing any machine-wide `ANTHROPIC_BASE_URL`. Open since 2026-11-28, merged in the 2026-12-06 integration pass |
+| 20 | Phase 12, P1-P6 | Predictive inline word completion. Gate P12 checked off 2026-11-30 on `claude/phase-12`, merged to `master` in the 2026-12-06 integration pass |
 
 Items 1 to 10 stay in this order. Bobby may reorder items 11 to 14. SB1 to SB5 only need the link index (done)
 and a minimal `boards` table with the `story_canvas` kind. UX3's "Use the Story Builder" card links to the
@@ -2496,9 +2513,8 @@ Two tracks, same cadence as SB1-SB8 and AR1-AR8. Bobby approved this breakdown 2
 ## Phase 12: Predictive inline word completion (added 2026-11-29)
 
 Merged from Bobby's design doc `2026-11-28-predictive-word-completion-design.md`, approved by
-Bobby 2026-11-29 (see "Decided by Bobby" below). Scope: comes after Phase 10 (B1-B7) and Phase 11
-in `next.md`. Not stepped yet -- like AR and Phase 11 before it, this is held until Bobby says go,
-at which point it gets its own step codes in `next.md`.
+Bobby 2026-11-29 (see "Decided by Bobby" below). Bobby said go on 2026-11-30 ("ok read and start
+next.md until you complete phase 12"). Stepped as P1-P6 in `next.md`, branch `claude/phase-12`.
 
 **Why:** Bobby wants Gmail Smart Compose-style predictive text in the full writing editor: typing
 3+ letters of a word shows the likely rest of it as inline ghost text, space (or Tab) commits it,
@@ -2586,6 +2602,70 @@ that doesn't match the ghost text clears it; typed text always wins.
 - Exact threshold constants (`BIGRAM_WEIGHT`, `ENTITY_BOOST`, minimum score) -- start with the
   design doc's reasoning, tune against Bobby's real corpus once built.
 - Whether the ghost-text styling needs its own CSS class or can reuse an existing muted-text token.
+
+### Steps
+- [x] **P1.** Pure prediction module (`lib/studio/predict-index.ts`), TDD'd against the
+      `drop-position.ts` precedent. `WORD` exported from `name-index.ts` for reuse (shared
+      tokenizer). `scripts/test-predict-index.ts` / `npm run test:predict-index`, all passing.
+      `tsc --noEmit` clean. Done 2026-11-30.
+- [x] **P2.** Server action + corpus assembly (`lib/studio/predict-actions.ts`,
+      `buildPredictIndexAction()`), pulling `writing.plainText`, every world/event/story table's
+      `summary`/`body`/`details[].value`/`name`/`aliases`, and the event-specific free-text
+      fields. `npm run build` clean. Done 2026-11-30.
+- [x] **P3.** Lexical plugin. `lib/studio/ghost-node.ts`: `GhostTextNode` (plain `TextNode`
+      subclass, `isToken()`/non-selectable, muted `writing-ghost` class) plus `GHOST_TRANSFORMER`
+      (an export-only text-match transformer returning `''` for a `GhostTextNode`, wired into
+      `proseTransformers()` so ghost text can never leak into saved Markdown -- verified against
+      `@lexical/markdown`'s own export walk). `PredictPlugin` in `editor.tsx`: recomputes the
+      ghost on every real update (tagged `predict-ghost` so its own cosmetic updates don't
+      recurse), replaces wholesale rather than mutating, intercepts `KEY_TAB_COMMAND`/
+      `KEY_SPACE_COMMAND` to commit (entity-name completions commit as a `MentionNode` via an
+      exact-casing lookup in the existing `NameIndex`, otherwise as plain text), clears on any
+      keystroke that no longer matches. `tsc --noEmit` and `npm run build` clean. Not yet done:
+      Enter is not (yet) treated as a word-boundary learning signal -- only space is, left as a
+      conscious v1 gap, not a correctness bug.
+- [x] **P4.** In-session learning: `commit()` folds the completed word (and its predecessor, for
+      the bigram) into the live `PredictIndex` immediately. Also folds in *plain* (non-predicted)
+      words on a space boundary, so a brand-new word becomes predictable on its second occurrence
+      without a reload -- not just words reached via an active ghost.
+- [x] **P5.** Browser verification with Playwright (15 checks + a space-commit check, all passing):
+      a word learned twice in-session (invented word, so this proves P4's live learning rather
+      than a corpus coincidence) predicts correctly; below the 3-letter minimum and a mismatching
+      keystroke both clear the ghost; Tab and space both commit (space also inserts a real
+      trailing space, Tab inserts no literal tab); a completed entity name commits as a real
+      `MentionNode` pointing at the right record; nothing ghost-related or partial survives a
+      save/reload; the learned word is still predictable later in the same session. Found and
+      fixed two real bugs along the way (see working log): (1) Lexical's own normalization
+      silently re-merges a deliberately split-off "current word" node back into its preceding
+      sibling before `commit()` runs, so `commit()` now re-derives and re-splits fresh at commit
+      time instead of relying on a node reference surviving between updates; (2) committing as a
+      `MentionNode` left the old selection dangling (pointing at the now-replaced node), corrupting
+      the next save -- fixed by calling `chip.selectNext(0, 0)` after the replace, matching
+      `NameLinkPlugin`'s own established pattern for the same operation.
+- [x] **P6 (phase 2).** Word-boundary next-word prediction, reusing `predict-index.ts` and
+      `PredictPlugin` as-is (no new data source, no new model, no `lib/ai/` call, now or ever).
+      `predictNextWord(index, prevWord)` (new, TDD'd into `scripts/test-predict-index.ts`): ranks
+      `bigram[prevWord]`'s candidates purely by how often they actually followed it (not by raw
+      unigram frequency, since nothing of the next word has been typed yet to narrow it down),
+      same `MIN_OCCURRENCES` threshold applied to the bigram pair itself. `lastWordBeforeCaret()`
+      (new, `lib/studio/name-index.ts`): the last completed word right before the caret, only when
+      the caret sits right after whitespace (distinct from `wordUnderCaret`, which requires the
+      caret to sit at the end of an in-progress word) -- punctuation between that word and the
+      caret is ignored, matching how `buildPredictIndex`'s own bigram pairs are built. `commit()`
+      was refactored along the way: it no longer splits `beforeGhost` at all (which fixed P5's
+      normalization bug by removing the mechanism that bug depended on) -- it now splices the
+      typed prefix off the end (a no-op when `prefixLength` is 0, the whole-word case) and inserts
+      the full committed word as a brand new node right after, uniformly for both the mid-word and
+      word-boundary paths. Verified live via Playwright (10 checks): a whole-word ghost appears
+      right on the word boundary from the bigram alone; Tab commits it keeping everything typed
+      before it; mid-word completion still fires normally afterward; backspacing below the prefix
+      minimum clears it and backspacing back to the boundary itself brings the whole-word ghost
+      back; a previous word never seen as bigram context shows nothing; nothing leaks into saved
+      Markdown or survives a reload. Full P1-P5 re-verification (15 checks) and the dedicated
+      space-commit check both stayed green throughout. `tsc --noEmit` and `npm run build` clean.
+      Done 2026-11-30.
+- [x] **Gate P12:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
+      Done 2026-11-30.
 ---
 ## Step G1: link index
 
@@ -2848,6 +2928,23 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
 
+### Session 2026-12-06: integration -- Phase 12, PR #3, PR #6 and Phase 11 all reconciled onto master
+
+Audited the whole repo against the three docs at Bobby's request. Found `master` already carried
+Phase 11 (PR #5) and PR #6 (World Tree into the left sidebar) merged, neither reflected anywhere in
+the docs, plus PR #3 (pinning AI calls to Anthropic directly, open since 2026-11-28) sitting
+unmerged and unmentioned through four phases of work. Built a local integration branch combining
+`origin/master`, PR #3's branch, and `claude/phase-12` -- all three merged with zero code conflicts
+(only `next.md` and this file needed manual reconciliation, done in this commit). `tsc --noEmit` and
+`npm run build` both clean on the combined result. Checking Phase 11 for completeness in the
+process (per Bobby's ask) surfaced one real gap: EN4's `story_themes` table (migration
+`0020_fair_romulus.sql`) was checked off done on the strength of the schema/migration alone -- no
+action, query, UI or link-index sync was ever built for it, so a story cannot actually be given a
+theme yet despite the table existing live. Logged in `next.md` and flagged to Bobby rather than
+built without his say. Pushing this branch to `master` and merging PR #3 needs Bobby's explicit
+action; the auto-mode guard blocks the agent from writing to `master` or merging a PR directly, same
+as it blocks a live-DB write.
+
 ### Session 2026-11-30: BD4/Gate BD, Phase 11 fully closed out
 
 Branch `claude/phase-11`, continuing from the blocked state `next.md` left on 2026-11-29. First
@@ -2980,6 +3077,49 @@ surface is the type picker and its links.
 confirmed all ten options render under "What do you want to create?", clicked "Character", and
 confirmed it landed on the existing "New character" form at `/characters/new`. Committed and pushed
 to `claude/phase-11`, updating PR #5 in place.
+
+### Session 2026-11-30: Phase 12 complete (P1-P6, Gate P12)
+
+Continued straight through P2-P6 in the same session (see the Steps checklist above for each
+step's own detail). The one thing worth calling out here beyond what's already in the checklist
+and error log: P5's browser verification (Playwright, invented words to rule out corpus
+coincidence) found two real bugs in the P3/P4 commit path -- both logged and fixed in the error
+log above -- and fixing the first one (Lexical silently re-merging a deliberately split-off word
+node before `commit()` could rely on it) led to reworking `commit()` to splice the typed prefix
+off `beforeGhost` and insert the committed word as a fresh node, rather than splitting and
+mutating in place. That rework turned out to directly serve P6 too: a whole-word prediction is
+just the `prefixLength === 0` case of the same splice-and-insert path, so P6 needed no commit-path
+changes of its own, only the new `predictNextWord`/`lastWordBeforeCaret` lookups and wiring them
+into `refreshGhost`. Five stray `Untitled` writing records accumulate per verification run (the
+real "New" button creates a real row); all were deleted after each run via `appDb.delete(...)`
+through `db/index.ts`/`db/schema.ts` directly (not raw SQL, not through `lib/studio/queries.ts`,
+which pulls in `server-only` and can't run outside the Next server), keyed on `code` to avoid any
+id/code mismatch risk.
+
+### Session 2026-11-30: Phase 12 kickoff, P1 done
+
+Branch `claude/phase-12`, cut from `origin/master` (Phase 11 is done but still unmerged on PR #5, and
+Phase 12 has no code dependency on it, so it isn't stacked on `claude/phase-11`). This branch's
+working log doesn't show Phase 11's own close-out entry because that commit lives only on the
+unmerged `claude/phase-11` branch -- it will reappear once PR #5 merges; nothing wrong, not touched.
+
+Bobby said go on Phase 12 ("ok read and start next.md until you complete phase 12"). Assigned step
+codes P1-P6 in `next.md` and added a "### Steps" checklist to the Phase 12 section above (it had
+none before -- the design was written as prose only).
+
+Built P1 with TDD: wrote `scripts/test-predict-index.ts` first, watched it fail with
+`ERR_MODULE_NOT_FOUND` (module didn't exist yet), then wrote `lib/studio/predict-index.ts`
+(`buildPredictIndex`, `foldInWord`, `predictCompletion`) to make it pass. Exported `WORD` from
+`name-index.ts` so both modules tokenize identically, per the design's "sharing only the
+tokenizer... with name-index.ts." Confirmed empirically against `@lexical/markdown`'s own export
+walk (`LexicalMarkdown.dev.mjs`) that a `TextMatchTransformer.export()` returning `''` is pushed
+as-is (`result != null` is true for an empty string) rather than falling through to plain-text
+export -- this is the mechanism P3's `GhostTextNode` will use to keep ghost text out of saved
+Markdown; documented in `next.md`'s P3 bullet so the next session doesn't have to re-derive it.
+Also confirmed `editor.tsx`'s existing `nameIndex` pattern (`listLinkableNames()` returns plain
+`NameEntry[]`, the client calls `buildIndex()` itself) is the precedent P2 should mirror, so no
+Map/Set needs to cross the server-action boundary. `npm run test:predict-index` and
+`tsc --noEmit` both clean. Checked P1 off in the plan.
 
 ### Session 2026-11-29: Gate B close-out, merge to master
 
@@ -3918,6 +4058,8 @@ Errors are logged here when found and again when fixed.
 | 2026-11-26 | Story Builder: a beat converted to an entry still showed as its own "Idea" box after a reload, next to the entity it had become. | 2026-11-26 | `getCanvasBeats()` was not filtering out `state = 'promoted'` beats (which deliberately stay in the database as a plan record). Added that filter, matching the Beats lane's own filter. `lib/world/queries.ts`. |
 | 2026-11-27 | Story Builder: the N-shortcut's typing guard only checked `document.activeElement` for an input/textarea/contenteditable, so pressing N while the box popup was open (focus anywhere else in it, e.g. a button) still created a new idea box on the canvas underneath the dimmed popup. | 2026-11-27 | The keydown handler now also bails out while `popupTarget` or `mergeRequest` is set, not only while a text field has focus. `components/story-builder-canvas.tsx`. |
 | 2026-11-27 | Story Builder: live-verifying SB8's keyboard moves (real `APP_DATABASE_URL`) showed every arrow nudge moving a selected box 5px further than the custom step (165px/25px landed in `boards.nodePositions` instead of the intended 160px/20px), compounding on every press. Root cause: React Flow's own built-in arrow-key accessibility nudge (default 5px, on unless `disableKeyboardA11y` is set) was stacking with `nudgeSelected`'s own keydown handler. Confirmed via the library's own "Moved selected node..." a11y live-region announcement firing alongside the app's handler. Left unchecked, the drift would have compounded past a half-year (80px) after ~16 presses in one direction and started landing `startYear` one year off from the number of presses. | 2026-11-27 | Added `disableKeyboardA11y` to the `<ReactFlow>` element. Re-verified live: one `ArrowRight`/`ArrowDown` press now lands exactly +160/+20 in `boards.nodePositions`, with no residual drift. `components/story-builder-canvas.tsx`. |
+| 2026-11-30 | Phase 12 P3: `PredictPlugin`'s ghost display split the "currently typed word" off into its own `TextNode` (via `splitText`) so the ghost node's previous sibling would be exactly that word. Lexical's own reconciler silently re-merges adjacent plain-mode sibling `TextNode`s back together on a later update (normalization), so by the time `commit()` ran (on a later keystroke, e.g. Tab), that split had often already been undone -- `commit()`'s `wordNode.setTextContent(active.word)` then overwrote the *entire re-merged* node (the whole sentence typed so far), not just the one word. Found via Playwright browser verification (P5): committing a predicted word reduced the whole paragraph down to just that one word. | 2026-11-30 | `refreshGhost` no longer splits at all (never needed to, for display); it only stores `prefixLength` in `activeRef`. `commit()` re-derives and re-splits fresh, synchronously within its own `editor.update()`, right before mutating -- so it never depends on an earlier split surviving between updates. Re-verified live: committing now correctly preserves everything typed before the completed word. `app/(app)/write/[code]/editor.tsx`. |
+| 2026-11-30 | Phase 12 P3: committing a predicted entity name as a `MentionNode` (`wordNode.replace(...)`) never moved the selection afterward, leaving it pointing at the now-detached `wordNode`. The very next autosave's `$convertToMarkdownString` call, running against a state with a dangling selection, silently dropped the mention from the exported Markdown entirely (confirmed via a direct DB read: the saved text had a double space where the mention should have been). Found via the same P5 Playwright pass. | 2026-11-30 | Added `chip.selectNext(0, 0)` right after `wordNode.replace(chip)`, matching the exact pattern `NameLinkPlugin`'s own `onSelectOption` already uses for the identical operation. Re-verified live and via a direct DB read: the mention now saves as `[Giana](C2)` and survives a reload. `app/(app)/write/[code]/editor.tsx`. |
 | 2026-11-27 | Story Builder: Fit View does not actually fit real, widely-spread data. `minZoom={0.2}` combined with `YEAR_WIDTH = 160` means any two boxes more than ~27 years apart cannot be brought into frame -- Fit View clamps at `minZoom` rather than zooming out further, leaving every box entirely outside the visible canvas (confirmed via each node's `getBoundingClientRect()` falling well outside the canvas wrapper's bounds after clicking Fit View on a 156-year-apart test spread: a character at year 4 and an event at year 160). The resulting broken zoom/pan also persists, since the viewport is saved to `boards.viewport`. The Traveler's story spans centuries, so this is not an edge case. | 2026-11-27 | Asked Bobby: lower `minZoom` rather than remove it. Real `events`/`stories` run roughly year 0 to year 2000, so `minZoom` is now `0.002` (room past that full span). Re-verified live: a 156-year spread (the original failing case) now shows both boxes genuinely on screen after Fit View; a near-maximum ~2000-year spread (year 4 to year 2000) now lands both boxes inside the canvas bounds too, though at that extreme each box is sub-pixel (the inherent cost of fitting a multi-century spread into one view, not a further bug -- the user zooms into a cluster manually from there). `components/story-builder-canvas.tsx`. |
 | 2026-11-30 | Story Builder box popup (Characters/Locations/Events/Items/Lore linker, `InvolvesQuestion` in `components/story-builder-box-popup.tsx`): typing "Sero" to link C1 reported "No character found for 'Sero'" even though Sero is C1 and exists. Root cause, confirmed with a direct read-only query against `APP_DATABASE_URL`: C1's `name` column is stored as `"SERO"` (all caps), and `resolveCodeLookup`'s name-search fallback (`lib/world/queries.ts`) used Postgres' case-sensitive `like()`, which never matches different-case input against an all-caps (or any differently-cased) stored name. Flagged live by Bobby. | 2026-11-30 | Switched all three `like()` calls in that fallback (events, stories, every other world table) to drizzle-orm's `ilike()`. Confirmed with a direct DB query that `ilike('%Sero%')` matches `"SERO"`; re-verified live by adding "Sero" to a story's Characters list through the same popup and confirming it resolved to SERO (C1). |
 

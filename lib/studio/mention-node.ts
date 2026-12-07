@@ -7,6 +7,7 @@ import {
 } from 'lexical'
 import { TRANSFORMERS, type TextMatchTransformer, type Transformer } from '@lexical/markdown'
 import { PREFIX_TO_SLUG } from '@/lib/codes'
+import { GHOST_TRANSFORMER } from '@/lib/studio/ghost-node'
 
 // ─── MentionNode ──────────────────────────────────────────────────────────────
 // A chip that shows an entry's name inside the text. The saved Markdown holds the entry's ID code
@@ -125,6 +126,9 @@ export function makeMentionTransformer(codeMap: CodeMap): TextMatchTransformer {
 export const SHORTCUT_TRANSFORMERS: Transformer[] = TRANSFORMERS
 
 // Everything the editor reads and writes Markdown with: mentions first, then the usual rules.
+// GHOST_TRANSFORMER is last and import-inert (regExp never matches) -- it exists purely so a
+// GhostTextNode's export() is consulted before the default plain-text fallback, keeping Phase
+// 12's inline ghost text out of every saved Markdown string (hard rule 1).
 export function proseTransformers(codeMap: CodeMap): Transformer[] {
-  return [makeMentionTransformer(codeMap), ...SHORTCUT_TRANSFORMERS]
+  return [makeMentionTransformer(codeMap), ...SHORTCUT_TRANSFORMERS, GHOST_TRANSFORMER]
 }

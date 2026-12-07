@@ -11,7 +11,9 @@ const STOPWORDS = new Set([
 ])
 
 const MIN_TERM = 3
-const WORD = /[\p{L}\p{N}'’-]+/gu
+// Shared with lib/studio/predict-index.ts (Phase 12): the one definition of "word" both the
+// entity-mention matcher and the word-completion predictor tokenize with.
+export const WORD = /[\p{L}\p{N}'’-]+/gu
 
 export type Term = { text: string; lower: string; entry: NameEntry }
 
@@ -161,6 +163,37 @@ export function suggestForTyping(index: NameIndex, textBeforeCaret: string): Typ
     if (suggestions.length > 0) return { start: offset + startInTail, typed, suggestions }
   }
   return null
+}
+
+// ─── Shared with lib/studio/predict-index.ts (Phase 12) ──────────────────────
+
+export type CaretWord = { start: number; word: string; prevWord: string | null }
+
+// The word currently being typed, right where the caret sits -- the same boundary check
+// suggestForTyping uses (cursor must sit right after the word, not after a space or punctuation),
+// factored out so the word-completion predictor can share it without duplicating the logic.
+export function wordUnderCaret(textBeforeCaret: string): CaretWord | null {
+  const tail = textBeforeCaret.slice(-80)
+  const offset = textBeforeCaret.length - tail.length
+  const words = [...tail.matchAll(WORD)]
+  if (words.length === 0) return null
+  const last = words[words.length - 1]
+  const start = last.index ?? 0
+  if (start + last[0].length !== tail.length) return null // cursor is after a space or punctuation
+  const prevWord = words.length >= 2 ? words[words.length - 2][0] : null
+  return { start: offset + start, word: last[0], prevWord }
+}
+
+// The last completed word right before the caret, when the caret sits right after whitespace
+// (Phase 12, P6's word-boundary prediction) -- unlike wordUnderCaret, which requires the caret to
+// sit right at the end of an in-progress word. Punctuation between the word and the caret (a
+// period before the trailing space, say) is ignored, matching how buildPredictIndex's own bigram
+// pairs are built (word tokens only, independent of what punctuation separates them).
+export function lastWordBeforeCaret(textBeforeCaret: string): string | null {
+  if (!/\s$/.test(textBeforeCaret)) return null
+  const tail = textBeforeCaret.slice(-80).replace(/\s+$/, '')
+  const words = [...tail.matchAll(WORD)]
+  return words.length > 0 ? words[words.length - 1][0] : null
 }
 
 // ─── Names written out but not linked ────────────────────────────────────────
