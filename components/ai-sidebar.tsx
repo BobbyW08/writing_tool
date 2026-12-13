@@ -16,7 +16,7 @@ import type { ProposedValue } from "@/lib/ai/types";
 import type { PendingProposal } from "@/lib/ai/proposals";
 import type { SheetSection } from "@/lib/sheets/templates";
 
-type Followup = { sectionId: string; question: string };
+type Followup = { section: string; question: string };
 
 // Phase 13 stage 1c: the persistent right-hand AI rail every record page uses, replacing the old
 // inline tray (components/ai-assist-bar.tsx). Same accept/reject queue underneath (hard rule 1) --
@@ -93,17 +93,17 @@ export function AiSidebar({
   }
 
   async function submitFollowup(f: Followup) {
-    const answer = (answers[f.sectionId] ?? "").trim();
+    const answer = (answers[f.section] ?? "").trim();
     if (!answer) return;
-    setAnswering(f.sectionId);
-    const result = await answerInterviewFollowupAction(code, f.sectionId, f.question, answer);
+    setAnswering(f.section);
+    const result = await answerInterviewFollowupAction(code, f.section, f.question, answer);
     setAnswering(null);
     if (!result.ok) {
       toast.error(result.error);
       return;
     }
-    setFollowups((prev) => (prev ? prev.filter((q) => q.sectionId !== f.sectionId) : prev));
-    setGaps((prev) => prev.filter((id) => id !== f.sectionId));
+    setFollowups((prev) => (prev ? prev.filter((q) => q.section !== f.section) : prev));
+    setGaps((prev) => prev.filter((id) => id !== f.section));
     const refreshed = await listProposalsForCodeAction(code);
     if (refreshed.ok && refreshed.proposals) setProposals(refreshed.proposals);
     toast.success(result.created ? `${result.created} suggestion(s) added.` : "No suggestions from that answer.");
@@ -140,21 +140,21 @@ export function AiSidebar({
           ) : (
             <ul className="space-y-3">
               {followups.map((f) => (
-                <li key={f.sectionId} className="space-y-1">
+                <li key={f.section} className="space-y-1">
                   <p className="text-sm">{f.question}</p>
                   <textarea
                     rows={2}
-                    value={answers[f.sectionId] ?? ""}
-                    onChange={(e) => setAnswers((a) => ({ ...a, [f.sectionId]: e.target.value }))}
+                    value={answers[f.section] ?? ""}
+                    onChange={(e) => setAnswers((a) => ({ ...a, [f.section]: e.target.value }))}
                     className="w-full resize-y rounded-md border bg-background px-2 py-1.5 text-sm"
                   />
                   <Button
                     type="button"
                     size="sm"
-                    disabled={answering === f.sectionId || !(answers[f.sectionId] ?? "").trim()}
+                    disabled={answering === f.section || !(answers[f.section] ?? "").trim()}
                     onClick={() => submitFollowup(f)}
                   >
-                    {answering === f.sectionId ? "Drafting..." : "Answer"}
+                    {answering === f.section ? "Drafting..." : "Answer"}
                   </Button>
                 </li>
               ))}

@@ -2,13 +2,13 @@ import { SHEET_ROW_PREFIX } from '@/lib/sheets/templates'
 
 type DetailRow = { label: string; value?: string | null; id?: string | null }
 
-// Two reserved sheet keys (EN2) hold page state rather than an answer: which questions are hidden,
-// and which custom questions (added inline) exist. They live in the same `sheet:` rows as answers
-// -- so updateDetailsAction's existing "keep every sheet: row" logic preserves them for free -- but
-// are excluded from sheetAnswers/sheetLabels so they never render as a question.
-export const SHEET_HIDDEN_KEY = '__hidden__'
+// Reserved sheet keys hold page state rather than an answer: which questions are hidden
+// (Phase 13 stage 1a, below) and which custom questions (added inline, EN2) exist. They live in
+// the same `sheet:` rows as answers -- so updateDetailsAction's existing "keep every sheet: row"
+// logic preserves them for free -- but are excluded from sheetAnswers/sheetLabels so they never
+// render as a question.
 export const SHEET_CUSTOM_KEY = '__custom__'
-const RESERVED_SHEET_KEYS = new Set([SHEET_HIDDEN_KEY, SHEET_CUSTOM_KEY])
+const RESERVED_SHEET_KEYS = new Set(['__hidden', SHEET_CUSTOM_KEY])
 
 // Pulls the sheet answers out of an entry's details rows as { key: answer }.
 export function sheetAnswers(details: DetailRow[] | null | undefined): Record<string, string> {
@@ -38,17 +38,6 @@ export function sheetLabels(details: DetailRow[] | null | undefined): Record<str
 function reservedSheetValue(details: DetailRow[] | null | undefined, key: string): string | null {
   const rowId = `${SHEET_ROW_PREFIX}${key}`
   return (details ?? []).find((r) => r.id === rowId)?.value ?? null
-}
-
-export function hiddenSheetKeys(details: DetailRow[] | null | undefined): string[] {
-  const raw = reservedSheetValue(details, SHEET_HIDDEN_KEY)
-  if (!raw) return []
-  try {
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter((k) => typeof k === 'string') : []
-  } catch {
-    return []
-  }
 }
 
 export type CustomSheetField = { key: string; label: string; sectionId: string; groupTitle?: string }
