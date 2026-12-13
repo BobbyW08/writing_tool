@@ -755,6 +755,43 @@ export async function getLocationRef(id: number | null | undefined) {
   return rows[0] ?? null
 }
 
+// ─── getMiniWikiEntry ─────────────────────────────────────────────────────────
+// Phase 13: the Writing screen's resizable mini-wiki sidebar. Reuses the same `details` rows the
+// entity page's Infobox reads (step B/EN) -- a row with `inInfobox: true` is a quick fact, every
+// other row with a value becomes one accordion entry. No new storage, no new sheet rendering.
+export type MiniWikiRow = { id: string; label: string; value: string }
+export type MiniWikiEntry = {
+  id: number
+  code: string
+  name: string
+  collection: string
+  quickFacts: MiniWikiRow[]
+  sections: MiniWikiRow[]
+}
+
+export async function getMiniWikiEntry(collection: string, code: string): Promise<MiniWikiEntry | null> {
+  const row = await getEntryByCode(collection, code)
+  if (!row) return null
+  const r = row as unknown as {
+    id: number; code: string; name: string
+    details?: { label: string; value?: string | null; inInfobox?: boolean | null; id?: string | null }[] | null
+  }
+  const rows = (r.details ?? []).filter((d) => d.value)
+  const toRow = (d: NonNullable<typeof rows>[number], i: number): MiniWikiRow => ({
+    id: d.id ?? `row-${i}`,
+    label: d.label,
+    value: d.value ?? '',
+  })
+  return {
+    id: r.id,
+    code: r.code,
+    name: r.name,
+    collection,
+    quickFacts: rows.filter((d) => d.inInfobox).map(toRow),
+    sections: rows.filter((d) => !d.inInfobox).map(toRow),
+  }
+}
+
 // ─── getStoriesList ───────────────────────────────────────────────────────────
 export async function getStoriesList() {
   const docs = await appDb.select().from(schema.stories).orderBy(schema.stories.code)

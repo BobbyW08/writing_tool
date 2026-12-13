@@ -68,3 +68,19 @@ export function customSheetFields(details: DetailRow[] | null | undefined): Cust
 export function nonSheetRows<T extends DetailRow>(details: T[] | null | undefined): T[] {
   return (details ?? []).filter((r) => !(typeof r.id === 'string' && r.id.startsWith(SHEET_ROW_PREFIX)))
 }
+
+// Per-entry hidden sheet questions (Phase 13 stage 1a): one reserved row, same `sheet:` prefix so
+// it rides along with the other sheet answers (preserved by updateDetailsAction, excluded from
+// nonSheetRows) without a schema change. Its value is a JSON array of hidden field keys.
+export const HIDDEN_KEYS_ROW_ID = `${SHEET_ROW_PREFIX}__hidden`
+
+export function hiddenSheetKeys(details: DetailRow[] | null | undefined): string[] {
+  const row = (details ?? []).find((r) => r.id === HIDDEN_KEYS_ROW_ID)
+  if (!row?.value) return []
+  try {
+    const parsed = JSON.parse(row.value)
+    return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : []
+  } catch {
+    return []
+  }
+}

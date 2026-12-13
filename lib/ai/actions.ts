@@ -7,8 +7,10 @@ import * as schema from '@/db/schema'
 import { ensureBuiltinTags } from '@/db/tags'
 import { updateDetailsAction, updateFieldAction, updateTagsAction, createRelationshipAction } from '@/lib/world/actions'
 import { generateDetailProposals, listPendingProposalsForCode, type PendingProposal } from './proposals'
-import { generateInterviewProposals } from './interview'
-import type { SheetSection } from '@/lib/sheets/templates'
+import { generateInterviewProposals, generateInterviewFollowups, answerInterviewFollowup } from './interview'
+import { getEntitySheet, ARCHETYPE_FIELD_NAME, type SheetSection } from '@/lib/sheets/templates'
+import { getEntryByCode } from '@/lib/world/queries'
+import { PREFIX_TO_SLUG } from '@/lib/codes'
 import { generateBeatCards, type BeatCard } from './beats'
 import { askAnything } from './ask-anything'
 import { runStoryHelper, generateWhatIfWrongCards } from './story-helpers'
@@ -154,6 +156,66 @@ export async function acceptWhatIfCardAction(storyId: number, name: string, summ
 export async function detectRelativeTimingLinksAction(storyCode: string): Promise<{ ok: boolean; created?: number; error?: string }> {
   try {
     const result = await detectRelativeTimingLinks(storyCode)
+    if (result.error) return { ok: false, error: result.error }
+    if (result.created > 0) revalidatePath('/ai-inbox')
+    return { ok: true, created: result.created }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+// ─── startInterviewAction ───────────────────────────────────────────────────────
+// Phase 13: one model call reading a free-write against the record's own sheet (resolved here by
+// collection + archetype, same as the entity page does -- see lib/sheets/templates.ts's
+// getEntitySheet), queuing draft proposals exactly like "Ask AI" does (never bulk-applied), and
+// reporting which sections it couldn't draw from so the caller can offer follow-up questions.
+export async function startInterviewAction(
+  code: string,
+  freeWrite: string
+): Promise<{ ok: boolean; created?: number; uncoveredSections?: string[]; error?: string }> {
+  try {
+    const upper = code.trim().toUpperCase()
+    const collection = PREFIX_TO_SLUG[upper[0]]
+    if (!collection) return { ok: false, error: `${code} is not a recognized code.` }
+    const doc = await getEntryByCode(collection, upper)
+    if (!doc) return { ok: false, error: `No record found for ${code}.` }
+    const archetypeField = ARCHETYPE_FIELD_NAME[collection]
+    const archetypeValue = archetypeField ? ((doc as Record<string, unknown>)[archetypeField] as string | null) : null
+    const sheet = getEntitySheet(collection, archetypeValue)
+    if (!sheet) return { ok: false, error: `${collection} has no sheet to interview against.` }
+
+    const result = await generateInterviewProposals(upper, freeWrite, sheet.sections)
+    if (result.error) return { ok: false, error: result.error }
+    revalidatePath('/ai-inbox')
+    return { ok: true, created: result.created, uncoveredSections: result.uncoveredSections }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+// ─── getInterviewFollowupsAction ─────────────────────────────────────────────────
+export async function getInterviewFollowupsAction(
+  code: string,
+  sectionTitles: string[]
+): Promise<{ ok: boolean; questions?: { section: string; question: string }[]; error?: string }> {
+  try {
+    const result = await generateInterviewFollowups(code.trim().toUpperCase(), sectionTitles)
+    if (result.error) return { ok: false, error: result.error }
+    return { ok: true, questions: result.questions }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+// ─── answerInterviewFollowupAction ───────────────────────────────────────────────
+export async function answerInterviewFollowupAction(
+  code: string,
+  sectionTitle: string,
+  question: string,
+  answer: string
+): Promise<{ ok: boolean; created?: number; error?: string }> {
+  try {
+    const result = await answerInterviewFollowup(code.trim().toUpperCase(), sectionTitle, question, answer)
     if (result.error) return { ok: false, error: result.error }
     if (result.created > 0) revalidatePath('/ai-inbox')
     return { ok: true, created: result.created }

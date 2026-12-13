@@ -3,10 +3,27 @@
 import { useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { MessageCircleQuestion, X, Plus, EyeOff, Eye } from 'lucide-react'
-import { saveSheetAnswerAction } from '@/lib/world/actions'
+import {
+  BookOpen,
+  Brain,
+  Circle,
+  Cpu,
+  Eye,
+  EyeOff,
+  HeartPulse,
+  ListChecks,
+  Mountain,
+  Palette,
+  Plus,
+  Shirt,
+  Swords,
+  Target,
+  User,
+  Users,
+} from 'lucide-react'
+import { saveSheetAnswerAction, setSheetKeyHiddenAction } from '@/lib/world/actions'
 import { CODE_REGEX } from '@/lib/codes'
-import { SHEET_HIDDEN_KEY, SHEET_CUSTOM_KEY, type CustomSheetField } from '@/lib/sheets/answers'
+import { SHEET_CUSTOM_KEY, type CustomSheetField } from '@/lib/sheets/answers'
 import type { SheetSection, SheetField } from '@/lib/sheets/templates'
 
 type CodeMap = Record<string, { name: string; collection: string } | null>
@@ -21,17 +38,46 @@ function slug(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60)
 }
 
-// Prompts grouped into collapsible sections. Each answer saves when you leave the box, and any ID
-// code typed in an answer (C4, I12) shows underneath as a link to that entry. EN2 adds: a hide (x)
-// on every question, inline "+ Add a question", and an "Other answers" fold for answers under a key
-// the currently chosen archetype no longer asks (switching archetypes never loses an answer).
+// One generic icon per section, by id -- a visual anchor, not a meaningful taxonomy.
+const SECTION_ICONS: Record<string, typeof Circle> = {
+  basics: User,
+  appearance: Users,
+  clothing: Shirt,
+  personality: Brain,
+  backstory: BookOpen,
+  health: HeartPulse,
+  skills: Swords,
+  relationships: Users,
+  goals: Target,
+  geography: Mountain,
+  population: Users,
+  culture: Palette,
+  technology: Cpu,
+}
+
+function sectionIcon(id: string): typeof Circle {
+  return SECTION_ICONS[id] ?? ListChecks
+}
+
+function truncate(text: string, max: number): string {
+  const trimmed = text.trim().replace(/\s+/g, ' ')
+  return trimmed.length > max ? `${trimmed.slice(0, max - 1)}…` : trimmed
+}
+
+// Prompts grouped into sections. Collapsed, a section shows a bullet-point preview of what's
+// already answered instead of a wall of empty inputs; opening it ("See full sheet") shows every
+// question with its hint, a hide (x) to drop one question from just this entry (Phase 13 stage
+// 1a, via setSheetKeyHiddenAction), and inline "+ Add a question" (EN2, via a custom sheet field
+// merged into the section). Each answer saves when you leave the box, and any ID code typed in an
+// answer (C4, I12) shows underneath as a link to that entry. Switching archetypes never loses an
+// answer: anything under a key the current archetype no longer asks falls into "Other answers".
 export function SheetEditor({
   collection,
   docId,
   sections,
   answers,
   labels = {},
-  hiddenKeys: initialHidden = [],
+  hiddenKeys = [],
   customFields: initialCustom = [],
   codeMap,
   openFirst = false,
@@ -51,9 +97,12 @@ export function SheetEditor({
   const router = useRouter()
   const [values, setValues] = useState<Record<string, string>>(answers)
   const [status, setStatus] = useState<Record<string, Status>>({})
-  const [hidden, setHidden] = useState<Set<string>>(() => new Set(initialHidden))
+  const [open, setOpen] = useState<Record<string, boolean>>(() =>
+    openFirst && sections[0] ? { [sections[0].id]: true } : {}
+  )
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set(hiddenKeys))
+  const [hidePending, setHidePending] = useState<string | null>(null)
   const [customFields, setCustomFields] = useState<CustomSheetField[]>(initialCustom)
-  const [shownHiddenFor, setShownHiddenFor] = useState<Set<string>>(new Set())
   const [addingTo, setAddingTo] = useState<string | null>(null)
   const [newLabel, setNewLabel] = useState('')
   const lastSaved = useRef<Record<string, string>>({ ...answers })
@@ -77,11 +126,18 @@ export function SheetEditor({
     })
   }
 
-  function persistHidden(next: Set<string>) {
-    setHidden(next)
-    queue.current = queue.current.then(() =>
-      saveSheetAnswerAction(collection, docId, SHEET_HIDDEN_KEY, 'Hidden sheet keys', JSON.stringify([...next]))
-    )
+  async function toggleHidden(key: string, nextHidden: boolean) {
+    setHidePending(key)
+    const result = await setSheetKeyHiddenAction(collection, docId, key, nextHidden)
+    if (result.ok) {
+      setHidden((prev) => {
+        const next = new Set(prev)
+        if (nextHidden) next.add(key)
+        else next.delete(key)
+        return next
+      })
+    }
+    setHidePending(null)
   }
 
   function persistCustom(next: CustomSheetField[]) {
@@ -118,135 +174,171 @@ export function SheetEditor({
     .filter(([k, v]) => !templateKeys.has(k) && v.trim())
     .map(([k, v]) => ({ key: k, label: labels[k] ?? k, value: v }))
 
-  function fieldRow(f: SheetField, sectionId: string) {
-    const value = values[f.key] ?? ''
-    const linked = codesIn(value).filter((c) => codeMap[c])
-    const isHidden = hidden.has(f.key)
-    if (isHidden && !shownHiddenFor.has(sectionId)) return null
-    return (
-      <div key={f.key} className={`space-y-1 ${isHidden ? 'opacity-60' : ''}`}>
-        <div className="flex items-start justify-between gap-2">
-          <label htmlFor={f.key} className="flex items-center gap-1.5 text-sm font-medium">
-            <MessageCircleQuestion className="size-3.5 shrink-0 text-muted-foreground" />
-            {f.label}
-          </label>
-          <button
-            type="button"
-            onClick={() => {
-              const next = new Set(hidden)
-              if (isHidden) next.delete(f.key); else next.add(f.key)
-              persistHidden(next)
-            }}
-            className="shrink-0 text-muted-foreground hover:text-foreground"
-            aria-label={isHidden ? 'Unhide question' : 'Hide question'}
-            title={isHidden ? 'Unhide this question' : "Hide this question (it won't be asked again)"}
-          >
-            {isHidden ? <Eye className="size-3.5" /> : <X className="size-3.5" />}
-          </button>
-        </div>
-        {f.hint && <p className="pl-5 text-xs text-muted-foreground">{f.hint}</p>}
-        {!isHidden && (
-          <textarea
-            id={f.key}
-            value={value}
-            rows={f.rows ?? 2}
-            onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-            onBlur={() => save(f.key, f.label)}
-            className="w-full resize-y rounded-md border bg-background px-2 py-1.5 text-sm [field-sizing:content]"
-          />
-        )}
-        {(linked.length > 0 || status[f.key] === 'saving' || status[f.key] === 'error') && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            {linked.map((c) => (
-              <Link
-                key={c}
-                href={`/${codeMap[c]!.collection}/${c}`}
-                className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
-              >
-                {codeMap[c]!.name}
-              </Link>
-            ))}
-            {status[f.key] === 'saving' && <span className="text-muted-foreground">Saving...</span>}
-            {status[f.key] === 'error' && <span className="text-destructive">Could not save</span>}
-          </div>
-        )}
-      </div>
-    )
-  }
-
   return (
     <div className="space-y-2">
-      {mergedSections.map((section, i) => {
+      {mergedSections.map((section) => {
         const all = section.groups.flatMap((g) => g.fields)
-        const answered = all.filter((f) => (values[f.key] ?? '').trim()).length
-        const hiddenInSection = all.filter((f) => hidden.has(f.key)).length
-        const showingHidden = shownHiddenFor.has(section.id)
+        const visible = all.filter((f) => !hidden.has(f.key))
+        const hiddenFields = all.filter((f) => hidden.has(f.key))
+        const answeredFields = visible.filter((f) => (values[f.key] ?? '').trim())
+        const isOpen = Boolean(open[section.id])
+        const Icon = sectionIcon(section.id)
+
         return (
-          <details key={section.id} open={openFirst && i === 0} className="rounded-md border">
-            <summary className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-sm font-medium">
-              <span>{section.title}</span>
-              <span className="text-xs font-normal text-muted-foreground">{answered} of {all.length}</span>
-            </summary>
-            <div className="space-y-5 border-t px-3 py-3">
-              {section.intro && <p className="text-xs text-muted-foreground">{section.intro}</p>}
-              {section.groups.map((group, gi) => (
-                <div key={gi} className="space-y-3">
-                  {group.title && (
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</h3>
-                  )}
-                  {group.fields.map((f) => fieldRow(f, section.id))}
-                </div>
-              ))}
+          <div key={section.id} className="rounded-md border">
+            <button
+              type="button"
+              onClick={() => setOpen((o) => ({ ...o, [section.id]: !o[section.id] }))}
+              className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm font-medium"
+            >
+              <span className="flex items-center gap-2">
+                <Icon className="h-4 w-4 text-muted-foreground" />
+                {section.title}
+              </span>
+              <span className="text-xs font-normal text-muted-foreground">
+                {isOpen ? 'Hide full sheet' : 'See full sheet'} &middot; {answeredFields.length} of {visible.length}
+              </span>
+            </button>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                {hiddenInSection > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = new Set(shownHiddenFor)
-                      if (showingHidden) next.delete(section.id); else next.add(section.id)
-                      setShownHiddenFor(next)
-                    }}
-                    className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    <EyeOff className="size-3.5" />
-                    {showingHidden ? 'Hide hidden questions' : `${hiddenInSection} hidden question${hiddenInSection > 1 ? 's' : ''}`}
-                  </button>
-                )}
-
-                {addingTo === section.id ? (
-                  <div className="flex flex-1 items-center gap-2">
-                    <input
-                      autoFocus
-                      value={newLabel}
-                      onChange={(e) => setNewLabel(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') { e.preventDefault(); addQuestion(section.id) }
-                        if (e.key === 'Escape') { setAddingTo(null); setNewLabel('') }
-                      }}
-                      placeholder="New question"
-                      className="flex-1 rounded border bg-background px-2 py-1 text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => addQuestion(section.id)}
-                      className="rounded border px-2 py-1 text-xs hover:bg-accent"
-                    >
-                      Add
-                    </button>
-                  </div>
+            {!isOpen && (
+              <div className="border-t px-3 py-2">
+                {answeredFields.length === 0 ? (
+                  <p className="text-xs italic text-muted-foreground">No answers yet.</p>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => { setAddingTo(section.id); setNewLabel('') }}
-                    className="flex items-center gap-1 rounded border border-dashed px-2 py-1 text-xs text-muted-foreground hover:border-solid hover:text-foreground"
-                  >
-                    <Plus className="size-3.5" /> Add a question
-                  </button>
+                  <ul className="space-y-0.5 text-xs text-muted-foreground">
+                    {answeredFields.slice(0, 4).map((f) => (
+                      <li key={f.key}>
+                        <span className="font-medium text-foreground">{f.label}:</span>{' '}
+                        {truncate(values[f.key] ?? '', 90)}
+                      </li>
+                    ))}
+                    {answeredFields.length > 4 && <li>+{answeredFields.length - 4} more&hellip;</li>}
+                  </ul>
                 )}
               </div>
-            </div>
-          </details>
+            )}
+
+            {isOpen && (
+              <div className="space-y-5 border-t px-3 py-3">
+                {section.intro && <p className="text-xs text-muted-foreground">{section.intro}</p>}
+                {section.groups.map((group, gi) => {
+                  const groupFields = group.fields.filter((f) => !hidden.has(f.key))
+                  if (groupFields.length === 0) return null
+                  return (
+                    <div key={gi} className="space-y-3">
+                      {group.title && (
+                        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</h3>
+                      )}
+                      {groupFields.map((f) => {
+                        const value = values[f.key] ?? ''
+                        const linked = codesIn(value).filter((c) => codeMap[c])
+                        return (
+                          <div key={f.key} className="group space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <label htmlFor={f.key} className="block text-sm font-medium">{f.label}</label>
+                              <button
+                                type="button"
+                                onClick={() => toggleHidden(f.key, true)}
+                                disabled={hidePending === f.key}
+                                aria-label={`Hide "${f.label}" on this entry`}
+                                title={`Hide "${f.label}" on this entry`}
+                                className="text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 focus:opacity-100"
+                              >
+                                <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8">
+                                  <line x1="2" y1="2" x2="12" y2="12" /><line x1="12" y1="2" x2="2" y2="12" />
+                                </svg>
+                              </button>
+                            </div>
+                            {f.hint && <p className="text-xs text-muted-foreground">{f.hint}</p>}
+                            <textarea
+                              id={f.key}
+                              value={value}
+                              rows={f.rows ?? 2}
+                              onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                              onBlur={() => save(f.key, f.label)}
+                              className="w-full resize-y rounded-md border bg-background px-2 py-1.5 text-sm [field-sizing:content]"
+                            />
+                            {(linked.length > 0 || status[f.key] === 'saving' || status[f.key] === 'error') && (
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                                {linked.map((c) => (
+                                  <Link
+                                    key={c}
+                                    href={`/${codeMap[c]!.collection}/${c}`}
+                                    className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                                  >
+                                    {codeMap[c]!.name}
+                                  </Link>
+                                ))}
+                                {status[f.key] === 'saving' && <span className="text-muted-foreground">Saving...</span>}
+                                {status[f.key] === 'error' && <span className="text-destructive">Could not save</span>}
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )
+                })}
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  {hiddenFields.length > 0 && (
+                    <details className="rounded border border-dashed">
+                      <summary className="flex cursor-pointer items-center gap-1 px-2 py-1.5 text-xs text-muted-foreground">
+                        <EyeOff className="size-3.5" />
+                        {hiddenFields.length} hidden question{hiddenFields.length === 1 ? '' : 's'} on this entry
+                      </summary>
+                      <ul className="space-y-1 border-t px-2 py-1.5">
+                        {hiddenFields.map((f) => (
+                          <li key={f.key} className="flex items-center justify-between gap-2 text-xs">
+                            <span>{f.label}</span>
+                            <button
+                              type="button"
+                              onClick={() => toggleHidden(f.key, false)}
+                              disabled={hidePending === f.key}
+                              className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
+                            >
+                              <Eye className="size-3.5" /> Unhide
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+
+                  {addingTo === section.id ? (
+                    <div className="flex flex-1 items-center gap-2">
+                      <input
+                        autoFocus
+                        value={newLabel}
+                        onChange={(e) => setNewLabel(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') { e.preventDefault(); addQuestion(section.id) }
+                          if (e.key === 'Escape') { setAddingTo(null); setNewLabel('') }
+                        }}
+                        placeholder="New question"
+                        className="flex-1 rounded border bg-background px-2 py-1 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => addQuestion(section.id)}
+                        className="rounded border px-2 py-1 text-xs hover:bg-accent"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => { setAddingTo(section.id); setNewLabel('') }}
+                      className="flex items-center gap-1 rounded border border-dashed px-2 py-1 text-xs text-muted-foreground hover:border-solid hover:text-foreground"
+                    >
+                      <Plus className="size-3.5" /> Add a question
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         )
       })}
 
