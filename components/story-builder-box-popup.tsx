@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import {
   getBoxPopupDataAction, updateEntryNotesAction,
   type BoxPopupData,
@@ -14,7 +15,7 @@ import {
   resolveEntryForLinkAction, updateFieldAction,
 } from "@/lib/world/actions";
 import { WritingEditor } from "@/app/(app)/write/[code]/editor";
-import { StoryAiPanel } from "@/components/story-builder-ai-panel";
+import { StoryInterviewOverlay } from "@/components/story-interview-overlay";
 import { LinkedPicker } from "@/components/linked-picker";
 import {
   addArcToStoryEventsAction, addThemeToStoryEventsAction,
@@ -38,6 +39,21 @@ export type BoxPopupTarget =
 // section's own instruction -- every other view in this app is a plain route instead.
 export function StoryBuilderBoxPopup({ target, onClose }: { target: BoxPopupTarget; onClose: () => void }) {
   const [data, setData] = useState<BoxPopupData | null>(null);
+  // Step 3 Task 2: Interview Mode's open/closed state is remembered across popups, per the design
+  // doc's "toggled by one button that remembers its state" -- a global preference, not per-story.
+  const [interviewOpen, setInterviewOpen] = useState(false);
+
+  useEffect(() => {
+    setInterviewOpen(localStorage.getItem("interviewModeOpen") === "1");
+  }, []);
+
+  function toggleInterview() {
+    setInterviewOpen((prev) => {
+      const next = !prev;
+      localStorage.setItem("interviewModeOpen", next ? "1" : "0");
+      return next;
+    });
+  }
 
   useEffect(() => {
     setData(null);
@@ -59,7 +75,12 @@ export function StoryBuilderBoxPopup({ target, onClose }: { target: BoxPopupTarg
             {target.name}
           </span>
           <div className="flex items-center gap-3">
-            {data && !("error" in data) && data.kind !== "storyless-beat" && (
+            {data && !("error" in data) && data.kind === "writing" && (
+              <Link href={`${data.openFullPageHref}?outline=${data.storyCode}`} className="text-xs text-blue-600 hover:underline">
+                Write draft
+              </Link>
+            )}
+            {data && !("error" in data) && data.kind !== "storyless-beat" && data.kind !== "writing" && (
               <Link href={data.openFullPageHref} className="text-xs text-blue-600 hover:underline">Open full page</Link>
             )}
             <button type="button" onClick={onClose} className="text-xs text-muted-foreground hover:text-foreground">Close</button>
@@ -79,18 +100,31 @@ export function StoryBuilderBoxPopup({ target, onClose }: { target: BoxPopupTarg
           ) : data.kind === "notes" ? (
             <EntryNotesEditor collection={data.collection} id={data.id} initialBody={data.body} />
           ) : (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
-              <div className="space-y-4">
-                <WritingEditor
-                  record={data.writing}
-                  stories={data.stories}
-                  summary={data.summary}
-                  codeMap={data.codeMap}
-                  history={data.history}
-                />
-                <StoryAiPanel writingId={data.writing.id} storyId={data.storyId} storyCode={data.storyCode} />
+            <div className="relative">
+              <div className="flex items-center justify-end pb-3">
+                <Button type="button" size="sm" variant={interviewOpen ? "default" : "outline"} onClick={toggleInterview}>
+                  Interview Mode
+                </Button>
               </div>
-              {data.storyQuestions && <StoryQuestionsPanel initial={data.storyQuestions} />}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
+                <div className="space-y-4">
+                  <WritingEditor
+                    record={data.writing}
+                    stories={data.stories}
+                    summary={data.summary}
+                    codeMap={data.codeMap}
+                    history={data.history}
+                  />
+                </div>
+                {data.storyQuestions && <StoryQuestionsPanel initial={data.storyQuestions} />}
+              </div>
+              {interviewOpen && (
+                <StoryInterviewOverlay
+                  storyId={data.storyId}
+                  storyCode={data.storyCode}
+                  onClose={() => { setInterviewOpen(false); localStorage.setItem("interviewModeOpen", "0"); }}
+                />
+              )}
             </div>
           )}
         </div>

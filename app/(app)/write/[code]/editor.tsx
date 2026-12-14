@@ -543,6 +543,7 @@ export function WritingEditor({
   codeMap,
   history,
   onFieldsSaved,
+  outlineStoryCode,
 }: {
   record: WritingRecord
   stories: { id: number; code: string; name: string }[]
@@ -556,6 +557,9 @@ export function WritingEditor({
   // story's "keep writing" section, step U3) keep its own list of this story's writing records
   // in sync without a full page reload.
   onFieldsSaved?: (patch: { name?: string; kind?: string; canonState?: string; wordCount?: number }) => void
+  // Phase 13 Stage 3 Task 3: set when this page was opened via "Write draft" -- the sidebar opens
+  // on this story's outline instead of the entity-picker mini-wiki.
+  outlineStoryCode?: string | null
 }) {
   const router = useRouter()
   const [, startTransition] = useTransition()
@@ -783,7 +787,7 @@ export function WritingEditor({
 
       {/* Editor surface */}
       <div className={`flex-1 ${focusMode ? 'px-8 py-4' : ''}`}>
-        <MiniWikiSidebar nameEntries={nameEntries} recentCodes={recentCodes}>
+        <MiniWikiSidebar nameEntries={nameEntries} recentCodes={recentCodes} outlineStoryCode={outlineStoryCode}>
         <LexicalComposer initialConfig={initialConfig}>
           <div className="mx-auto max-w-[720px]">
             <div className="relative">
