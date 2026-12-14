@@ -171,7 +171,9 @@ export default function TimelineView({
     const laneEnds: number[] = [];
     return sorted.map((s) => {
       const start = s.startYear!;
-      const end = s.endYear != null ? Math.max(s.endYear, start) : start;
+      // Match the rendered band's actual width (storyItems below) exactly, so the packing never
+      // frees a lane sooner than the band drawn in it actually ends.
+      const end = Math.max(s.endYear ?? start, start + ITEM_WIDTH_YEARS);
       let lane = laneEnds.findIndex((laneEnd) => laneEnd <= start);
       if (lane === -1) { lane = laneEnds.length; laneEnds.push(end); }
       else laneEnds[lane] = end;
@@ -198,7 +200,7 @@ export default function TimelineView({
       group: STORY_LANE_BASE - b.lane,
       title: b.name,
       start_time: toMs(b.start),
-      end_time: toMs(Math.max(b.end, b.start + ITEM_WIDTH_YEARS)),
+      end_time: toMs(b.end), // already padded to at least ITEM_WIDTH_YEARS by storyBands above
       canResize: false,
       canMove: false,
     })),
@@ -436,7 +438,7 @@ export default function TimelineView({
     const id = String(itemId);
     if (id.startsWith("STORY-")) {
       const story = storyByCode.get(id.slice("STORY-".length));
-      if (story) goToRange(toMs(story.start - 3), toMs(Math.max(story.end, story.start + ITEM_WIDTH_YEARS) + 3));
+      if (story) goToRange(toMs(story.start - 3), toMs(story.end + 3));
       return;
     }
     const ev = eventById.get(id);

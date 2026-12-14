@@ -131,7 +131,7 @@ export function MiniWikiSidebar({
         {tab === "outline" && outlineStoryCode ? (
           <>
             <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
-              <span className="truncate text-sm font-medium">{outline ? `${outline.storyName}'s outline` : "Outline"}</span>
+              <span className="truncate text-sm font-medium">{outline ? `Outline — ${outline.storyName}` : "Outline"}</span>
               <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)} aria-label="Close sidebar">
                 <X className="size-3.5" />
               </Button>
