@@ -76,3 +76,60 @@ export async function generateInterviewProposals(
   )
   return { created: output.proposals.length, uncoveredSections: output.uncoveredSections }
 }
+
+// ─── Phase 13 additions ──────────────────────────────────────────────────────────
+// One AI-written follow-up question per section title the free-write didn't touch (from
+// `uncoveredSections` above), and queuing a direct typed answer to one of those questions as a
+// single proposal under that section's own label -- same queue, same accept/reject one at a time
+// (hard rule 1). No second AI call is needed to "extract" the answer: the author is answering a
+// specific question directly, so the typed text is the proposal value as-is.
+
+const followupSchema = z.object({
+  questions: z.array(z.object({ section: z.string(), question: z.string().min(1).max(200) })).max(20),
+})
+
+export async function generateInterviewFollowups(
+  code: string,
+  sectionTitles: string[]
+): Promise<{ questions: { section: string; question: string }[]; error?: string }> {
+  if (sectionTitles.length === 0) return { questions: [] }
+  const ctx = await buildAiContext(code)
+  if (!ctx) return { questions: [], error: `No record found for ${code}.` }
+
+  const { output } = await askAI({
+    task: 'interview',
+    system: 'Write one short, specific follow-up question (our own wording, one sentence, inviting a few sentences in reply) per given sheet section title, so an author who skipped it in their free-write gets asked about it directly. Exactly one question per section given, in the same order, using the section title verbatim in the "section" field.',
+    prompt: `Sections to ask about:\n${sectionTitles.join('\n')}`,
+    schema: followupSchema,
+  })
+  return { questions: output.questions }
+}
+
+export async function answerInterviewFollowup(
+  code: string,
+  sectionTitle: string,
+  _question: string,
+  answer: string
+): Promise<InterviewResult> {
+  const ctx = await buildAiContext(code)
+  if (!ctx) return { created: 0, uncoveredSections: [], error: `No record found for ${code}.` }
+  const trimmed = answer.trim()
+  if (!trimmed) return { created: 0, uncoveredSections: [] }
+
+  const targetId = await resolveIdForCode(ctx.code, ctx.collection)
+  if (!targetId) return { created: 0, uncoveredSections: [], error: `${ctx.code} has no row id to attach proposals to.` }
+
+  const contextCodes = [ctx.code, ...ctx.connections.map((c) => c.code)]
+  await appDb.insert(schema.aiProposals).values([{
+    task: 'interview' as const,
+    targetCollection: ctx.collection,
+    targetId,
+    targetCode: ctx.code,
+    kind: 'detail' as const,
+    fieldLabel: sectionTitle,
+    proposedValue: { kind: 'detail', label: sectionTitle, value: trimmed } satisfies ProposedValue,
+    model: 'direct-answer',
+    contextCodes,
+  }])
+  return { created: 1, uncoveredSections: [] }
+}

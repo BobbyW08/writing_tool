@@ -21,7 +21,7 @@ import { INFOBOX_FIELDS } from "@/lib/infobox";
 import { WhatLinksHere } from "@/components/what-links-here";
 import { RelationshipView } from "@/components/relationship-view";
 import { nodeKindFor } from "@/lib/nodeKinds";
-import { AiAssistBar } from "@/components/ai-assist-bar";
+import { AiSidebar } from "@/components/ai-sidebar";
 import { EntryTabs } from "@/components/entry-tabs";
 
 const CONNECTION_SOURCES = ["relationship", "field", "parent", "pin"];
@@ -87,10 +87,11 @@ export default async function EntityReadPage({
   searchParams,
 }: {
   params: Promise<{ entityType: string; slug: string }>;
-  searchParams?: Promise<{ interview?: string }>;
+  searchParams?: Promise<{ interview?: string; interviewGaps?: string }>;
 }) {
   const { entityType, slug } = await params;
-  const autoOpenInterview = (await searchParams)?.interview === "1";
+  const { interview, interviewGaps } = (await searchParams) ?? {};
+  const autoOpenInterview = interview === "1";
   const label = WORLD_COLLECTIONS[entityType];
   if (!label) notFound();
 
@@ -126,6 +127,7 @@ export default async function EntityReadPage({
   const hiddenKeys = hiddenSheetKeys(doc.details);
   const customFields = customSheetFields(doc.details);
   const archetypeLabel = ARCHETYPE_OPTIONS[entityType]?.find(o => o.value === archetypeValue)?.label ?? null;
+  const gaps = (interviewGaps ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const allTexts = [doc.summary, doc.gapPrompt, ...(doc.details?.map(d => d.value) ?? [])];
   const codeMap = await buildCodeMap(allTexts);
   const unkTagged = isUnk(doc.tagIds ?? null);
@@ -209,7 +211,7 @@ export default async function EntityReadPage({
     .map(d => ({ label: d.label, value: d.value ?? "" }));
 
   return (
-    <div className="max-w-3xl space-y-8">
+    <div className="max-w-6xl space-y-8">
       <Infobox
         collection={entityType}
         docId={doc.id}
@@ -268,6 +270,8 @@ export default async function EntityReadPage({
         </div>
       </div>
 
+      <div className="flex flex-col gap-6 lg:flex-row">
+      <div className="min-w-0 flex-1">
       <EntryTabs
         actions={<RecordActions collection={entityType} id={doc.id} code={code} name={doc.name} status={doc.status} />}
         tabs={[
@@ -278,14 +282,6 @@ export default async function EntityReadPage({
               <>
                 <EditableField collection={entityType} docId={doc.id} fieldName="summary" value={doc.summary} kind="textarea" placeholder="Click to add summary" className="text-sm" />
 
-                <AiAssistBar
-                  collection={entityType}
-                  code={code}
-                  docId={doc.id}
-                  currentDetails={(doc.details ?? []).map(d => ({ label: d.label, value: d.value ?? "" }))}
-                  sheetSections={sheet?.sections}
-                  autoOpenInterview={autoOpenInterview}
-                />
 
                 {unkTagged && (
                   <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
@@ -501,6 +497,19 @@ export default async function EntityReadPage({
           },
         ]}
       />
+      </div>
+      <aside className="w-full shrink-0 lg:sticky lg:top-4 lg:w-72 lg:self-start">
+        <AiSidebar
+          collection={entityType}
+          code={code}
+          docId={doc.id}
+          currentDetails={(doc.details ?? []).map(d => ({ label: d.label, value: d.value ?? "" }))}
+          sheetSections={sheet?.sections}
+          interviewGaps={gaps.length > 0 ? gaps : undefined}
+          autoOpenInterview={autoOpenInterview}
+        />
+      </aside>
+      </div>
     </div>
   );
 }

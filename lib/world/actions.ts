@@ -7,8 +7,9 @@ import * as schema from '@/db/schema'
 import { assignNextCode, slugify } from '@/db/codes'
 import { PREFIX_TO_SLUG } from '@/lib/codes'
 import { SHEET_ROW_PREFIX } from '@/lib/sheets/templates'
+import { HIDDEN_KEYS_ROW_ID, hiddenSheetKeys } from '@/lib/sheets/answers'
 import { syncLinksForRecord, removeRecordLinks, isLinkRelevantField } from '@/lib/graph/sync'
-import { getUnkTagId } from '@/lib/world/queries'
+import { getUnkTagId, getMiniWikiEntry, type MiniWikiEntry } from '@/lib/world/queries'
 import { changedReplacedFields } from '@/lib/continuity/backward'
 import { flagStaleClaims } from '@/lib/continuity/backward-check'
 
@@ -554,6 +555,33 @@ export async function saveSheetAnswerAction(
     const rest = current.filter((r) => r.id !== rowId)
     const trimmed = value.trim()
     const next = trimmed ? [...rest, { id: rowId, label, value: trimmed, inInfobox: false }] : rest
+    return await updateFieldAction(collection, id, 'details', next)
+  } catch (err) {
+    return { ok: false, error: String(err) }
+  }
+}
+
+// ─── setSheetKeyHiddenAction ─────────────────────────────────────────────────
+// Hides or unhides one sheet question on this one entry only (Phase 13 stage 1a) -- the shared
+// template in lib/sheets/templates.ts never changes, and nothing under the key is deleted, just
+// not shown.
+export async function setSheetKeyHiddenAction(
+  collection: string,
+  id: number,
+  key: string,
+  hidden: boolean
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const current = await readDetails(collection, id)
+    if (current === null) return { ok: false, error: `Not found: ${collection} ${id}` }
+    const existing = hiddenSheetKeys(current)
+    const nextKeys = hidden
+      ? Array.from(new Set([...existing, key]))
+      : existing.filter((k) => k !== key)
+    const rest = current.filter((r) => r.id !== HIDDEN_KEYS_ROW_ID)
+    const next = nextKeys.length > 0
+      ? [...rest, { id: HIDDEN_KEYS_ROW_ID, label: 'Hidden sheet keys', value: JSON.stringify(nextKeys), inInfobox: false }]
+      : rest
     return await updateFieldAction(collection, id, 'details', next)
   } catch (err) {
     return { ok: false, error: String(err) }
@@ -1158,4 +1186,35 @@ export async function generateAgeCompilationsAction(): Promise<{ created: number
 function getPrefixForCollection(collection: string): string | null {
   const { ENTITY_PREFIXES } = require('@/lib/codes') as typeof import('@/lib/codes')
   return (ENTITY_PREFIXES as Record<string, string>)[collection] ?? null
+}
+
+// ─── fetchMiniWikiEntryAction ──────────────────────────────────────────────────
+// Phase 13: the Writing screen's mini-wiki sidebar is a client component (it needs to react to
+// mentions appearing/disappearing as Bobby types), so it reaches the `server-only` queries module
+// through this thin action wrapper rather than importing it directly.
+export async function fetchMiniWikiEntryAction(collection: string, code: string): Promise<MiniWikiEntry | null> {
+  return getMiniWikiEntry(collection, code)
+}
+
+// ─── updateDetailRowValueAction ────────────────────────────────────────────────
+// Edits one existing details row's value in place (used by the mini-wiki sidebar's quick-facts
+// and accordion fields) without touching its label or inInfobox flag -- unlike
+// saveSheetAnswerAction, which always clears inInfobox, this is for editing a row that is already
+// there, sheet answer or free attribute alike.
+export async function updateDetailRowValueAction(
+  collection: string,
+  id: number,
+  rowId: string,
+  value: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const current = await readDetails(collection, id)
+  if (current === null) return { ok: false, error: `Not found: ${collection} ${id}` }
+  const trimmed = value.trim()
+  const next = current.map((r) => (r.id === rowId ? { ...r, value: trimmed } : r)).filter((r) => r.value)
+  const result = await updateFieldAction(collection, id, 'details', next)
+  if (result.ok) {
+    const changed = changedReplacedFields(current, next)
+    if (changed.length > 0) await flagStaleClaims(collection, id, changed)
+  }
+  return result
 }

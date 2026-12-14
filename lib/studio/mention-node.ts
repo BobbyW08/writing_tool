@@ -80,6 +80,9 @@ export class MentionNode extends TextNode {
   }
 
   isToken(): boolean { return true }
+
+  getMentionCode(): string { return this.__mentionCode }
+  getMentionCollection(): string { return this.__mentionCollection }
 }
 
 export function $createMentionNode(name: string, code: string, collection: string): MentionNode {
