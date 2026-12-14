@@ -20,27 +20,32 @@ Stage 1 (entity detail page) is merged to `master`. Stages 2-4 are all built on 
 - Stage 4: story bands on the Master Timeline (`/timeline`, every existing event-level feature kept
   as-is) and the Stories list page rebuilt as a table-of-contents view.
 
-`npm run build` is clean (zero errors) as of this session. **None of Stages 2-4 are browser-verified
-yet** — no session so far has had `APP_DATABASE_URL`/`ANTHROPIC_API_KEY` to run the real app against
-real data.
+`npm run build` is clean (zero errors). **Stages 2-4 are now browser-verified** — Bobby supplied
+`.env.local`'s real credentials this session, and a Playwright pass against real data (76 real
+stories, a real Story Builder box) exercised Interview Mode end-to-end (question generation,
+accepting an AI suggestion, the beat landing correctly on the Beats board), the Master Timeline's
+story bands, "Write draft"'s outline sidebar, and the Stories table-of-contents page. Two real bugs
+surfaced and were fixed in the same session (story-band lane-packing math; an outline-sidebar title
+grammar bug) — see the 2026-12-14 Playwright-pass error log entry for detail. Not yet pushed to
+PR #10 or merged — that's still Bobby's call.
 
 ## Do this next
 
-1. Get Stage 3/4's changes committed and pushed onto PR #10 (or a follow-up PR on the same branch —
-   Bobby's call), then get the whole PR browser-verified with Playwright (per standing feedback —
-   not Claude-in-Chrome) against real data before merging. Specifically exercise: Interview Mode
-   end-to-end (ask a question, accept a suggested answer, accept a freely-typed answer, confirm the
-   UNK tag only lands on the unedited-suggestion case); "Write draft" opening the outline sidebar;
-   the Master Timeline with at least two overlapping-year stories (confirms the lane-packing) and at
-   least one floating/no-year story (confirms it's silently excluded, not crashing); the Stories page
-   table-of-contents rendering for a story with no writing yet and one with several chapters.
-2. Once merged, continue with Stage 5 (Ideas pinboard + the Items→Lore migration — a real schema
-   change, decide the migration path with Bobby before touching it), Stage 6 (Home), Stage 7
-   (Arc/Themes pages), Stage 8 (Manuscript removal — already confirmed moot, no such route exists).
-   Confirm each stage's breakdown with Bobby before starting, same as Stages 3/4 were.
-3. Separately, flag to Bobby (not fix as part of Phase 13) the "editor options" line in the Writing
-   screen's page-by-page spec (font size, spellcheck, font choice incl. DM Sans) — unclear whether
-   this was already built in an earlier session; check before Stage 8 closes that page out.
+1. Get Bobby's go to push the Stage 3/4 commits onto PR #10 (or open a follow-up PR on the same
+   branch) and merge. Nothing further needs to happen locally first — the build is clean and the
+   Playwright pass is done.
+2. Continue with Stage 6 (Home) or Stage 7 (Arc/Themes pages) next — neither needs a schema change.
+   Confirm each stage's exact breakdown with Bobby before starting, same as Stages 3/4 were.
+3. Stage 5 (Ideas pinboard + the Items→Lore migration) needs a real schema change and a migration
+   path decided with Bobby first — do not start it without that conversation. Stage 8 (Manuscript
+   removal) is already confirmed moot, no such route exists.
+4. Separately, flag to Bobby (not fix as part of Phase 13):
+   - The "editor options" line in the Writing screen's page-by-page spec (font size, spellcheck,
+     font choice incl. DM Sans) — unclear whether this was already built in an earlier session;
+     check before Stage 8 closes that page out.
+   - The continuity check still fails live with "model: claude-sonnet-4-5 was not found. It was
+     retired on 2026-11-30" — reconfirmed live this session via the box popup's writing editor.
+     Logged 2026-12-01, still not fixed, out of scope for Phase 13.
 
 ## Do not
 
