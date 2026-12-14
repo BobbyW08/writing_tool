@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { getEventsList, getErasList, getConvergenceCandidates, getTimelineSettings, getEntryByCode, getEventsInvolving, getEventsForStory } from "@/lib/world/queries";
+import { getEventsList, getErasList, getConvergenceCandidates, getTimelineSettings, getEntryByCode, getEventsInvolving, getEventsForStory, getStoriesForTimeline } from "@/lib/world/queries";
 import { getArcEvents, getThemeEvents } from "@/lib/arcs/queries";
 import { PREFIX_TO_SLUG } from "@/lib/codes";
 import { TimelineView } from "@/components/timeline-view";
 import { EraManager } from "@/components/era-manager";
 import { ConvergenceView } from "@/components/convergence-view";
 import { TimelineGapsManager } from "@/components/timeline-gaps-manager";
-import type { TimelineEventInput, TimelineEraInput, TimeGap } from "@/components/timeline-view";
+import type { TimelineEventInput, TimelineEraInput, TimelineStoryInput, TimeGap } from "@/components/timeline-view";
 
 // Step UX6b (board 10): "View in the master timeline" from an entry's own Timeline tab. Resolves
 // the highlighted entry's own events (a story's via storyDramatizes, anything else's via
@@ -47,6 +47,7 @@ export default async function TimelinePage({
   const settings = await getTimelineSettings();
   const gaps = (settings.gaps ?? []) as TimeGap[];
   const highlighted = await resolveHighlight(highlight);
+  const storyRows = await getStoriesForTimeline()
 
   type Ev = {
     id: number; code?: string | null; name: string; yearLabel?: string | null; startYear?: number | null;
@@ -83,13 +84,22 @@ export default async function TimelinePage({
     imageUrl: e.image?.url ?? null,
   }));
 
+  const stories: TimelineStoryInput[] = storyRows.map(s => ({
+    code: s.code,
+    name: s.name,
+    startYear: s.startYear ?? null,
+    endYear: s.endYear ?? null,
+    yearLabel: s.yearLabel ?? null,
+  }));
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Timeline</h1>
         <p className="text-sm text-muted-foreground">
           Drag to reposition or change lane. Scroll to pan, ctrl/pinch-scroll to zoom. Click an
-          event to zoom in, double-click to open it, or click empty space to add one.
+          event to zoom in, double-click to open it, or click empty space to add one. The Stories
+          row(s) at top show every story's own span -- click to zoom to it, double-click to open it.
         </p>
       </div>
 
@@ -113,6 +123,7 @@ export default async function TimelinePage({
       <TimelineView
         events={placed}
         eras={eras}
+        stories={stories}
         focusEraCode={era ?? null}
         gaps={gaps}
         highlightEventIds={highlighted ? highlighted.eventIds : null}

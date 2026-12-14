@@ -2007,6 +2007,7 @@ canvas". AR is "Story architecture". G, W, U and P0 have their own sections.
 | 18 | PR #6 | World Tree moved into the left sidebar, collapsible sections, creation order. Not a numbered phase or step -- merged 2026-12-01 |
 | 19 | PR #3 | Pin AI calls directly to Anthropic's API, bypassing any machine-wide `ANTHROPIC_BASE_URL`. Open since 2026-11-28, merged to `master` 2026-12-07 via PR #7 |
 | 20 | Phase 12, P1-P6 | Predictive inline word completion. Gate P12 checked off 2026-11-30 on `claude/phase-12`, merged to `master` 2026-12-07 via PR #7 |
+| 21 | Phase 13, Stage 1-4, 6 | Page redesign: entity page `AiSidebar`/`SheetEditor` (Stage 1, merged), Writing-screen mini-wiki sidebar (Stage 2), Story Builder + Interview Mode overhaul (Stage 3), Master Timeline + Stories page (Stage 4) -- all on PR #10, browser-verified live with Playwright 2026-12-14, `npm run build` clean, not yet merged (Bobby's call). Home's writing-stats panel (Stage 6) added the same session, `npm run build` clean, browser-verified |
 
 Items 1 to 10 stay in this order. Bobby may reorder items 11 to 14. SB1 to SB5 only need the link index (done)
 and a minimal `boards` table with the `story_canvas` kind. UX3's "Use the Story Builder" card links to the
@@ -2669,6 +2670,143 @@ that doesn't match the ghost text clears it; typed text always wins.
 - [x] **Gate P12:** every step above browser-verified, `tsc --noEmit` and `npm run build` clean.
       Done 2026-11-30.
 ---
+## Phase 13: Page redesign — CURRENT TOP PRIORITY (added 2026-12-02)
+
+Merged from Bobby's design doc and companion wireframes (2026-12-02; the two files were deleted
+2026-12-14, see the error log entry that date for what happened and what survives). This section is
+the condensed spec and the one place it lives now. **This is the phase to finish before anything
+else.**
+
+**Stepped as:** Stage 1 (entity page `AiSidebar`/`SheetEditor`), Stage 2 (Writing-screen mini-wiki
+sidebar), Stage 3 (Story Builder + Interview Mode overhaul) and Stage 4 (Master Timeline + Stories
+page) are done — see "Build order". Stage 3/4 were confirmed with Bobby 2026-12-14, resolving the
+two open calls below, then built the same day:
+- Stage 3 Task 1 (done): `lib/ai/story-interview.ts` + `lib/story-builder/interview-actions.ts`.
+- Stage 3 Task 2 (done): `components/story-interview-overlay.tsx`, wired into the box popup in
+  place of `StoryAiPanel`, which was removed along with its now-unused dependents
+  (`lib/ai/ask-anything.ts`, `lib/ai/story-helpers.ts`, `lib/ai/story-helper-kinds.ts`, and the five
+  dead action wrappers in `lib/ai/actions.ts`). An accepted Interview Mode answer saves as a beat
+  the same way `acceptBeatCardAction` does; an unedited AI-suggested answer (not a free-typed one)
+  is tagged `UNK` + AI suggested, same convention as the old "what if it went wrong" cards.
+- Stage 3 Task 3 (done): `lib/world/mini-wiki.ts`'s `getStoryOutlineAction`, an "Outline" tab on
+  `MiniWikiSidebar` (`components/mini-wiki-sidebar.tsx`) that opens by default when the Writing
+  screen is reached via a new "Write draft" link in the box popup (`/write/CODE?outline=STORY_CODE`).
+- Stage 4 Task 4 (done): story bands added to the Master Timeline
+  (`components/timeline-view-inner.tsx`, `lib/world/queries.ts`'s `getStoriesForTimeline`) --
+  greedy interval-packed lanes above the event lanes, click to zoom/double-click to open, never
+  dimmed by the event-type filter or UX6b highlight, not draggable, excluded entirely (not crashed)
+  when a story has no `startYear`. Every existing event-level feature (drag-reposition, lanes,
+  eras, convergence) kept as-is. The "scoped view on a story's own page, next to other stories" half
+  of Bobby's ask needed no new component -- the story's existing Timeline tab already links to
+  `/timeline?highlight=CODE`, and since story bands are never dimmed by that highlight, visiting it
+  now shows every story band alongside this one story's own highlighted events.
+- Stage 4 Task 5 (done): the Stories list page (`app/(app)/stories/page.tsx`) rebuilt as a
+  table-of-contents view -- stage, chapters, summary, involved entities, a compact timeline
+  snapshot, prev/next by timeline order (`startYear`, floating/unset last).
+Stage 6 (Home) is done — see below. Stages 5, 7 and 8 remain un-stepped; confirm the breakdown with
+Bobby before starting each, same as Stage 3/4 were.
+- Stage 6 (done, 2026-12-14): Home (`app/(app)/page.tsx`) already had three of the spec's four
+  pieces from an earlier session (step UX1) -- the "What do you want to work on?" cards, "Continue
+  where you left off", and the AI-surfaced gap (`GapRecommender`) -- plus a global quick-create
+  shortcut already in the left nav on every page (`CreatePicker`, the "+ Create" button). The one
+  missing piece, writing stats, was added as a third panel in the same row: `getWritingStats()`
+  (`lib/studio/queries.ts`) sums `writing.plainText` word counts across every row for total words,
+  canon-only words, piece count, and pieces/words "touched in the last 7 days" (by `updatedAt`).
+  `writing` has no per-edit history table, so that last figure is each recently-touched piece's
+  *current* word count, not a true delta -- worded on the page ("Touched this week") to match what
+  it actually measures rather than implying a word-count delta that isn't tracked.
+
+**Bobby's 2026-12-14 decisions, resolving the open calls below:** Interview Mode (Stage 3) fully
+replaces `StoryAiPanel`'s helpers (review writing/facts, what happens next, what if it went wrong,
+ask anything, the six helper chips) in the box popup — Review writing/facts stay available at the
+existing `/story-builder/[code]/review` (`ReviewWorkspace`), not duplicated in the popup; "what
+happens next"'s underlying `generateBeatCardsAction` stays, since the Beats board and canvas lane
+still call it directly. The Master Timeline (Stage 4) stays the *same* `/timeline` page with every
+existing feature kept intact, extended to also show stories as their own bands — not replaced by a
+stripped-down cards-only view (overrides the "Page by page" line below). The already-built scoped
+view (a story's own Timeline tab linking to `/timeline?highlight=CODE`, step UX6b) already gives the
+"this story next to the others" view Bobby asked for once story bands exist, so no separate
+scoped-timeline component is being built for it.
+
+**Why:** Phase 11 made entry pages archetype-aware, but every page still renders fully expanded —
+Bobby said "I doubt I would ever answer most of these... I want the templates somewhere as a way to
+organize information as we go." This phase rethinks which pages he actually visits and what he does
+once there, now that the continuity system already pulls facts out of his prose. It also folds in
+structural fixes: Manuscript duplicates the Writing screen, Items duplicates Lore, and Arcs/Themes
+(built in step AR) don't have a real reason to exist yet.
+
+**Global rules (apply to every page below):**
+1. All AI-generated content lives in a right-hand sidebar, per-item Accept/Reject — nothing saves
+   until accepted (extends hard rule 1). Replaces the current free-write-then-suggestions pattern.
+2. Quick facts first, depth on demand: a compact facts table, bullet summaries for narrative
+   sections, only what's relevant shown by default — extra sections are opt-in via "+ Add", not
+   pre-rendered.
+3. Interview Mode is a wide pop-out overlay (not a narrow sidebar panel), toggled by one button that
+   remembers its state.
+4. The Writing-screen sidebar is resizable via a drag handle.
+
+**Page by page:**
+- **Character/Location pages.** Quick-facts table always visible; narrative sections render as
+  bullet summaries, not forms; only archetype-relevant sections show by default; all AI content
+  moves to the sidebar. Locations lean more on full Interview Mode than Characters do. Done, Stage 1.
+- **Writing screen.** Add editor options (font size, spellcheck, font choice incl. DM Sans). New
+  resizable right sidebar: a live, editable mini-wiki for the scene's character/location. A story's
+  outline shows in the sidebar when drafting from "Write draft". Manuscript page is removed (confirm
+  nothing links to it first). Mini-wiki sidebar done, Stage 2; outline mode done, Stage 3 Task 3;
+  Manuscript removal is Stage 8 and already confirmed moot (no such route exists). Editor options
+  (font/spellcheck) not yet confirmed done -- check before Stage 8 closes this page out.
+- **Stories page.** Becomes a table-of-contents view: stage, chapters, AI summary, involved
+  entities/events, a timeline snapshot, prev/next navigation in timeline order. Done, Stage 4 Task 5
+  (the "AI summary" is the story's own `summary` field, not a new AI call -- no AI call was in the
+  spec's own field list for this page beyond that).
+- **Story Builder + Interview Mode.** Starting a box creates a Story. Interview Mode (wide overlay):
+  synopsis → AI follow-up questions one at a time (free answer or 1 of 3 AI-suggested) → AI
+  proactively pitches "what if..." → answers accumulate into that story's own beats/events (nested in
+  its box, not top-level cards) → "Write draft" opens the Writing screen with the outline in the
+  sidebar. An answer referencing something that doesn't exist yet is a placeholder (no detour to
+  build it — that's Phase 14's auto-create-on-mention). Done, Stage 3.
+- **Master Timeline.** Every existing event-level feature stays; story bands are added on top (see
+  Bobby's decision above — this overrides the original "stories only, one card per story" framing).
+  Done, Stage 4 Task 4.
+- **Ideas (pinboard, new).** A sortable pinboard (filter by character/location/story). Item ideas
+  live here as sticky notes; Items loses its standalone page — a used item graduates into a `lore`
+  row (`category = 'item'`), mirroring beat→event. World Tree stops showing idea-stage items. Stage
+  5, not started.
+- **Home.** "Where you left off", quick-create shortcuts, an AI-surfaced gap, writing stats. Done,
+  Stage 6 -- the first three already existed from step UX1; writing stats was the only addition.
+- **Arc page (generalized to any entity, not just characters — a location can rise and fall too).**
+  Visual timeline of one entity's events, each tagged by role (setup/pressure/choice/cost/echo/turn).
+  AI proposes role-tags in the sidebar after a save; can also be built by hand. Stage 7, not started.
+- **Themes page (world-level).** Each theme shows which arcs/entities have taken a stance on it.
+  Kept separate from Arcs — collapsing them would lose cross-character pattern-spotting. Stage 7.
+
+**Technical/data-model notes:**
+- **Items → Lore.** `items` and `lore` are separate tables today. An item idea becomes a Lore row
+  (`category = 'item'`, following the existing `category = 'motif'` pattern) once it's used. Needs a
+  migration path for existing `items` rows; whether `items` is dropped or kept read-only is **open —
+  decide with Bobby, propose any schema change before generating it** (per the migrations rule).
+- Beats/Events/Stories pipeline (`beats.state`, `beats.promotedToEventId`, `storyDramatizes`,
+  `eventInvolves`) is unchanged — this phase is page/UI only for that part.
+- `arcs`/`themes` tables already exist (see "Story architecture" above) with pages scaffolded at
+  `/arcs` and `/themes` — this phase makes those pages useful, not new tables. Verify `eventArcs`/arc
+  ownership isn't hardcoded to characters before building the per-location Arc view (the table uses
+  the generic `worldSharedCols()`/`parentId` pattern, so it should already work schema-wise).
+- World Tree needs its idea-stage item filtering removed once ideas live on their own pinboard.
+- Confirm nothing else links to `/manuscript` before deleting it.
+
+**Left to the builder (not yet decided):** exact visual spacing/typography beyond the wireframes;
+exact wording of Interview Mode's follow-up/what-if prompts (match the existing interview system's
+voice, don't invent a new vocabulary); the migration script for Items → Lore.
+
+**Suggested implementation order** (confirm/reorder with Bobby): (1) global AI-sidebar + quick-facts
+shell for Character/Location, since Phase 11 already built most of the underlying pieces, (2)
+Writing-screen sidebar, (3) Story Builder + Interview Mode overhaul, (4) Master Timeline + Stories
+page, (5) Ideas pinboard + Items migration, (6) Home, (7) Arc/Themes pages, (8) Manuscript removal.
+
+**Non-goals (not designed in this phase):** Phase 14's generator/auto-create-on-mention/
+autofill-on-save (referenced for context only); no theme switcher (tracked separately under Phase
+10's "Not scheduled"); not redesigning the continuity/claims system itself, only how it surfaces.
+---
 ## Step G1: link index
 
 Needs Phase 3 done. Delivers the `links` collection and everything in "Link index" above.
@@ -2929,6 +3067,116 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-12-14 (cont'd again): Playwright-verified Stage 3/4, pushed PR #10, built Stage 6 (Home writing stats)
+
+Bobby supplied real `.env.local` credentials this session -- the first time any session could run
+the live app against real data. Browser-verified Stage 2-4 with Playwright (76 real stories, a real
+Story Builder box): Interview Mode end-to-end, the Master Timeline's story bands, the Stories
+table-of-contents page, and "Write draft"'s outline sidebar. Found and fixed two real bugs (lane-
+packing math, outline-sidebar title grammar) -- see the 2026-12-14 Playwright-pass error log entry.
+Pushed the branch and rewrote PR #10's title/description to cover the full Stage 2-4 scope (it had
+only described Stage 2). Then built Stage 6 (Home): the page already had three of the four spec
+pieces from step UX1 ("What do you want to work on?" cards, "Continue where you left off",
+`GapRecommender`) plus a global "+ Create" quick-create shortcut already in the nav; the only gap
+was writing stats, added as `getWritingStats()` (`lib/studio/queries.ts`) and a third panel on
+`app/(app)/page.tsx` -- total words, canon-only words, piece count, and pieces/words "touched in the
+last 7 days" (worded that way on purpose: `writing` has no per-edit history, so it's each touched
+piece's current word count, not a true delta). Browser-verified live (1,852 total words / 16 pieces
+/ 0 canon words / 3 pieces touched this week, all plausible against the real data). `npm run build`
+clean throughout.
+
+### Session 2026-12-14 (cont'd): Phase 13 Stage 3 (Interview Mode) and Stage 4 (Master Timeline + Stories page) built
+
+Confirmed two open calls with Bobby (Interview Mode fully replaces StoryAiPanel; Master Timeline
+keeps every existing feature and adds story bands rather than being replaced), wrote the stepped
+plan into this section, then built both stages the same session:
+
+- **Stage 3 Task 1**: `lib/ai/story-interview.ts` (`generateInterviewTurn`, one question + 3
+  candidate answers at a time, grounded in `buildAiContext`) and
+  `lib/story-builder/interview-actions.ts` (`getInterviewTurnAction`, `answerInterviewTurnAction` --
+  saves through `createBeatAction`, the same path every other beat-creation uses, then best-effort
+  runs `detectRelativeTimingLinks`).
+- **Stage 3 Task 2**: `components/story-interview-overlay.tsx`, an `absolute inset-0 z-10` overlay
+  inside the box popup's writing view, toggled by an "Interview Mode" button
+  (`components/story-builder-box-popup.tsx`), replacing `StoryAiPanel`. Deleted
+  `components/story-builder-ai-panel.tsx`, `lib/ai/ask-anything.ts`, `lib/ai/story-helpers.ts`,
+  `lib/ai/story-helper-kinds.ts`, and the five now-dead action wrappers in `lib/ai/actions.ts`
+  (`askAnythingAction`, `runStoryHelperAction`, `generateWhatIfWrongCardsAction`,
+  `acceptWhatIfCardAction`, `detectRelativeTimingLinksAction`) -- confirmed via repo-wide grep that
+  nothing else imported any of them first. Kept `generateBeatCardsAction`/`lib/ai/beats.ts`
+  (still used by the Beats board and canvas lane) and `detectRelativeTimingLinks` itself (now called
+  directly from the new interview action instead of through a button). An Interview Mode answer the
+  user picked from the 3 AI suggestions without editing gets tagged `UNK` + AI suggested on save,
+  same as the old "what if it went wrong" cards (hard rule 13); an edited or freely typed answer
+  doesn't, since it's Bobby's own words.
+- **Stage 3 Task 3**: `lib/world/mini-wiki.ts`'s new `getStoryOutlineAction` (that story's events +
+  not-yet-promoted beats, in year order) and an "Outline" tab added to `MiniWikiSidebar`
+  (`components/mini-wiki-sidebar.tsx`), open by default instead of the entity-picker Wiki tab when
+  the Writing screen carries an `?outline=STORY_CODE` param. The box popup's "Open full page" link
+  became "Write draft" and now appends that param for any writing-kind popup.
+- **Stage 4 Task 4**: `lib/world/queries.ts`'s `getStoriesForTimeline()` (plain select, no join) and
+  story bands in `components/timeline-view-inner.tsx`: a greedy interval-packing pass places each
+  story with a year into one of N "Stories" lanes (only as many as actually overlap), rendered
+  above the existing numeric event lanes in a reserved negative-id space (`STORY_LANE_BASE = -1000`
+  and below) so a drag or canvas click can tell story rows from event rows apart by id sign alone.
+  Story bands: click zooms to that story's span, double-click opens `/stories/CODE`, never dimmed by
+  the event-type filter or the UX6b highlight (a different layer), `canMove: false` so they can't be
+  dragged, and dropping an *event* item onto a story row is treated as "not a valid lane" (year
+  still updates, lane doesn't). A story with no `startYear` is simply left out of the packing pass --
+  confirmed this can't crash the renderer, satisfying the plan's own Review Focus item on floating
+  stories. The scoped "view a story's timeline next to other stories" half of Bobby's ask needed no
+  new component: the story's own Timeline tab already links to `/timeline?highlight=CODE`
+  (step UX6b), and since story bands are exempt from that dimming, visiting it now shows every story
+  band alongside this one story's own highlighted events for free.
+- **Stage 4 Task 5**: `app/(app)/stories/page.tsx` rebuilt from the generic sortable-table
+  collection view into a table-of-contents view -- one card per story with stage, its chapters
+  (`getWritingListByStory`), a compact timeline snapshot (`getEventsForStory` + not-yet-promoted
+  `getBeatsForStory`, sorted by year), involved entities (resolved from `getRelationshipsByCode`
+  through `buildCodeMap`), and prev/next links by timeline order (`startYear`, floating/unset
+  stories sorted last, same convention the Master Timeline's own band-placement uses).
+
+`npm run build` passed with zero errors after each stage and again at the end. Browser-verified with
+Playwright against real data this same session, once Bobby supplied `.env.local`'s credentials:
+Interview Mode end-to-end (question generation, accepting an unedited AI suggestion as a beat,
+confirmed the beat lands correctly on the Beats board), the Master Timeline's story bands against
+all 76 real story records, "Write draft"'s outline sidebar, and the Stories table-of-contents page.
+Two real bugs surfaced and were fixed in the same session (see the 2026-12-14 Playwright-pass error
+log entry below): the story-band lane-packing math and the outline sidebar's title grammar. One
+pre-existing, out-of-scope bug was independently reconfirmed live: the continuity check still fails
+on a retired model (`claude-sonnet-4-5`), matching the 2026-12-01 error log entry.
+
+Also cleaned up redundant documentation this session per hard rule 24: deleted
+`2026-11-28-entity-redesign-design.md`, `2026-12-02-phase-13-page-redesign-design.md`,
+`2026-12-02-phase-13-page-redesign-wireframes.html`, `_patches_tmp/`, and `_testing-report/` (its
+three still-relevant findings carried forward into the error log below first). See that date's error
+log entry for a mistake made during that cleanup and what was and wasn't recoverable.
+
+### Session 2026-12-14: Phase 13 stage 2, Writing screen mini-wiki sidebar
+
+Picked up Phase 13's suggested order at stage 2 (the reconciliation PR covered stage 1, the entity
+page's AiSidebar/sheet-editor shell). Built the resizable mini-wiki sidebar on `/write/[code]`:
+`components/mini-wiki-sidebar.tsx` (new) splits the writing screen into the editor and a right
+panel, toggled by a "Wiki" button and resized by dragging a plain `onPointerMove` handle (no
+library -- `react-resizable-panels` turned out to be a same-named but unrelated package on this
+registry, a tab-list component with no `Panel`/`PanelGroup`/`PanelResizeHandle` exports at all;
+confirmed via its actual published API before reaching for a hand-rolled drag instead, per hard
+rule 10). The panel has a Command/Popover search (reusing the existing `components/ui/command.tsx`
++ `popover.tsx`, same as `components/combobox.tsx`) listing every linkable name, with a "Mentioned
+in this piece" group pulled from the write page's existing `codeMap`. Picking an entity loads it
+through a new `lib/world/mini-wiki.ts` server action (`getMiniWikiAction`) that assembles the same
+shape of data the entity detail page already builds -- fixed fields, infobox details, sheet
+sections/answers/hidden keys/custom fields -- and renders it with the *same* `Infobox`/`SheetEditor`
+components the entity page uses, so editing here saves through the exact same server actions and
+is the same record, not a read-only copy. `npm run build` clean.
+
+**Not done yet, flagged for whoever picks this up next:** no live browser verification -- this
+session has no `APP_DATABASE_URL`/`ANTHROPIC_API_KEY` to run the real dev server against real data,
+only a dummy value for `npm run build`'s type-check. CLAUDE.md's own instruction to test UI changes
+in a browser before calling them done could not be followed here; Bobby or a session with Remote
+Control access to his device should click through `/write/[code]` with the sidebar open before
+treating this as verified, especially the drag-to-resize and the "Mentioned in this piece" list
+populating correctly from a piece of writing with real linked codes.
 
 ### Session 2026-12-13: reconciled the stale Phase 13 branch onto master
 
@@ -4130,6 +4378,7 @@ Errors are logged here when found and again when fixed.
 
 | Date found | Error | Date fixed | Fix |
 |---|---|---|---|
+| 2026-12-14 | Playwright pass against real data (Bobby supplied `.env.local`'s credentials mid-session) on Phase 13 Stage 3/4 found two bugs. (1) `components/timeline-view-inner.tsx`'s story-band lane-packing computed each band's "end" as `s.endYear ?? start` when deciding whether a lane was free for reuse, but the band actually *rendered* at least `ITEM_WIDTH_YEARS` (8 years) wide regardless -- for any story with no `endYear`, the packing could free its lane up to 8 years before the rendered bar actually ended, so two such stories starting less than 8 years apart could visually overlap in the same lane. (2) `components/mini-wiki-sidebar.tsx`'s outline sidebar title read `${storyName}'s outline`, which for a story already named with a trailing possessive-reading word (e.g. "Sero's Childhood") rendered "Sero's Childhood's outline". Neither was visible from `tsc`/`npm run build`, which stayed clean throughout -- both needed the real browser pass to surface, per CLAUDE.md's instruction to test UI changes in a browser. Also reconfirmed live (not fixed, out of scope -- see the 2026-12-01 row below): the continuity check still fails with "model: claude-sonnet-4-5 was not found." | 2026-12-14 | (1) Lane-packing now computes `end = Math.max(s.endYear ?? start, start + ITEM_WIDTH_YEARS)`, matching the rendered band width exactly, and the three other places that re-derived the same padding (the story item's own `end_time`, the click-to-zoom range, the minimap's total-range calc) were simplified to read `b.end`/`story.end` directly instead of re-applying `Math.max(..., + ITEM_WIDTH_YEARS)` a second time. (2) Title changed to `Outline — ${storyName}`. Verified live: reloaded `/timeline` (9 real story lanes, no visual collisions) and `/write/W35?outline=S76` (title now reads "Outline — Sero's Childhood"). `npx tsc --noEmit` clean after both fixes. |
 | 2026-12-13 | `lib/sheets/answers.ts` ended up with two separate, differently-keyed implementations of `hiddenSheetKeys()` after merging master with the stale Phase 13 branch: `git am --3way` auto-merged the file with no conflict markers because the two additions (master's old `SHEET_HIDDEN_KEY`-keyed version and the branch's newer `HIDDEN_KEYS_ROW_ID`-keyed one, added independently to the same file) didn't textually overlap -- but a duplicate function name is a build error either way. `npm run build` caught it immediately (hard rule 11), right where a clean merge with no conflicts could otherwise have hidden it. | 2026-12-13 | Kept the newer `HIDDEN_KEYS_ROW_ID`/`setSheetKeyHiddenAction` mechanism (the one `components/sheet-editor.tsx`'s resolved version now calls) and removed the old `SHEET_HIDDEN_KEY` one, folding its reserved-key exclusion into the same set so neither hidden-keys row leaks into `sheetAnswers`/`sheetLabels`. A reminder that `git am --3way` reporting "no conflicts" on a file is not the same as the file being correct -- always worth a build, not just a clean merge, especially on a file both branches touched. |
 | 2026-11-28 | The canon check on `/write/W1` failed with Vercel's "Free tier users do not have access to this model" although `ANTHROPIC_API_KEY` is in `.env.local`. The code already used `@ai-sdk/anthropic`, but that provider reads `ANTHROPIC_BASE_URL` from the environment, and Next.js never overrides a variable already set on the machine, so a machine-wide `ANTHROPIC_BASE_URL` (and/or `ANTHROPIC_API_KEY`) pointing at Vercel's AI Gateway silently wins over `.env.local`. | 2026-11-28 | New `lib/ai/provider.ts` pins the provider to `https://api.anthropic.com/v1` and `checkAnthropicKey()` fails with a plain message when the key is not an `sk-ant-` Console key. `lib/ai/model.ts` and `lib/continuity/analyze.ts` both use it. Verified with `ANTHROPIC_BASE_URL` set to the Gateway: the old provider called `ai-gateway.vercel.sh`, the pinned one calls `api.anthropic.com`. |
 | 2026-11-28 | `LinkedPicker`'s `linkHref` prop was a plain function, passed from two server components (`app/(app)/arcs/[slug]/page.tsx` and `app/(app)/events/[slug]/page.tsx`) into this client component -- React Server Components only allow a Server Action reference across that boundary, not an arbitrary closure, so visiting either page threw "Functions cannot be passed directly to Client Components" in the browser console. `tsc`/`npm run build` never catch this; it only showed up once the live app was actually opened in a browser after the AR1 migration was applied. The `onAdd`/`onRemove` props (inline arrow functions wrapping a server action call, e.g. `(themeId, stance) => setArcThemeAction(doc.id, themeId, stance)`) had the identical problem one prop later in the same object, just not yet reached by the renderer's first thrown error. | 2026-11-28 | Replaced `linkHref: (code) => string` with a plain string prop (`hrefBase`), since it was only ever display-formatting logic with no reason to cross the boundary as a function at all. Replaced the server-component `onAdd`/`onRemove` closures with `.bind(null, doc.id)` partial application directly on the exported server actions -- Next.js specially serializes a *bound* Server Action reference, just not an inline wrapper closure around one. The Story Builder popup's two `LinkedPicker` usages (`components/story-builder-box-popup.tsx`) needed only the `hrefBase` rename, since that whole file is `'use client'` and a client-to-client closure prop was never the problem. Caught by opening `/arcs/[code]` and `/events/[slug]` in a real browser and checking the console, per CLAUDE.md's instruction to test UI changes in a browser rather than relying on type-checking alone; `tsc --noEmit` and `npm run build` stayed clean throughout, confirming they would never have caught this on their own. |
@@ -4158,6 +4407,8 @@ Errors are logged here when found and again when fixed.
 | 2026-11-30 | Phase 12 P3: committing a predicted entity name as a `MentionNode` (`wordNode.replace(...)`) never moved the selection afterward, leaving it pointing at the now-detached `wordNode`. The very next autosave's `$convertToMarkdownString` call, running against a state with a dangling selection, silently dropped the mention from the exported Markdown entirely (confirmed via a direct DB read: the saved text had a double space where the mention should have been). Found via the same P5 Playwright pass. | 2026-11-30 | Added `chip.selectNext(0, 0)` right after `wordNode.replace(chip)`, matching the exact pattern `NameLinkPlugin`'s own `onSelectOption` already uses for the identical operation. Re-verified live and via a direct DB read: the mention now saves as `[Giana](C2)` and survives a reload. `app/(app)/write/[code]/editor.tsx`. |
 | 2026-11-27 | Story Builder: Fit View does not actually fit real, widely-spread data. `minZoom={0.2}` combined with `YEAR_WIDTH = 160` means any two boxes more than ~27 years apart cannot be brought into frame -- Fit View clamps at `minZoom` rather than zooming out further, leaving every box entirely outside the visible canvas (confirmed via each node's `getBoundingClientRect()` falling well outside the canvas wrapper's bounds after clicking Fit View on a 156-year-apart test spread: a character at year 4 and an event at year 160). The resulting broken zoom/pan also persists, since the viewport is saved to `boards.viewport`. The Traveler's story spans centuries, so this is not an edge case. | 2026-11-27 | Asked Bobby: lower `minZoom` rather than remove it. Real `events`/`stories` run roughly year 0 to year 2000, so `minZoom` is now `0.002` (room past that full span). Re-verified live: a 156-year spread (the original failing case) now shows both boxes genuinely on screen after Fit View; a near-maximum ~2000-year spread (year 4 to year 2000) now lands both boxes inside the canvas bounds too, though at that extreme each box is sub-pixel (the inherent cost of fitting a multi-century spread into one view, not a further bug -- the user zooms into a cluster manually from there). `components/story-builder-canvas.tsx`. |
 | 2026-11-30 | Story Builder box popup (Characters/Locations/Events/Items/Lore linker, `InvolvesQuestion` in `components/story-builder-box-popup.tsx`): typing "Sero" to link C1 reported "No character found for 'Sero'" even though Sero is C1 and exists. Root cause, confirmed with a direct read-only query against `APP_DATABASE_URL`: C1's `name` column is stored as `"SERO"` (all caps), and `resolveCodeLookup`'s name-search fallback (`lib/world/queries.ts`) used Postgres' case-sensitive `like()`, which never matches different-case input against an all-caps (or any differently-cased) stored name. Flagged live by Bobby. | 2026-11-30 | Switched all three `like()` calls in that fallback (events, stories, every other world table) to drizzle-orm's `ilike()`. Confirmed with a direct DB query that `ilike('%Sero%')` matches `"SERO"`; re-verified live by adding "Sero" to a story's Characters list through the same popup and confirming it resolved to SERO (C1). |
+| 2026-12-01 | A Playwright testing pass (`_testing-report/`, never committed) found three still-relevant issues, carried forward here before that report was deleted 2026-12-14 as part of the three-file cleanup: (1) the continuity check calls a retired model and fails every time; (2) the Story Builder box-merge toast's "Undo" button doesn't reverse the relationship it just created; (3) the Tables feature's CSV import silently drops any CSV column that doesn't match an existing column label, no warning. | *(1) and (2) unconfirmed live this session (no `APP_DATABASE_URL`); (3) confirmed still present by reading `components/table-grid.tsx`'s `handleImportFile` 2026-12-14 — `headerToKey.get(header.toLowerCase())` silently skips any header with no matching existing column.* | Not fixed. (1): `lib/continuity/analyze.ts`'s `MODEL` constant still defaults to `claude-sonnet-4-5`. (2): `components/story-builder-canvas.tsx`'s merge-toast Undo handler reads as structurally correct (calls `deleteRelationshipAction` and the matching `removeStoryInvolvesAction`/`removeEventInvolvesAction`) — worth a live re-check before assuming it's still broken. (3) needs `handleImportFile` to add any new CSV header as a new column (or warn and skip it on purpose) instead of silently dropping it. None of these block Phase 13. |
+| 2026-12-14 | Deleted `2026-11-28-entity-redesign-design.md`, `2026-12-02-phase-13-page-redesign-design.md` and `...-wireframes.html` (hard rule 24 cleanup) on the assumption their content was already condensed into this file's Phase 13 section — true on the stale local branch where that assumption was formed, but false on `claude/phase-13-writing-sidebar`/`master`: last session's reconciliation (PR #9) never carried the condensed section over, only a session-log entry, so this file was missing the Phase 13 spec entirely until this fix. The three deleted files were never committed anywhere (`git log --all` on each returns nothing), so their *original* prose/wireframes are gone for good. | 2026-12-14 | The condensed spec itself was not actually lost — it survived in commit `25c118d` on the never-pushed local branch `claude/phase-13-page-redesign` (`git show 25c118d:traveler-wiki-build-plan.md`), and is restored into this file's "Phase 13" section above, with Bobby's 2026-12-14 Stage 3/4 decisions layered on top. Lesson: when a design doc's content is claimed to be "already condensed" into this file, verify that claim on the actual current branch before deleting the source, not from a read performed on a different branch earlier in the same session. |
 
 ## Explicitly out of scope
 

@@ -12,10 +12,6 @@ import { getEntitySheet, ARCHETYPE_FIELD_NAME, type SheetSection } from '@/lib/s
 import { getEntryByCode } from '@/lib/world/queries'
 import { PREFIX_TO_SLUG } from '@/lib/codes'
 import { generateBeatCards, type BeatCard } from './beats'
-import { askAnything } from './ask-anything'
-import { runStoryHelper, generateWhatIfWrongCards } from './story-helpers'
-import type { HelperKind, WhatIfCard } from './story-helper-kinds'
-import { detectRelativeTimingLinks } from './relative-timing'
 import { generatePromptAnswers, getPromptById, listPromptGroupsForCollection, type PromptGroup } from './prompts'
 import { buildAiContext, resolveIdForCode } from './context'
 import type { ProposedValue } from './types'
@@ -95,74 +91,14 @@ export async function generateBeatCardsAction(storyCode: string): Promise<{ ok: 
   }
 }
 
-// ─── askAnythingAction ──────────────────────────────────────────────────────────
-// Step SB7's "Ask AI anything" chip: one bounded call, Bobby's question plus this record's own
-// context, nothing ever written.
-export async function askAnythingAction(code: string, question: string): Promise<{ ok: boolean; answer?: string; error?: string }> {
-  try {
-    const result = await askAnything(code, question)
-    if (result.error) return { ok: false, error: result.error }
-    return { ok: true, answer: result.answer }
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) }
-  }
-}
-
-// ─── runStoryHelperAction ────────────────────────────────────────────────────────
-// Step B2's six "more helper ideas" chips (Loose ends and open promises, Ripple effects,
-// Dialogue and character voice, Pacing and tension, Foreshadowing, What does each character want
-// here): same shape as askAnythingAction, a canned question instead of Bobby's own, nothing ever
-// written.
-export async function runStoryHelperAction(kind: HelperKind, code: string): Promise<{ ok: boolean; answer?: string; error?: string }> {
-  try {
-    const result = await runStoryHelper(kind, code)
-    if (result.error) return { ok: false, error: result.error }
-    return { ok: true, answer: result.answer }
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) }
-  }
-}
-
-// ─── generateWhatIfWrongCardsAction ──────────────────────────────────────────────
-// Step B2's "What if it went wrong" chip: read-only, same shape as generateBeatCardsAction.
-export async function generateWhatIfWrongCardsAction(storyCode: string): Promise<{ ok: boolean; cards?: WhatIfCard[]; error?: string }> {
-  try {
-    const result = await generateWhatIfWrongCards(storyCode)
-    if (result.error) return { ok: false, error: result.error }
-    return { ok: true, cards: result.cards }
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) }
-  }
-}
-
-// ─── acceptWhatIfCardAction ───────────────────────────────────────────────────────
-// Creates the beat through the exact same path as "What happens next" (acceptBeatCardAction), then
-// tags it UNK and AI suggested -- "What happens next" itself predates this requirement (step SB7),
-// but step B2's own instructions are explicit: "accepted text carries UNK and AI suggested."
-export async function acceptWhatIfCardAction(storyId: number, name: string, summary: string): Promise<{ ok: boolean; id?: number; code?: string; error?: string }> {
-  const { acceptBeatCardAction } = await import('@/lib/story-builder/popup-actions')
-  const result = await acceptBeatCardAction(storyId, name, summary)
-  if (!result.ok || !result.id) return result
-
-  const { unkId, aiId } = await ensureBuiltinTags()
-  await updateTagsAction('beats', result.id, [unkId, aiId], 'Added by the "What if it went wrong" AI suggestion. Double check before removing UNK.')
-  return result
-}
-
-// ─── detectRelativeTimingLinksAction ─────────────────────────────────────────────
-// Step B3: scans a story's own writing for "N years after/before <event>" phrasing against the
-// events already linked to it, and queues a pending ai_proposals row (kind 'relationship') for
-// each one found -- nothing is ever written until acceptProposalAction below applies it.
-export async function detectRelativeTimingLinksAction(storyCode: string): Promise<{ ok: boolean; created?: number; error?: string }> {
-  try {
-    const result = await detectRelativeTimingLinks(storyCode)
-    if (result.error) return { ok: false, error: result.error }
-    if (result.created > 0) revalidatePath('/ai-inbox')
-    return { ok: true, created: result.created }
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) }
-  }
-}
+// Phase 13 Stage 3: askAnythingAction, runStoryHelperAction, generateWhatIfWrongCardsAction,
+// acceptWhatIfCardAction and detectRelativeTimingLinksAction were removed here 2026-12-14 along
+// with the StoryAiPanel they only served -- Interview Mode
+// (components/story-interview-overlay.tsx, lib/ai/story-interview.ts,
+// lib/story-builder/interview-actions.ts) absorbs what happens next, what if it went wrong, ask
+// anything and the six helper chips into one question loop; review writing/facts stay at
+// /story-builder/[code]/review; detectRelativeTimingLinks now runs automatically from
+// answerInterviewTurnAction instead of a button.
 
 // ─── startInterviewAction ───────────────────────────────────────────────────────
 // Phase 13: one model call reading a free-write against the record's own sheet (resolved here by

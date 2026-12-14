@@ -41,6 +41,17 @@ export interface TimelineEraInput {
   imageUrl: string | null;
 }
 
+// Phase 13 Stage 4: the Master Timeline's story bands. Plain data, no board/graph shape needed --
+// positions are computed fresh every render from startYear/endYear, same as every other timeline
+// input (hard rule 15: layout belongs to the record's own fields here, not a board).
+export interface TimelineStoryInput {
+  code: string;
+  name: string;
+  startYear: number | null;
+  endYear: number | null;
+  yearLabel: string | null;
+}
+
 const TIMELINE_KEYS = {
   groupIdKey: "id",
   groupTitleKey: "title",
@@ -67,6 +78,9 @@ const PRIMARY_HEADER_HEIGHT = 22;
 const YEAR_HEADER_HEIGHT = 30;
 const HEADER_HEIGHT = PRIMARY_HEADER_HEIGHT + YEAR_HEADER_HEIGHT;
 const SIDEBAR_WIDTH = 72;
+// Story lanes get their own id space, entirely separate from (numeric, >= 0) event lanes, so a
+// drag or a canvas click can tell the two kinds of row apart by id alone.
+const STORY_LANE_BASE = -1000;
 
 const EVENT_TYPE_OPTIONS: MultiSelectOption[] = [
   { value: "celestial", label: "Celestial" },
@@ -112,6 +126,7 @@ function bandPercent(startMs: number, endMs: number, visibleStart: number, visib
 export default function TimelineView({
   events,
   eras,
+  stories = [],
   focusEraCode,
   gaps = [],
   highlightEventIds = null,
@@ -119,6 +134,9 @@ export default function TimelineView({
 }: {
   events: TimelineEventInput[];
   eras: TimelineEraInput[];
+  // Phase 13 Stage 4: the Master Timeline's story bands, one row per non-overlapping lane. Empty
+  // by default so every other caller of this view (none currently pass stories) is unaffected.
+  stories?: TimelineStoryInput[];
   focusEraCode?: string | null;
   gaps?: TimeGap[];
   // Step UX6b: "View in the master timeline" from an entry's own Timeline tab. Non-highlighted
@@ -140,10 +158,60 @@ export default function TimelineView({
     return [...used].sort((a, b) => a - b);
   }, [events]);
 
-  const groups: TimelineGroupBase[] = useMemo(
+  const eventGroups: TimelineGroupBase[] = useMemo(
     () => lanes.map((lane) => ({ id: lane, title: `Lane ${lane}` })),
     [lanes],
   );
+
+  // Greedy interval packing: a story only gets its own lane when its year range actually
+  // overlaps another story already placed, so most of the time this is a single row.
+  const storyBands = useMemo(() => {
+    const placeable = stories.filter((s) => s.startYear != null);
+    const sorted = [...placeable].sort((a, b) => a.startYear! - b.startYear!);
+    const laneEnds: number[] = [];
+    return sorted.map((s) => {
+      const start = s.startYear!;
+      // Match the rendered band's actual width (storyItems below) exactly, so the packing never
+      // frees a lane sooner than the band drawn in it actually ends.
+      const end = Math.max(s.endYear ?? start, start + ITEM_WIDTH_YEARS);
+      let lane = laneEnds.findIndex((laneEnd) => laneEnd <= start);
+      if (lane === -1) { lane = laneEnds.length; laneEnds.push(end); }
+      else laneEnds[lane] = end;
+      return { ...s, start, end, lane };
+    });
+  }, [stories]);
+
+  const storyLaneCount = useMemo(
+    () => storyBands.reduce((max, b) => Math.max(max, b.lane + 1), 0),
+    [storyBands],
+  );
+
+  const storyGroups: TimelineGroupBase[] = useMemo(
+    () => Array.from({ length: storyLaneCount }, (_, i) => ({
+      id: STORY_LANE_BASE - i,
+      title: i === 0 ? "Stories" : `Stories ${i + 1}`,
+    })),
+    [storyLaneCount],
+  );
+
+  const storyItems: TimelineItemBase<number>[] = useMemo(
+    () => storyBands.map((b) => ({
+      id: `STORY-${b.code}`,
+      group: STORY_LANE_BASE - b.lane,
+      title: b.name,
+      start_time: toMs(b.start),
+      end_time: toMs(b.end), // already padded to at least ITEM_WIDTH_YEARS by storyBands above
+      canResize: false,
+      canMove: false,
+    })),
+    [storyBands, toMs],
+  );
+
+  const storyByCode = useMemo(() => new Map(storyBands.map((b) => [b.code, b])), [storyBands]);
+
+  // Story rows always lead the sidebar, ahead of the event lanes, so Bobby sees what stories are
+  // in play before the per-event lanes below them.
+  const groups: TimelineGroupBase[] = useMemo(() => [...storyGroups, ...eventGroups], [storyGroups, eventGroups]);
 
   const [items, setItems] = useState<TimelineItemBase<number>[]>(() =>
     events.map((e) => ({
@@ -236,13 +304,16 @@ export default function TimelineView({
   // (UX6b's `?highlight=`) always shows regardless of zoom.
   const childEventHideSpanMs = useMemo(() => sortOrderToMs(CHILD_EVENT_HIDE_SPAN_YEARS) - sortOrderToMs(0), []);
   const visibleItems = useMemo(() => {
-    if (visibleRange.end - visibleRange.start <= childEventHideSpanMs) return items;
-    return items.filter((it) => {
-      const ev = eventById.get(String(it.id));
-      if (!ev?.parentEventId) return true;
-      return highlightEventIds != null && highlightEventIds.includes(String(it.id));
-    });
-  }, [items, visibleRange, childEventHideSpanMs, eventById, highlightEventIds]);
+    const base =
+      visibleRange.end - visibleRange.start <= childEventHideSpanMs
+        ? items
+        : items.filter((it) => {
+            const ev = eventById.get(String(it.id));
+            if (!ev?.parentEventId) return true;
+            return highlightEventIds != null && highlightEventIds.includes(String(it.id));
+          });
+    return [...storyItems, ...base];
+  }, [items, visibleRange, childEventHideSpanMs, eventById, highlightEventIds, storyItems]);
 
   // Ctrl/pinch-to-zoom on the timeline scrolls the page behind it unless we stop the
   // wheel event ourselves — react-calendar-timeline's own handler doesn't prevent the
@@ -316,17 +387,21 @@ export default function TimelineView({
   // Mini-map: the full navigable range (padded a little past the earliest/latest event) and a
   // tick per event, in the same compressed-ms space the main canvas scrolls in.
   const { totalStart, totalEnd } = useMemo(() => {
-    const years = events.map((e) => e.sortOrder);
+    const years = [...events.map((e) => e.sortOrder), ...storyBands.flatMap((b) => [b.start, b.end])];
     const minYear = Math.min(DEFAULT_START, ...years) - 10;
     const maxYear = Math.max(DEFAULT_END, ...years.map((y) => y + ITEM_WIDTH_YEARS)) + 10;
     return { totalStart: toMs(minYear), totalEnd: toMs(maxYear) };
-  }, [events, toMs]);
+  }, [events, storyBands, toMs]);
   const tickPositions = useMemo(() => events.map((e) => toMs(e.sortOrder)), [events, toMs]);
 
   function handleItemMove(itemId: string | number, dragTime: number, newGroupOrder: number) {
     const id = String(itemId);
+    if (id.startsWith("STORY-")) return; // story bands aren't draggable (canMove: false already blocks this, belt and suspenders)
     const newSortOrder = Math.round(toYear(dragTime));
-    const newLane = groups[newGroupOrder]?.id as number | undefined;
+    const candidateLane = groups[newGroupOrder]?.id as number | undefined;
+    // Dropping an event onto a story row is not a valid lane -- keep the year change but leave
+    // the event in its current lane rather than parking it in the Stories row.
+    const newLane = candidateLane != null && candidateLane >= 0 ? candidateLane : undefined;
     setItems((prev) =>
       prev.map((it) =>
         it.id === id
@@ -358,19 +433,33 @@ export default function TimelineView({
     }
   }
 
-  // Single click zooms to fit the event (and its sub-events, if any); double click opens it.
+  // Single click zooms to fit the event (and its sub-events, if any) or story span; double click opens it.
   function handleItemClick(itemId: string | number) {
-    const ev = eventById.get(String(itemId));
+    const id = String(itemId);
+    if (id.startsWith("STORY-")) {
+      const story = storyByCode.get(id.slice("STORY-".length));
+      if (story) goToRange(toMs(story.start - 3), toMs(story.end + 3));
+      return;
+    }
+    const ev = eventById.get(id);
     if (ev) zoomToEvent(ev);
   }
 
   function handleItemDoubleClick(itemId: string | number) {
-    const ev = eventById.get(String(itemId));
+    const id = String(itemId);
+    if (id.startsWith("STORY-")) {
+      router.push(`/stories/${id.slice("STORY-".length)}`);
+      return;
+    }
+    const ev = eventById.get(id);
     if (ev?.slug) router.push(`/events/${ev.slug}`);
   }
 
-  // Click empty space to add an event at that year and lane.
+  // Click empty space to add an event at that year and lane. A click in a story row has no
+  // "new event" meaning (hard rule 18: boxes are records, stories aren't created from the
+  // timeline), so it's a no-op there.
   function handleCanvasClick(groupId: string | number, time: number) {
+    if (typeof groupId === "number" && groupId < 0) return;
     const year = Math.round(toYear(time));
     router.push(`/events/new?startYear=${year}&lane=${groupId}`);
   }
@@ -518,15 +607,21 @@ export default function TimelineView({
           onItemDoubleClick={handleItemDoubleClick}
           onCanvasClick={handleCanvasClick}
           itemRenderer={({ item, itemContext, getItemProps }) => {
-            const ev = eventById.get(String(item.id));
-            const color = colorForEventType(ev?.eventType ?? null);
+            const itemId = String(item.id);
+            const isStory = itemId.startsWith("STORY-");
+            const ev = eventById.get(itemId);
+            const color = isStory ? "#0f766e" : colorForEventType(ev?.eventType ?? null);
             // getItemProps computes and owns the outer wrapper's top/height (its row-stacking
             // math) — any top/height passed in here gets silently overwritten back to its own
             // value. Importance-driven sizing has to live on an inner div instead, which the
             // library never touches.
-            const scale = heightForImportance(ev?.importance ?? null);
-            const dimmed = (typeFilter.length > 0 && !(ev?.eventType && typeFilter.includes(ev.eventType)))
-              || (highlightEventIds != null && highlightEventIds.length > 0 && !highlightEventIds.includes(String(item.id)));
+            const scale = isStory ? 0.9 : heightForImportance(ev?.importance ?? null);
+            // Story bands are a different layer from the event-type filter and the UX6b
+            // event-level highlight -- they stay fully visible regardless of either.
+            const dimmed = !isStory && (
+              (typeFilter.length > 0 && !(ev?.eventType && typeFilter.includes(ev.eventType)))
+              || (highlightEventIds != null && highlightEventIds.length > 0 && !highlightEventIds.includes(itemId))
+            );
             const { key, ...itemProps } = getItemProps({
               style: { backgroundColor: "transparent", border: "none" },
             });

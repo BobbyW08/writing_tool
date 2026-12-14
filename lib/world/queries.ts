@@ -378,6 +378,17 @@ export async function getEventsList() {
   return { docs, totalDocs: docs.length }
 }
 
+// ─── getStoriesForTimeline ────────────────────────────────────────────────────
+// Phase 13 Stage 4: the Master Timeline's new story bands. A plain select, same shape as every
+// other timeline input -- no join needed, startYear/endYear/floating already live on `stories`.
+export async function getStoriesForTimeline() {
+  return appDb.select({
+    id: schema.stories.id, code: schema.stories.code, name: schema.stories.name,
+    startYear: schema.stories.startYear, endYear: schema.stories.endYear,
+    yearLabel: schema.stories.yearLabel, floating: schema.stories.floating, stage: schema.stories.stage,
+  }).from(schema.stories)
+}
+
 // ─── getEventByCode ───────────────────────────────────────────────────────────
 export async function getEventByCode(code: string) {
   await getAllTags()

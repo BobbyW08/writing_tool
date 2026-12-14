@@ -118,6 +118,42 @@ export async function getWritingListByStory(storyId: number): Promise<WritingLis
   })
 }
 
+export type WritingStats = {
+  totalWords: number
+  totalPieces: number
+  canonWords: number
+  touchedLast7DaysPieces: number
+  touchedLast7DaysWords: number
+}
+
+// Home screen's writing stats panel (Phase 13 Stage 6). `writing` has no per-edit history, so
+// "touched in the last 7 days" is each such piece's current word count, not a true word delta --
+// worded on the page to match what it actually measures.
+export async function getWritingStats(): Promise<WritingStats> {
+  const rows = await appDb.select({
+    plainText: schema.writing.plainText,
+    canonState: schema.writing.canonState,
+    updatedAt: schema.writing.updatedAt,
+  }).from(schema.writing)
+
+  const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000
+  const stats: WritingStats = {
+    totalWords: 0, totalPieces: rows.length, canonWords: 0,
+    touchedLast7DaysPieces: 0, touchedLast7DaysWords: 0,
+  }
+  for (const r of rows) {
+    const plain = (r.plainText ?? '').trim()
+    const words = plain ? plain.split(/\s+/).length : 0
+    stats.totalWords += words
+    if (r.canonState === 'canon') stats.canonWords += words
+    if (r.updatedAt.getTime() >= sevenDaysAgo) {
+      stats.touchedLast7DaysPieces += 1
+      stats.touchedLast7DaysWords += words
+    }
+  }
+  return stats
+}
+
 export async function getStoryList(): Promise<{ id: number; code: string; name: string }[]> {
   return appDb.select({ id: schema.stories.id, code: schema.stories.code, name: schema.stories.name })
     .from(schema.stories)
