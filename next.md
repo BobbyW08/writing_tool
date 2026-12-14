@@ -11,41 +11,40 @@ Phase 13 (the page redesign) is Bobby's current top priority. Full spec, page-by
 global rules are in `traveler-wiki-build-plan.md`'s Phase 13 section — that is the only copy now
 (the original design doc and wireframes were deleted 2026-12-14; see that date's error log entry).
 
-Stage 1 (entity detail page) is merged to `master`. Stages 2-4 are all built on branch
-`claude/phase-13-writing-sidebar` (PR #10 open for Stage 2; Stage 3/4 not yet pushed to that PR):
+Stage 1 (entity detail page) is merged to `master`. Stages 2, 3, 4 and 6 are all built on branch
+`claude/phase-13-writing-sidebar`, pushed to PR #10, `npm run build` clean and browser-verified with
+Playwright against real data (Bobby supplied `.env.local`'s real credentials this session):
 - Stage 2: Writing-screen mini-wiki sidebar.
 - Stage 3: Story Builder Interview Mode overlay, fully replacing the old `StoryAiPanel` (review
   writing/facts stayed at the existing `/story-builder/[code]/review`), plus "Write draft" opening
   the Writing screen with a story-outline tab in the Stage 2 sidebar.
 - Stage 4: story bands on the Master Timeline (`/timeline`, every existing event-level feature kept
   as-is) and the Stories list page rebuilt as a table-of-contents view.
+- Stage 6: Home's writing-stats panel. The page's other three spec pieces ("What do you want to work
+  on?" cards, "Continue where you left off", the AI-surfaced gap) already existed from step UX1, and
+  quick-create shortcuts already existed as the global "+ Create" nav button -- so this stage was
+  just the one missing panel (`getWritingStats()` in `lib/studio/queries.ts`).
 
-`npm run build` is clean (zero errors). **Stages 2-4 are now browser-verified** — Bobby supplied
-`.env.local`'s real credentials this session, and a Playwright pass against real data (76 real
-stories, a real Story Builder box) exercised Interview Mode end-to-end (question generation,
-accepting an AI suggestion, the beat landing correctly on the Beats board), the Master Timeline's
-story bands, "Write draft"'s outline sidebar, and the Stories table-of-contents page. Two real bugs
-surfaced and were fixed in the same session (story-band lane-packing math; an outline-sidebar title
-grammar bug) — see the 2026-12-14 Playwright-pass error log entry for detail. Not yet pushed to
-PR #10 or merged — that's still Bobby's call.
+Two real bugs surfaced during the Stage 3/4 Playwright pass and were fixed the same session
+(story-band lane-packing math; an outline-sidebar title grammar bug) — see the 2026-12-14
+Playwright-pass error log entry for detail. PR #10's title/description were rewritten to cover the
+full Stage 2-4 scope (it previously only described Stage 2). **Not yet merged — that's Bobby's call.**
 
 ## Do this next
 
-1. Get Bobby's go to push the Stage 3/4 commits onto PR #10 (or open a follow-up PR on the same
-   branch) and merge. Nothing further needs to happen locally first — the build is clean and the
-   Playwright pass is done.
-2. Continue with Stage 6 (Home) or Stage 7 (Arc/Themes pages) next — neither needs a schema change.
-   Confirm each stage's exact breakdown with Bobby before starting, same as Stages 3/4 were.
+1. Get Bobby's go to merge PR #10.
+2. Continue with Stage 7 (Arc/Themes pages) next — no schema change needed (`arcs`/`themes` tables
+   already exist from step AR). Confirm the exact breakdown with Bobby before starting, same as
+   every other stage this phase.
 3. Stage 5 (Ideas pinboard + the Items→Lore migration) needs a real schema change and a migration
    path decided with Bobby first — do not start it without that conversation. Stage 8 (Manuscript
-   removal) is already confirmed moot, no such route exists.
-4. Separately, flag to Bobby (not fix as part of Phase 13):
-   - The "editor options" line in the Writing screen's page-by-page spec (font size, spellcheck,
-     font choice incl. DM Sans) — unclear whether this was already built in an earlier session;
-     check before Stage 8 closes that page out.
-   - The continuity check still fails live with "model: claude-sonnet-4-5 was not found. It was
-     retired on 2026-11-30" — reconfirmed live this session via the box popup's writing editor.
-     Logged 2026-12-01, still not fixed, out of scope for Phase 13.
+   removal) is already confirmed moot, no such route exists, though the Writing screen's "editor
+   options" line (font size, spellcheck, font choice incl. DM Sans) still needs checking before that
+   page is considered closed out — unclear whether it was already built in an earlier session.
+4. Separately, flag to Bobby (not fix as part of Phase 13): the continuity check still fails live
+   with "model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30" — reconfirmed live
+   this session via the box popup's writing editor. Logged 2026-12-01, still not fixed, out of scope
+   for Phase 13.
 
 ## Do not
 

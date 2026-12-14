@@ -2,6 +2,7 @@ import Link from 'next/link'
 import {
   getCollectionCount, getCollectionNeedsAttentionCount, getRecentEdits,
 } from '@/lib/world/queries'
+import { getWritingStats } from '@/lib/studio/queries'
 import { GapRecommender } from '@/components/gap-recommender'
 
 // Step UX1: "What do you want to work on?" (board 1). The old per-collection card gallery that
@@ -48,11 +49,12 @@ function relativeTime(updatedAt: string): string {
 
 export default async function HomePage() {
   const countable = HOME_CARDS.filter((c) => c.slug !== 'timeline')
-  const [counts, attentionCounts, recent, eraCount] = await Promise.all([
+  const [counts, attentionCounts, recent, eraCount, writingStats] = await Promise.all([
     Promise.all(countable.map((c) => getCollectionCount(c.slug))),
     Promise.all(countable.map((c) => getCollectionNeedsAttentionCount(c.slug))),
     getRecentEdits(1),
     getCollectionCount('eras'),
+    getWritingStats(),
   ])
   const latest = recent[0]
 
@@ -110,6 +112,22 @@ export default async function HomePage() {
               </Link>
             )}
           </div>
+        </section>
+
+        <section className="flex flex-1 min-w-[220px] flex-col gap-3 rounded-lg border bg-card p-5">
+          <div className="text-lg font-semibold">Writing stats</div>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
+            <dt className="text-muted-foreground">Total words</dt>
+            <dd className="text-right font-medium">{writingStats.totalWords.toLocaleString()}</dd>
+            <dt className="text-muted-foreground">Canon words</dt>
+            <dd className="text-right font-medium">{writingStats.canonWords.toLocaleString()}</dd>
+            <dt className="text-muted-foreground">Pieces</dt>
+            <dd className="text-right font-medium">{writingStats.totalPieces.toLocaleString()}</dd>
+            <dt className="text-muted-foreground">Touched this week</dt>
+            <dd className="text-right font-medium">
+              {writingStats.touchedLast7DaysPieces.toLocaleString()} pieces, {writingStats.touchedLast7DaysWords.toLocaleString()}w
+            </dd>
+          </dl>
         </section>
       </div>
 

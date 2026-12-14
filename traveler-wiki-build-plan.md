@@ -2007,7 +2007,7 @@ canvas". AR is "Story architecture". G, W, U and P0 have their own sections.
 | 18 | PR #6 | World Tree moved into the left sidebar, collapsible sections, creation order. Not a numbered phase or step -- merged 2026-12-01 |
 | 19 | PR #3 | Pin AI calls directly to Anthropic's API, bypassing any machine-wide `ANTHROPIC_BASE_URL`. Open since 2026-11-28, merged to `master` 2026-12-07 via PR #7 |
 | 20 | Phase 12, P1-P6 | Predictive inline word completion. Gate P12 checked off 2026-11-30 on `claude/phase-12`, merged to `master` 2026-12-07 via PR #7 |
-| 21 | Phase 13, Stage 1-4 | Page redesign: entity page `AiSidebar`/`SheetEditor` (Stage 1, merged), Writing-screen mini-wiki sidebar (Stage 2, PR #10). Stage 3 (Story Builder + Interview Mode overhaul) and Stage 4 (Master Timeline + Stories page) confirmed with Bobby and built 2026-12-14, `npm run build` clean, not yet browser-verified -- Playwright pass needed before merging |
+| 21 | Phase 13, Stage 1-4, 6 | Page redesign: entity page `AiSidebar`/`SheetEditor` (Stage 1, merged), Writing-screen mini-wiki sidebar (Stage 2), Story Builder + Interview Mode overhaul (Stage 3), Master Timeline + Stories page (Stage 4) -- all on PR #10, browser-verified live with Playwright 2026-12-14, `npm run build` clean, not yet merged (Bobby's call). Home's writing-stats panel (Stage 6) added the same session, `npm run build` clean, browser-verified |
 
 Items 1 to 10 stay in this order. Bobby may reorder items 11 to 14. SB1 to SB5 only need the link index (done)
 and a minimal `boards` table with the `story_canvas` kind. UX3's "Use the Story Builder" card links to the
@@ -2703,8 +2703,18 @@ two open calls below, then built the same day:
 - Stage 4 Task 5 (done): the Stories list page (`app/(app)/stories/page.tsx`) rebuilt as a
   table-of-contents view -- stage, chapters, summary, involved entities, a compact timeline
   snapshot, prev/next by timeline order (`startYear`, floating/unset last).
-Stages 5-8 remain un-stepped; confirm the breakdown with Bobby before starting each, same as Stage
-3/4 were.
+Stage 6 (Home) is done — see below. Stages 5, 7 and 8 remain un-stepped; confirm the breakdown with
+Bobby before starting each, same as Stage 3/4 were.
+- Stage 6 (done, 2026-12-14): Home (`app/(app)/page.tsx`) already had three of the spec's four
+  pieces from an earlier session (step UX1) -- the "What do you want to work on?" cards, "Continue
+  where you left off", and the AI-surfaced gap (`GapRecommender`) -- plus a global quick-create
+  shortcut already in the left nav on every page (`CreatePicker`, the "+ Create" button). The one
+  missing piece, writing stats, was added as a third panel in the same row: `getWritingStats()`
+  (`lib/studio/queries.ts`) sums `writing.plainText` word counts across every row for total words,
+  canon-only words, piece count, and pieces/words "touched in the last 7 days" (by `updatedAt`).
+  `writing` has no per-edit history table, so that last figure is each recently-touched piece's
+  *current* word count, not a true delta -- worded on the page ("Touched this week") to match what
+  it actually measures rather than implying a word-count delta that isn't tracked.
 
 **Bobby's 2026-12-14 decisions, resolving the open calls below:** Interview Mode (Stage 3) fully
 replaces `StoryAiPanel`'s helpers (review writing/facts, what happens next, what if it went wrong,
@@ -2762,8 +2772,8 @@ structural fixes: Manuscript duplicates the Writing screen, Items duplicates Lor
   live here as sticky notes; Items loses its standalone page — a used item graduates into a `lore`
   row (`category = 'item'`), mirroring beat→event. World Tree stops showing idea-stage items. Stage
   5, not started.
-- **Home.** "Where you left off", quick-create shortcuts, an AI-surfaced gap, writing stats. Stage 6,
-  not started.
+- **Home.** "Where you left off", quick-create shortcuts, an AI-surfaced gap, writing stats. Done,
+  Stage 6 -- the first three already existed from step UX1; writing stats was the only addition.
 - **Arc page (generalized to any entity, not just characters — a location can rise and fall too).**
   Visual timeline of one entity's events, each tagged by role (setup/pressure/choice/cost/echo/turn).
   AI proposes role-tags in the sidebar after a save; can also be built by hand. Stage 7, not started.
@@ -3057,6 +3067,24 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-12-14 (cont'd again): Playwright-verified Stage 3/4, pushed PR #10, built Stage 6 (Home writing stats)
+
+Bobby supplied real `.env.local` credentials this session -- the first time any session could run
+the live app against real data. Browser-verified Stage 2-4 with Playwright (76 real stories, a real
+Story Builder box): Interview Mode end-to-end, the Master Timeline's story bands, the Stories
+table-of-contents page, and "Write draft"'s outline sidebar. Found and fixed two real bugs (lane-
+packing math, outline-sidebar title grammar) -- see the 2026-12-14 Playwright-pass error log entry.
+Pushed the branch and rewrote PR #10's title/description to cover the full Stage 2-4 scope (it had
+only described Stage 2). Then built Stage 6 (Home): the page already had three of the four spec
+pieces from step UX1 ("What do you want to work on?" cards, "Continue where you left off",
+`GapRecommender`) plus a global "+ Create" quick-create shortcut already in the nav; the only gap
+was writing stats, added as `getWritingStats()` (`lib/studio/queries.ts`) and a third panel on
+`app/(app)/page.tsx` -- total words, canon-only words, piece count, and pieces/words "touched in the
+last 7 days" (worded that way on purpose: `writing` has no per-edit history, so it's each touched
+piece's current word count, not a true delta). Browser-verified live (1,852 total words / 16 pieces
+/ 0 canon words / 3 pieces touched this week, all plausible against the real data). `npm run build`
+clean throughout.
 
 ### Session 2026-12-14 (cont'd): Phase 13 Stage 3 (Interview Mode) and Stage 4 (Master Timeline + Stories page) built
 
