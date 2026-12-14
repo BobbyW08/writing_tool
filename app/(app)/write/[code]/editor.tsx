@@ -56,6 +56,7 @@ import { type WritingRecord } from '@/lib/studio/queries'
 import { recheckWritingAction } from '@/lib/continuity/actions'
 import { SnippetCheckStatus, type CheckSummary } from '@/components/snippet-check-status'
 import { WritingHistoryPanel, type WritingHistoryRowView } from '@/components/writing-history-panel'
+import { MiniWikiSidebar } from '@/components/mini-wiki-sidebar'
 import { Button } from '@/components/ui/button'
 
 // ─── Linking by name ──────────────────────────────────────────────────────────
@@ -575,11 +576,17 @@ export function WritingEditor({
   // Refs for autosave — text is stored as Markdown
   const textRef = useRef<string>(record.text)
   const [nameIndex, setNameIndex] = useState<NameIndex | null>(null)
+  const [nameEntries, setNameEntries] = useState<NameEntry[]>([])
   useEffect(() => {
     let active = true
-    listLinkableNames().then((names) => { if (active) setNameIndex(buildIndex(names)) })
+    listLinkableNames().then((names) => {
+      if (!active) return
+      setNameIndex(buildIndex(names))
+      setNameEntries(names)
+    })
     return () => { active = false }
   }, [])
+  const recentCodes = useMemo(() => Object.keys(codeMap), [codeMap])
   const transformers = useMemo<Transformer[]>(() => proseTransformers(codeMap), [codeMap])
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -776,6 +783,7 @@ export function WritingEditor({
 
       {/* Editor surface */}
       <div className={`flex-1 ${focusMode ? 'px-8 py-4' : ''}`}>
+        <MiniWikiSidebar nameEntries={nameEntries} recentCodes={recentCodes}>
         <LexicalComposer initialConfig={initialConfig}>
           <div className="mx-auto max-w-[720px]">
             <div className="relative">
@@ -820,6 +828,7 @@ export function WritingEditor({
             )}
           </div>
         </LexicalComposer>
+        </MiniWikiSidebar>
       </div>
 
       <style>{`

@@ -2930,6 +2930,32 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
 
+### Session 2026-12-14: Phase 13 stage 2, Writing screen mini-wiki sidebar
+
+Picked up Phase 13's suggested order at stage 2 (the reconciliation PR covered stage 1, the entity
+page's AiSidebar/sheet-editor shell). Built the resizable mini-wiki sidebar on `/write/[code]`:
+`components/mini-wiki-sidebar.tsx` (new) splits the writing screen into the editor and a right
+panel, toggled by a "Wiki" button and resized by dragging a plain `onPointerMove` handle (no
+library -- `react-resizable-panels` turned out to be a same-named but unrelated package on this
+registry, a tab-list component with no `Panel`/`PanelGroup`/`PanelResizeHandle` exports at all;
+confirmed via its actual published API before reaching for a hand-rolled drag instead, per hard
+rule 10). The panel has a Command/Popover search (reusing the existing `components/ui/command.tsx`
++ `popover.tsx`, same as `components/combobox.tsx`) listing every linkable name, with a "Mentioned
+in this piece" group pulled from the write page's existing `codeMap`. Picking an entity loads it
+through a new `lib/world/mini-wiki.ts` server action (`getMiniWikiAction`) that assembles the same
+shape of data the entity detail page already builds -- fixed fields, infobox details, sheet
+sections/answers/hidden keys/custom fields -- and renders it with the *same* `Infobox`/`SheetEditor`
+components the entity page uses, so editing here saves through the exact same server actions and
+is the same record, not a read-only copy. `npm run build` clean.
+
+**Not done yet, flagged for whoever picks this up next:** no live browser verification -- this
+session has no `APP_DATABASE_URL`/`ANTHROPIC_API_KEY` to run the real dev server against real data,
+only a dummy value for `npm run build`'s type-check. CLAUDE.md's own instruction to test UI changes
+in a browser before calling them done could not be followed here; Bobby or a session with Remote
+Control access to his device should click through `/write/[code]` with the sidebar open before
+treating this as verified, especially the drag-to-resize and the "Mentioned in this piece" list
+populating correctly from a piece of writing with real linked codes.
+
 ### Session 2026-12-13: reconciled the stale Phase 13 branch onto master
 
 `claude/phase-13-page-redesign` (on the device) was based on a 2026-11-29 commit and had missed

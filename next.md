@@ -7,44 +7,37 @@ file with the instructions for whatever comes after. The repo keeps exactly thre
 
 ## Where things stand
 
-As of 2026-12-13: the `claude/phase-13-page-redesign` branch had gone stale (based on a 2026-11-29
-commit, missing everything `master` gained since -- Phase 11/12, the left-sidebar move, the
-`story_themes` fix) and carried uncommitted/duplicate work on top. It has been reconciled onto
-current `master` on a fresh branch, `claude/phase-13-reconcile` -- see its PR for the full list of
-what was kept, dropped or merged file by file. `npm run build` is clean. **Bobby wants Phase 13
-(the page redesign) finished before anything else.**
+Phase 13 (the page redesign) is Bobby's current top priority, worked page by page per the design
+doc's suggested order (full spec, page-by-page design, and global rules are in
+`traveler-wiki-build-plan.md`'s Phase 13 section / the original design doc). Stage 1 (entity detail
+page: `AiSidebar`, redesigned `SheetEditor`) is merged to `master`. Stage 2 (Writing screen mini-wiki
+sidebar) is built on branch `claude/phase-13-writing-sidebar`, PR open, **not yet browser-verified**
+-- this session had no `APP_DATABASE_URL`/`ANTHROPIC_API_KEY` to run the real app against real data.
 
-**What Phase 13 has shipped so far, now on this branch:**
-- `components/ai-sidebar.tsx`: the persistent right-hand AI rail on every record page, replacing
-  the old inline tray (`components/ai-assist-bar.tsx`, now unused but not yet deleted -- confirm
-  nothing else still imports it before removing). Holds Ask AI, Prompts, the EN5 interview
-  free-write box (moved in from the old tray so `EntityCreateFlow`'s "Interview me" -> `?interview=1`
-  redirect still works), the interview follow-up-questions panel (`interviewGaps`), and the
-  proposals list.
-- `components/sheet-editor.tsx`: sections are now collapsed by default, each with a bullet-point
-  preview of what's already answered instead of a wall of empty fields (Bobby's original complaint),
-  plus one icon per section. EN2's inline "+ Add a question" and the hide-question control both
-  still work, now via the Phase 13 `setSheetKeyHiddenAction` (a dedicated per-entry hide, not piggy-
-  backed on `saveSheetAnswerAction`).
-- `lib/world/actions.ts`: `setSheetKeyHiddenAction` (Phase 13 stage 1a).
-- `lib/ai/interview.ts` / `lib/ai/actions.ts`: `generateInterviewFollowups`/`answerInterviewFollowup`
-  (ask one follow-up question per uncovered sheet section after an interview free-write, answer it
-  directly with no extra AI call -- still queued through the accept/reject proposal flow, hard rule 1).
+**What stage 2 adds:** `/write/[code]` gets a resizable right-hand panel (`components/
+mini-wiki-sidebar.tsx`, toggled by a "Wiki" button, dragged to resize) showing a live, editable
+mini-wiki for any character/location -- same `Infobox`/`SheetEditor` components and save actions
+the entity detail page uses, fetched by a new `lib/world/mini-wiki.ts` server action. The picker
+(Command/Popover search) lists every linkable name, with a "Mentioned in this piece" group pulled
+from codes already linked in the current writing.
 
-**Known loose end from the reconciliation:** `startInterviewAction` (`lib/ai/actions.ts`) has no
-caller right now -- its one caller, `components/new-entity-choice.tsx`, was deleted as a redundant,
-pre-EN6 duplicate of `entity-create-flow.tsx`. Decide whether `EntityCreateFlow`'s "Interview me"
-step should call it (skipping the record-detail-page redirect and running the free-write right there
-in the create flow) or whether it's dead code to remove.
+**Before trusting stage 2 is done:** open `/write/[code]` on a real piece of writing with at least
+one linked character/location, confirm the sidebar toggles open, the drag handle actually resizes
+it, the picker's "Mentioned in this piece" group shows the right entries, picking one loads and
+lets you edit a sheet answer that then shows up on that entity's own detail page too (same record,
+not a copy).
 
 ## Do this next
 
-Ask Bobby to review and merge the reconciliation PR first (link given in the PR message), then pick
-up Phase 13 from where its own section of `traveler-wiki-build-plan.md` leaves off: the global rule
-is that all AI content lives in the right-hand `AiSidebar`, never inline, on every record page. Work
-through the page-by-page list there page by page, checking the real UI in a browser after each page
-(not just `npm run build`) before moving to the next. Confirm with Bobby before stepping past what
-the plan already lays out.
+Get stage 2's PR reviewed, verified in a browser, and merged. Then continue Phase 13's suggested
+order: stage 3 (Story Builder + Interview Mode overhaul -- the biggest remaining piece, a wide
+pop-out overlay replacing the current popup, AI-suggested answers, proactive "what if" pitches),
+stage 4 (Master Timeline showing stories not events, plus the Stories table-of-contents page),
+stage 5 (Ideas pinboard + the Items->Lore migration -- a real data-model change, decide the
+migration path for existing `items` rows before touching schema), stage 6 (Home), stage 7
+(Arc/Themes pages made useful), stage 8 (confirm no Manuscript route exists to remove -- it didn't,
+as of this session, so stage 8 may already be moot). Confirm each stage with Bobby before starting
+if anything in the design doc is ambiguous for that page -- don't invent scope it doesn't cover.
 
 ## Do not
 
@@ -53,8 +46,12 @@ reconciled. Do not restart Phase 9. Do not call `lib/ai/` or any LLM from Phase 
 feature (hard rule 1). Do not touch the `ANTHROPIC_API_KEY`/`ANTHROPIC_BASE_URL` Vercel env vars.
 Do not push to `master` or merge any PR without Bobby's explicit go in that session. Do not delete
 `components/ai-assist-bar.tsx` or `components/interview-box.tsx`'s old call sites without checking
-nothing else still imports them.
+nothing else still imports them (the Events page still uses `AiAssistBar` directly -- Phase 13
+hasn't reached it yet). Do not reach for `react-resizable-panels` from npm for anything else in
+this repo -- it is a same-named but unrelated tab-list package on this registry, not the resizable
+split-pane library of that name; the hand-rolled drag in `mini-wiki-sidebar.tsx` is the pattern to
+copy if another resizable panel is needed.
 
 ## Migrations
 
-None pending.
+None pending. The eventual Items -> Lore move (stage 5) will need one; not started.
