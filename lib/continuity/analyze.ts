@@ -7,7 +7,7 @@ import { compareSchema, detectSchema, type CompareResult, type DetectResult, typ
 // never writes story content, and nothing it returns reaches canon until plan.ts has
 // verified every quote against the author's own words.
 
-const MODEL = process.env.CONTINUITY_MODEL || "claude-sonnet-4-5";
+const MODEL = process.env.CONTINUITY_MODEL || "claude-sonnet-5";
 
 export interface Analyzer {
   detect(input: { snippet: SnippetForCheck; index: EntityForCheck[] }): Promise<DetectResult>;
