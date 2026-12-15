@@ -18,7 +18,6 @@ type AnyWorldTable = typeof schema.characters;
 const WORLD_TABLE_MAP: Record<string, AnyWorldTable> = {
   characters: schema.characters as unknown as AnyWorldTable,
   locations: schema.locations as unknown as AnyWorldTable,
-  items: schema.items as unknown as AnyWorldTable,
   cultures: schema.cultures as unknown as AnyWorldTable,
   factions: schema.factions as unknown as AnyWorldTable,
   races: schema.races as unknown as AnyWorldTable,

@@ -1008,87 +1008,12 @@ const FACTION_EXTENSIONS: ArchetypeExtension[] = [
   },
 ]
 
-// ─── Items ───────────────────────────────────────────────────────────────────
-
-const ITEM_SHEET: SheetTemplate = {
-  title: 'Item sheet',
-  sections: [
-    {
-      id: 'origin',
-      title: 'Identity and origin',
-      groups: [{
-        fields: fields('item.origin', [
-          'What it is, in plain terms',
-          'Who made it, and when',
-          'Why it was made',
-        ]),
-      }],
-    },
-    {
-      id: 'make',
-      title: 'Appearance and make',
-      groups: [{
-        fields: fields('item.make', [
-          'Materials',
-          'Size and weight',
-          'Condition: pristine, worn, damaged',
-          'Marks, engravings or distinguishing features',
-        ]),
-      }],
-    },
-    {
-      id: 'properties',
-      title: 'Powers and properties',
-      groups: [{
-        fields: fields('item.properties', [
-          ['What it does', 'Mundane or otherwise.'],
-          ['Cost or limit of using it', 'Nothing powerful should be free.'],
-          'Who can use it, or what’s required to',
-        ]),
-      }],
-    },
-    {
-      id: 'history',
-      title: 'History and significance',
-      groups: [{
-        fields: fields('item.history', [
-          'Who has owned or carried it',
-          'What it has been part of',
-          'Why it matters to the people who know it',
-        ]),
-      }],
-    },
-  ],
-}
-
-export const ITEM_ARCHETYPES: ArchetypeOption[] = [
-  { value: 'armor', label: 'Armor' },
-  { value: 'weapon', label: 'Weapon' },
-  { value: 'other', label: 'Other' },
-]
-
-const ITEM_EXTENSIONS: ArchetypeExtension[] = [
-  {
-    value: 'armor',
-    sectionId: 'properties',
-    groupTitle: 'Armor notes',
-    fields: fields('item.archetype.armor', [
-      ['Coverage', 'What part of the body it protects, and how much it leaves exposed.'],
-      ['What it protects against', 'And what it doesn’t.'],
-      'What it costs the wearer: weight, mobility, heat',
-    ]),
-  },
-  {
-    value: 'weapon',
-    sectionId: 'properties',
-    groupTitle: 'Weapon notes',
-    fields: fields('item.archetype.weapon', [
-      ['Type and reach', 'Blade, blunt, ranged, something stranger — and how close it needs its target.'],
-      ['What it takes to wield well', ''],
-      'What using it costs or risks for the wielder',
-    ]),
-  },
-]
+// ITEM_SHEET/ITEM_ARCHETYPES/ITEM_EXTENSIONS were removed in Phase 13 Stage 5 along with the items
+// table and its itemType column -- a graduated item idea is a lore row with category = 'item' now,
+// rendered with LORE_SHEET and no extra questions of its own (resolveSheet() below only applies one
+// extension per archetype value, so item's old 4-section sheet can't be folded into lore's 3-section
+// one without picking winners; if per-item questions are wanted again, decide that with Bobby as its
+// own LORE_EXTENSIONS entry for category = 'item' rather than reviving a separate items table).
 
 // ─── Lore ────────────────────────────────────────────────────────────────────
 
@@ -1151,6 +1076,9 @@ export const LORE_ARCHETYPES: ArchetypeOption[] = [
   { value: 'foreshadowing', label: 'Foreshadowing' },
   { value: 'trope', label: 'Trope' },
   { value: 'motif', label: 'Motif' },
+  // Phase 13 Stage 5: a used item idea graduates into a lore row tagged this way
+  // (lib/ideas/actions.ts's promoteItemIdeaAction), mirroring motif's reservation above.
+  { value: 'item', label: 'Item' },
   { value: 'other', label: 'Other' },
 ]
 
@@ -1339,7 +1267,6 @@ export const ARCHETYPE_OPTIONS: Record<string, ArchetypeOption[]> = {
   characters: CHARACTER_ARCHETYPES,
   locations: LOCATION_ARCHETYPES,
   factions: FACTION_ARCHETYPES,
-  items: ITEM_ARCHETYPES,
   lore: LORE_ARCHETYPES,
 }
 
@@ -1349,7 +1276,6 @@ export const ARCHETYPE_FIELD_NAME: Record<string, string> = {
   characters: 'role',
   locations: 'kind',
   factions: 'kind',
-  items: 'itemType',
   lore: 'category',
 }
 
@@ -1357,7 +1283,6 @@ const EXTENSIONS_BY_COLLECTION: Record<string, ArchetypeExtension[]> = {
   characters: CHARACTER_EXTENSIONS,
   locations: LOCATION_EXTENSIONS,
   factions: FACTION_EXTENSIONS,
-  items: ITEM_EXTENSIONS,
   lore: LORE_EXTENSIONS,
 }
 
@@ -1370,7 +1295,6 @@ const BASE_SHEETS_WITH_ARCHETYPES: Record<string, SheetTemplate> = {
   characters: CHARACTER_SHEET,
   locations: LOCATION_QUESTIONNAIRE,
   factions: FACTION_SHEET,
-  items: ITEM_SHEET,
   lore: LORE_SHEET,
 }
 

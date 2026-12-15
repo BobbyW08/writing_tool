@@ -124,7 +124,6 @@ export function ChronicleErasEditor({ chronicleId, eras }: { chronicleId: number
 const WORLD_COLLECTIONS = [
   { value: "characters", label: "Characters" },
   { value: "locations", label: "Locations" },
-  { value: "items", label: "Items" },
   { value: "cultures", label: "Cultures" },
   { value: "factions", label: "Factions" },
   { value: "races", label: "Races" },

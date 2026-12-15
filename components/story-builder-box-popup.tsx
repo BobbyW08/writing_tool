@@ -167,15 +167,15 @@ function EntryNotesEditor({ collection, id, initialBody }: { collection: string;
   );
 }
 
-const INVOLVES_LABELS: Record<"characters" | "locations" | "items" | "lore", string> = {
-  characters: "Characters", locations: "Locations", items: "Items", lore: "Lore",
+const INVOLVES_LABELS: Record<"characters" | "locations" | "lore", string> = {
+  characters: "Characters", locations: "Locations", lore: "Lore",
 };
 
 function InvolvesQuestion({
   storyId, collection, entries,
 }: {
   storyId: number;
-  collection: "characters" | "locations" | "items" | "lore";
+  collection: "characters" | "locations" | "lore";
   entries: Chip[];
 }) {
   const [list, setList] = useState(entries);
@@ -361,7 +361,6 @@ function StoryQuestionsPanel({ initial }: { initial: import("@/lib/story-builder
       <InvolvesQuestion storyId={storyId} collection="characters" entries={initial.characters} />
       <InvolvesQuestion storyId={storyId} collection="locations" entries={initial.locations} />
       <EventsQuestion storyId={storyId} entries={initial.events} />
-      <InvolvesQuestion storyId={storyId} collection="items" entries={initial.items} />
       <InvolvesQuestion storyId={storyId} collection="lore" entries={initial.lore} />
       <ThemesAndArcQuestion storyId={storyId} arcs={initial.arcs} themes={initial.themes} allArcs={initial.allArcs} allThemes={initial.allThemes} />
     </div>

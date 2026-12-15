@@ -5,7 +5,9 @@ export const ENTITY_PREFIXES = {
   characters: 'C',
   locations: 'L',
   events: 'E',
-  items: 'I',
+  // 'items' (prefix I) was retired in Phase 13 Stage 5 -- every item row moved into lore (category
+  // = 'item'). Old I-codes still resolve via code_history (hard rule 6); 'I' stays in
+  // CODE_PREFIX_CHARS below for that, but no new I-code is ever assigned again.
   factions: 'F', // groups of people. Many factions can sit inside one culture.
   cultures: 'U', // a people, their customs, beliefs and way of life
   races: 'R',
@@ -40,7 +42,7 @@ export const UNK_TAG = 'UNK'
 export const ENTITY_SLUGS = Object.keys(ENTITY_PREFIXES) as EntitySlug[]
 
 // The world-building collections. An event "involves" these, and a continuity check compares against them.
-export const WORLD_SLUGS = ['characters', 'locations', 'items', 'factions', 'cultures', 'races', 'languages', 'lore'] as const
+export const WORLD_SLUGS = ['characters', 'locations', 'factions', 'cultures', 'races', 'languages', 'lore'] as const
 
 export const PREFIX_TO_SLUG: Record<string, string> = {
   ...Object.fromEntries(Object.entries(ENTITY_PREFIXES).map(([slug, p]) => [p, slug])),

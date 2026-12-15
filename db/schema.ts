@@ -71,16 +71,13 @@ export const locations = pgTable('locations', {
   index('locations_parent_idx').on(t.parentId),
 ])
 
-export const items = pgTable('items', {
-  ...worldSharedCols(),
-  itemType: text('item_type'),
-  createdYear: integer('created_year'),
-  currentOwnerId: integer('current_owner_id'),
-  currentLocationId: integer('current_location_id'),
-}, (t) => [
-  index('items_code_idx').on(t.code),
-  index('items_legacy_idx').on(t.legacyId),
-])
+// Phase 13 Stage 5: the `items` world-entry table was retired -- the live table had 0 rows at
+// migration time (confirmed directly against the production database before this table was
+// dropped), so there was nothing to move. New items start on the Ideas pinboard instead (see
+// itemIdeas below) and only become a real, coded record (a lore row, category = 'item') once
+// graduated -- scripts/migrate-items-to-lore.ts remains for any stray I-coded row found later.
+// CODE_PREFIX_CHARS in lib/codes.ts still includes 'I' so a historical I-code in old writing keeps
+// resolving (hard rule 6) -- do not remove it even though no new I-codes are assigned.
 
 export const cultures = pgTable('cultures', {
   ...worldSharedCols(),
@@ -124,6 +121,26 @@ export const lore = pgTable('lore', {
 }, (t) => [
   index('lore_code_idx').on(t.code),
   index('lore_legacy_idx').on(t.legacyId),
+])
+
+// Phase 13 Stage 5: the Ideas pinboard's sticky notes. Deliberately pre-entity -- no code, no slug,
+// not in the link index -- until promoteItemIdeaAction (lib/ideas/actions.ts) graduates one into a
+// real lore row (category = 'item') via createEntityAction, the normal coded-record creation path.
+// characterId/locationId/storyId are loose tags for the pinboard's filter, not FK-enforced, matching
+// how the rest of this schema tracks cross-record references.
+export const itemIdeas = pgTable('item_ideas', {
+  id: serial('id').primaryKey(),
+  name: text('name').notNull(),
+  note: text('note'),
+  characterId: integer('character_id'),
+  locationId: integer('location_id'),
+  storyId: integer('story_id'),
+  state: text('state').notNull().default('idea'), // idea | promoted
+  promotedToLoreId: integer('promoted_to_lore_id'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index('item_ideas_story_idx').on(t.storyId),
 ])
 
 // ─── Events ──────────────────────────────────────────────────────────────────

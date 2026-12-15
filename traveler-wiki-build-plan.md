@@ -2007,7 +2007,8 @@ canvas". AR is "Story architecture". G, W, U and P0 have their own sections.
 | 18 | PR #6 | World Tree moved into the left sidebar, collapsible sections, creation order. Not a numbered phase or step -- merged 2026-12-01 |
 | 19 | PR #3 | Pin AI calls directly to Anthropic's API, bypassing any machine-wide `ANTHROPIC_BASE_URL`. Open since 2026-11-28, merged to `master` 2026-12-07 via PR #7 |
 | 20 | Phase 12, P1-P6 | Predictive inline word completion. Gate P12 checked off 2026-11-30 on `claude/phase-12`, merged to `master` 2026-12-07 via PR #7 |
-| 21 | Phase 13, Stage 1-4, 6 | Page redesign: entity page `AiSidebar`/`SheetEditor` (Stage 1, merged), Writing-screen mini-wiki sidebar (Stage 2), Story Builder + Interview Mode overhaul (Stage 3), Master Timeline + Stories page (Stage 4) -- all on PR #10, browser-verified live with Playwright 2026-12-14, `npm run build` clean, not yet merged (Bobby's call). Home's writing-stats panel (Stage 6) added the same session, `npm run build` clean, browser-verified |
+| 21 | Phase 13, Stage 1-4, 6 | Page redesign: entity page `AiSidebar`/`SheetEditor` (Stage 1), Writing-screen mini-wiki sidebar (Stage 2), Story Builder + Interview Mode overhaul (Stage 3), Master Timeline + Stories page (Stage 4), Home's writing-stats panel (Stage 6) -- merged to `master` via PR #10, 2026-12-14, `npm run build` clean, browser-verified live with Playwright |
+| 22 | Phase 13, Stage 5 | Items -> Lore migration (`items` table dropped, had 0 live rows) and the new Ideas pinboard (`/ideas`, `item_ideas` table). On branch `claude/phase-13-stage-5-items-to-lore`, `npm run build` clean, browser-verified live with Playwright 2026-12-14, not yet merged (Bobby's call) |
 
 Items 1 to 10 stay in this order. Bobby may reorder items 11 to 14. SB1 to SB5 only need the link index (done)
 and a minimal `boards` table with the `story_canvas` kind. UX3's "Use the Story Builder" card links to the
@@ -2703,8 +2704,9 @@ two open calls below, then built the same day:
 - Stage 4 Task 5 (done): the Stories list page (`app/(app)/stories/page.tsx`) rebuilt as a
   table-of-contents view -- stage, chapters, summary, involved entities, a compact timeline
   snapshot, prev/next by timeline order (`startYear`, floating/unset last).
-Stage 6 (Home) is done — see below. Stages 5, 7 and 8 remain un-stepped; confirm the breakdown with
-Bobby before starting each, same as Stage 3/4 were.
+Stage 6 (Home) is done — see below. Stage 5 (Items -> Lore + Ideas pinboard) is done — see below.
+Stages 7 and 8 remain un-stepped; confirm the breakdown with Bobby before starting each, same as
+Stage 3/4 were.
 - Stage 6 (done, 2026-12-14): Home (`app/(app)/page.tsx`) already had three of the spec's four
   pieces from an earlier session (step UX1) -- the "What do you want to work on?" cards, "Continue
   where you left off", and the AI-surfaced gap (`GapRecommender`) -- plus a global quick-create
@@ -2715,6 +2717,26 @@ Bobby before starting each, same as Stage 3/4 were.
   `writing` has no per-edit history table, so that last figure is each recently-touched piece's
   *current* word count, not a true delta -- worded on the page ("Touched this week") to match what
   it actually measures rather than implying a word-count delta that isn't tracked.
+- Stage 5 (done, 2026-12-14): Bobby decided both open calls -- migrate every `items` row into `lore`
+  (`category = 'item'`) via `moveEntry`/`moveEntryAction`, then drop `items` for good; new item ideas
+  get a lightweight new `item_ideas` table (no code, not in the link index), not a reuse of `beats`.
+  The live `items` table turned out to have 0 rows at migration time (confirmed directly against
+  the production database before dropping it), so no data migration script was needed in the end --
+  `db:generate`/`db:migrate` dropped `items` and created `item_ideas` directly. Every `items`
+  reference across ~30 files was removed (collection maps, nav, Story Builder canvas/shelf/popup,
+  the sheet-template system, the legacy `copy-from-payload.ts` importer). `ITEM_ARCHETYPES`/
+  `ITEM_EXTENSIONS`/`ITEM_SHEET` (armor/weapon/origin/make/properties/history questions) were
+  deleted outright rather than folded into `lore`'s sheet -- `resolveSheet()` only applies one
+  extension per archetype value via `.find()`, so merging 4 item sections into lore's 3 wasn't a
+  clean fit; flag to Bobby if that content turns out to be missed. `'item'` was added to
+  `LORE_ARCHETYPES` as a normal selectable category, mirroring `'motif'`'s existing pattern. The
+  Ideas pinboard (`/ideas`, `components/ideas-board.tsx`, `lib/ideas/queries.ts`,
+  `lib/ideas/actions.ts`) is a simple filterable card list (filter by character/location/story, not
+  a spatial canvas -- that's step W5's whiteboard library, out of scope here), with inline
+  create/edit/delete and a "Promote to Lore" action (`promoteItemIdeaAction`, via the existing
+  `createEntityAction('lore', ...)` path). Browser-verified live with Playwright: created an idea,
+  tagged it to a character, promoted it to a real K-coded lore row with `category = 'item'`, then
+  deleted the test data afterward. `npm run build` clean.
 
 **Bobby's 2026-12-14 decisions, resolving the open calls below:** Interview Mode (Stage 3) fully
 replaces `StoryAiPanel`'s helpers (review writing/facts, what happens next, what if it went wrong,
@@ -2768,10 +2790,10 @@ structural fixes: Manuscript duplicates the Writing screen, Items duplicates Lor
 - **Master Timeline.** Every existing event-level feature stays; story bands are added on top (see
   Bobby's decision above — this overrides the original "stories only, one card per story" framing).
   Done, Stage 4 Task 4.
-- **Ideas (pinboard, new).** A sortable pinboard (filter by character/location/story). Item ideas
+- **Ideas (pinboard, new).** A filterable pinboard (filter by character/location/story). Item ideas
   live here as sticky notes; Items loses its standalone page — a used item graduates into a `lore`
-  row (`category = 'item'`), mirroring beat→event. World Tree stops showing idea-stage items. Stage
-  5, not started.
+  row (`category = 'item'`), mirroring beat→event. World Tree stops showing idea-stage items. Done,
+  Stage 5.
 - **Home.** "Where you left off", quick-create shortcuts, an AI-surfaced gap, writing stats. Done,
   Stage 6 -- the first three already existed from step UX1; writing stats was the only addition.
 - **Arc page (generalized to any entity, not just characters — a location can rise and fall too).**
@@ -2781,10 +2803,9 @@ structural fixes: Manuscript duplicates the Writing screen, Items duplicates Lor
   Kept separate from Arcs — collapsing them would lose cross-character pattern-spotting. Stage 7.
 
 **Technical/data-model notes:**
-- **Items → Lore.** `items` and `lore` are separate tables today. An item idea becomes a Lore row
-  (`category = 'item'`, following the existing `category = 'motif'` pattern) once it's used. Needs a
-  migration path for existing `items` rows; whether `items` is dropped or kept read-only is **open —
-  decide with Bobby, propose any schema change before generating it** (per the migrations rule).
+- **Items → Lore.** Done, Stage 5 (2026-12-14). `items` was dropped entirely (it had 0 live rows at
+  migration time); an item idea becomes a Lore row (`category = 'item'`, following the existing
+  `category = 'motif'` pattern) once promoted from the Ideas pinboard's `item_ideas` table.
 - Beats/Events/Stories pipeline (`beats.state`, `beats.promotedToEventId`, `storyDramatizes`,
   `eventInvolves`) is unchanged — this phase is page/UI only for that part.
 - `arcs`/`themes` tables already exist (see "Story architecture" above) with pages scaffolded at
@@ -3067,6 +3088,57 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-12-14 (cont'd yet again): merged PR #10, built Stage 5 (Items -> Lore, Ideas pinboard)
+
+Bobby gave the explicit go to merge PR #10 (Stages 2/3/4/6) to `master`, then asked to continue with
+Stage 5. Per the migrations rule, used `AskUserQuestion` to confirm both open calls before writing
+any schema change: migrate every `items` row into `lore` (`category = 'item'`) and drop `items`
+entirely (not keep it read-only); new item ideas get a lightweight new `item_ideas` table rather
+than reusing `beats`. Deleted `schema.items` first and let `tsc --noEmit` enumerate every call site
+across ~30 files (collection maps in `lib/ai/`, `lib/continuity/`, `lib/gaps/`, `lib/graph/`,
+`lib/story-builder/`, `lib/studio/`, `lib/world/`, `db/tags.ts`; nav in `app/(app)/page.tsx`,
+`components/main-nav.tsx`, `components/create-picker.tsx`, `components/world-tree.tsx`,
+`lib/studio/name-index.ts`; Story Builder canvas/shelf/popup; the sheet-template system in
+`lib/sheets/templates.ts`; the legacy `scripts/copy-from-payload.ts` importer, neutered rather than
+deleted since hard rule 7/8 treats it as a historical record) -- this caught several spots a manual
+grep sweep also found, confirming the sweep was close to complete, plus a few `'items'`-as-string
+usages `tsc` alone couldn't catch (e.g. `components/chronicle-config.tsx`'s `WORLD_COLLECTIONS`).
+
+Before writing the actual migration, checked the live `items` table directly against the production
+database (via the Neon MCP tools) rather than trusting an earlier session's "~92 rows" estimate --
+it had 0 rows. No data migration script was needed; `npm run db:generate`/`db:migrate` dropped
+`items` and created `item_ideas` directly (`drizzle-kit generate` won't run a combined drop+add
+non-interactively -- it prompts to ask whether that's a rename -- so this ran as two separate
+`db:generate` passes, `itemIdeas` commented out of `db/schema.ts` for the first one, restored for
+the second, each producing one clean single-statement migration file, reviewed before applying).
+
+Along the way, discovered `lib/world/move.ts`'s only import from `lib/world/queries.ts`
+(`getUnkTagId`) transitively pulls in `import 'server-only'`, which throws unconditionally when
+loaded outside Next's own bundler -- this would have blocked any future one-off script from calling
+`moveEntry` directly, which was the entire point of the `moveEntryAction`/`moveEntry` split earlier
+this session. Fixed by giving `move.ts` its own local copy of `getUnkTagId`, matching the existing
+precedent in `lib/ai/context.ts` (which keeps its own copy for the same reason) rather than
+refactoring the shared module. Logged as an error log entry below since it's a reusable gotcha.
+
+Built the Ideas pinboard (`/ideas`): `lib/ideas/queries.ts`, `lib/ideas/actions.ts`
+(`createItemIdeaAction`, `updateItemIdeaAction`, `deleteItemIdeaAction`, `promoteItemIdeaAction`),
+`components/ideas-board.tsx` (a filterable card list, not a spatial canvas -- that's step W5's
+whiteboard library, out of scope here), `app/(app)/ideas/page.tsx`. `promoteItemIdeaAction` reuses
+`createEntityAction('lore', ...)`, the same generic creation path every other coded record uses, and
+does not apply the UNK tag -- promoting is Bobby's own deliberate choice, not an automatic best
+guess (hard rule 13 covers the latter). `ITEM_ARCHETYPES`/`ITEM_EXTENSIONS`/`ITEM_SHEET` (the old
+items sheet's armor/weapon/origin/make/properties/history questions) were deleted outright rather
+than folded into `lore`'s sheet, since `resolveSheet()` only applies one extension per archetype
+value via `.find()` -- flag to Bobby if that content turns out to be missed later. `'item'` was
+added to `LORE_ARCHETYPES` as a normal selectable category, mirroring `'motif'`'s existing pattern.
+
+Browser-verified live with Playwright: created an item idea, tagged it to a real character (Giana),
+promoted it to a real lore row (got a real new K-code, category `item`, archetype showing "Item"),
+confirmed the idea card correctly disappeared from the pinboard once promoted, then deleted the test
+lore row and the orphaned `item_ideas` row afterward so no test data was left in production.
+`npm run build` and `scripts/rebuild-links.ts --dry-run` both clean throughout. Work is on a new
+branch, `claude/phase-13-stage-5-items-to-lore`, not yet merged.
 
 ### Session 2026-12-14 (cont'd again): Playwright-verified Stage 3/4, pushed PR #10, built Stage 6 (Home writing stats)
 
@@ -4352,7 +4424,13 @@ record popups under `@modal`. Login is at `app/(auth)/login`.
   `runContinuityCheck`, which don't call `revalidatePath` themselves) rather than the `lib/world/
   actions.ts`/`lib/studio/actions.ts` server actions, and stub `server-only` locally
   (`node_modules/server-only/{package.json,index.js}` as a one-line no-op) for the duration , 
-  delete the stub afterward, don't commit it.
+  delete the stub afterward, don't commit it. Installing the real npm `server-only` package does
+  NOT fix this -- it's designed to unconditionally throw outside Next's bundler, package or no
+  package (confirmed Phase 13 Stage 5). For `lib/world/move.ts`'s `moveEntry` specifically (meant
+  to be callable from a script, per its own comment), the permanent fix was to stop importing
+  `getUnkTagId` from `lib/world/queries.ts` and give `move.ts` its own local copy instead, same as
+  `lib/ai/context.ts` already does for the same reason -- cheaper than the stub dance for a function
+  this small, and it stays fixed for every future script, not just the one that's running right now.
 - Mentions: Lexical's Markdown link rule stays on and the mention rule is listed first, because the editor registers `LinkNode` and `CodeNode`.
 - Writing continuity text must keep only the label of `[label](CODE)`. Strip with `writingPlainText()`, never by deleting brackets.
 - Next.js here has breaking changes. Read the guide in `node_modules/next/dist/docs/` before writing code.

@@ -21,7 +21,6 @@ type AnyTable = typeof schema.characters
 const TABLES: Record<string, AnyTable> = {
   characters: schema.characters as unknown as AnyTable,
   locations: schema.locations as unknown as AnyTable,
-  items: schema.items as unknown as AnyTable,
   cultures: schema.cultures as unknown as AnyTable,
   factions: schema.factions as unknown as AnyTable,
   races: schema.races as unknown as AnyTable,

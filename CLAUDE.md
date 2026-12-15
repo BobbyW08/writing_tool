@@ -67,7 +67,7 @@ status or session file.
 | C | `characters` | Characters |
 | L | `locations` | Locations |
 | E | `events` | Events on the timeline |
-| I | `items` | Items and artifacts |
+| I | *(retired, Phase 13 Stage 5)* | Items and artifacts. The `items` table is gone -- every item is now a `lore` row (`category = 'item'`). No new I-code is ever assigned, but every I-code already in old writing still resolves forever via `code_history` (hard rule 6) |
 | F | `factions` | Factions. Many factions can sit inside one culture |
 | U | `cultures` | Cultures: a people and their way of life |
 | R | `races` | Races |
