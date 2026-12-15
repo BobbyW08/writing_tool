@@ -93,6 +93,15 @@ export function AiProposalCard({
           <p className="mt-1 text-xs text-muted-foreground">&ldquo;{proposedValue.quote}&rdquo;</p>
         </>
       )}
+      {proposedValue.kind === "arc_role" && (
+        <>
+          <p className="mt-1">
+            <span className="font-medium">{proposedValue.eventName}</span> as{" "}
+            <span className="font-medium">{proposedValue.role}</span>
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{proposedValue.reason}</p>
+        </>
+      )}
       {contextCodes.length > 0 && (
         <p className="mt-1 text-xs text-muted-foreground">Context: {contextCodes.join(", ")}</p>
       )}

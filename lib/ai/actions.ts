@@ -8,12 +8,14 @@ import { ensureBuiltinTags } from '@/db/tags'
 import { updateDetailsAction, updateFieldAction, updateTagsAction, createRelationshipAction } from '@/lib/world/actions'
 import { generateDetailProposals, listPendingProposalsForCode, type PendingProposal } from './proposals'
 import { generateInterviewProposals, generateInterviewFollowups, answerInterviewFollowup } from './interview'
+import { generateArcRoleProposals } from './arc-roles'
 import { getEntitySheet, ARCHETYPE_FIELD_NAME, type SheetSection } from '@/lib/sheets/templates'
 import { getEntryByCode } from '@/lib/world/queries'
 import { PREFIX_TO_SLUG } from '@/lib/codes'
 import { generateBeatCards, type BeatCard } from './beats'
 import { generatePromptAnswers, getPromptById, listPromptGroupsForCollection, type PromptGroup } from './prompts'
 import { buildAiContext, resolveIdForCode } from './context'
+import { syncLinksForRecord } from '@/lib/graph/sync'
 import type { ProposedValue } from './types'
 
 type DetailRow = { label: string; value: string; inInfobox: boolean; id?: string }
@@ -247,6 +249,20 @@ export async function generatePromptOptionsAction(
   }
 }
 
+// ─── generateArcRoleProposalsAction ──────────────────────────────────────────────
+// Phase 13 Stage 7: suggests a role (setup/pressure/choice/cost/echo/turn) for each event already
+// attached to an arc, queued the same way as every other AI proposal.
+export async function generateArcRoleProposalsAction(arcCode: string): Promise<{ ok: boolean; created?: number; error?: string }> {
+  try {
+    const result = await generateArcRoleProposals(arcCode)
+    if (result.error) return { ok: false, error: result.error }
+    revalidatePath('/arcs')
+    return { ok: true, created: result.created }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
 // ─── rejectProposalAction ───────────────────────────────────────────────────────
 export async function rejectProposalAction(id: number): Promise<{ ok: boolean; error?: string }> {
   const rows = await appDb.update(schema.aiProposals)
@@ -280,6 +296,17 @@ export async function acceptProposalAction(id: number): Promise<{ ok: boolean; e
       if (!created.ok || !created.id) throw new Error(created.error ?? 'Could not save that relationship.')
       const { unkId, aiId } = await ensureBuiltinTags()
       await updateTagsAction('relationships', created.id, [unkId, aiId], `Added by the AI relative-timing check. Quote: "${value.quote}". Double check before removing UNK.`)
+    } else if (value.kind === 'arc_role') {
+      // Writes straight to the event_arcs join row, same as the hand-built role picker
+      // (setEventArcAction in lib/arcs/actions.ts) -- there's no coded/tagged record to apply
+      // the generic UNK tagging below to, since event_arcs carries no tagIds of its own.
+      const arcId = proposal.targetId
+      if (!arcId) throw new Error('This proposal has no target arc.')
+      const eventId = await resolveIdForCode(value.eventCode, 'events')
+      if (!eventId) throw new Error(`${value.eventCode} no longer exists.`)
+      await appDb.insert(schema.eventArcs).values({ eventId, arcId, role: value.role })
+        .onConflictDoUpdate({ target: [schema.eventArcs.eventId, schema.eventArcs.arcId], set: { role: value.role } })
+      await syncLinksForRecord('events', eventId)
     } else {
       const collection = proposal.targetCollection
       const targetId = proposal.targetId
