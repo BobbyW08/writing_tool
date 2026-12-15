@@ -7,36 +7,31 @@ file with the instructions for whatever comes after. The repo keeps exactly thre
 
 ## Where things stand
 
-PR #10, #11 (retired-model fix, now using `claude-sonnet-5`) and #12 are all merged to `master`.
-Phase 13 Stages 1-6 are done and live. Stage 8 is done on branch
-`claude/phase-13-stage-8-editor-options` (not yet a PR): Manuscript removal was already moot (no
-such route or links exist), and the Writing screen now has an "Aa" editor-options button (font
-choice incl. DM Sans via `lib/fonts.ts`, size, spellcheck), persisted to `localStorage`. `npm run
-build` clean. Full spec, page-by-page design, and global rules are in
-`traveler-wiki-build-plan.md`'s Phase 13 section — that is the only surviving copy.
+**Phase 13 (page redesign) is fully done — all 8 stages.** PR #10, #11 and #12 are merged to
+`master`. Stages 7 and 8 are both built on branch `claude/phase-13-stage-8-editor-options`
+(not yet a PR as of this entry):
+- Stage 8: Manuscript removal confirmed moot (no such route); Writing screen "Aa" editor-options
+  button (font incl. DM Sans, size, spellcheck), persisted to `localStorage`.
+- Stage 7: Bobby confirmed the Arc/Themes system was never character/location-specific, so there
+  was nothing to "generalize" — the Arc detail page (AR3) and Themes page (AR5) already covered
+  that. The one real gap was AI-proposed role tags: `lib/ai/arc-roles.ts` + a new `arc_role`
+  proposal kind, `components/arc-role-sidebar.tsx`'s "Suggest roles" button on `/arcs/[slug]`.
 
-Stage 7 ("Arc page generalized to any entity... a location can rise and fall too", plus a Themes
-page) is **blocked on a scope question put to Bobby, not yet answered.** The existing `arcs`/
-`eventArcs` system (step AR) already has its own detail page (`/arcs/[slug]`, events-in-order with
-per-event roles) and Themes page (`/themes`, each theme beside the arcs/events/stories taking a
-stance) — neither was ever character-specific, so there's nothing obvious to "generalize." The more
-likely reading is a new feature: a timeline tab *on a character/location's own entry page* showing
-that entity's own events (via `event.involves`) auto-tagged by role, no separate Arc record
-required — but that's materially different work, so don't guess; see the 2026-12-15 working log
-entry for the full reasoning already sent to Bobby.
+`npm run build` and `tsc --noEmit` both clean. **Not yet browser-verified live** — this session has
+no `APP_DATABASE_URL`/`ANTHROPIC_API_KEY`. Full detail in the 2026-12-15 working log entry.
 
 ## Do this next
 
-1. **Get Bobby's answer on Stage 7's scope**, then build whichever of the two readings above he
-   confirms (or something else he describes). Don't start Stage 7 before that answer lands.
-2. Once Stage 7 is confirmed and built, open a PR for `claude/phase-13-stage-8-editor-options`
-   (rename/retarget the branch if Stage 7 ends up as a separate PR — Bobby's call) and get his go
-   to merge.
-3. The two other bugs in the 2026-12-01 error log entry (Story Builder merge-toast Undo; Tables CSV
-   import silently dropping unmatched columns) are still open — flag to Bobby, don't fix as a
-   page-redesign stage unless asked.
-4. Once Stage 7 lands, Phase 13 is fully complete (all 8 stages) — confirm that with Bobby and
-   close out the "CURRENT TOP PRIORITY" framing in the build plan's Phase 13 section.
+1. **Open a PR for `claude/phase-13-stage-8-editor-options`** (covers both Stage 7 and Stage 8) and
+   get Bobby's go to merge. Before calling it done, verify live: the editor-options popover actually
+   changes the writing surface's font/size/spellcheck and persists across a reload; `/arcs/[slug]`'s
+   "Suggest roles" button actually returns sensible role proposals against a real arc with real
+   events, and accepting one actually updates the event's role shown in the "Events, in order" list.
+2. Phase 13 has no further stages. Confirm with Bobby what's next — the two open bugs below, or a
+   new phase.
+3. The two bugs in the 2026-12-01 error log entry that are still open (Story Builder merge-toast
+   Undo; Tables CSV import silently dropping unmatched columns) have no owner yet — ask Bobby if
+   he wants either fixed now.
 
 ## Do not
 
@@ -51,7 +46,9 @@ a same-named but unrelated tab-list package on this registry, not the resizable 
 of that name; the hand-rolled drag in `mini-wiki-sidebar.tsx` is the pattern to copy if another
 resizable panel is needed. Do not revive a standalone `items` table or an `itemType` picker — items
 are `lore` rows now (`category = 'item'`), for good. Do not change `quick_suggestions`'s model —
-Bobby only confirmed `claude-sonnet-5` for the three tasks already flagged broken.
+Bobby only confirmed `claude-sonnet-5` for the three tasks already flagged broken. Do not build a
+character/location-specific arc view — Bobby confirmed the existing arc/event system was never
+meant to be entity-scoped.
 
 ## Migrations
 

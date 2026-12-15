@@ -39,6 +39,24 @@ export async function getArcEvents(arcId: number): Promise<ArcEventRef[]> {
   });
 }
 
+export type ArcEventForRoleCheck = {
+  code: string; name: string; startYear: number | null; role: string;
+  summary: string | null; whatHappened: string | null;
+};
+
+// Same join as getArcEvents above, plus enough of each event's own text for the AI role-tag
+// prompt (Phase 13 Stage 7) to have something to go on besides a bare name.
+export async function getArcEventsForRoleCheck(arcId: number): Promise<ArcEventForRoleCheck[]> {
+  return appDb
+    .select({
+      code: schema.events.code, name: schema.events.name, startYear: schema.events.startYear,
+      role: schema.eventArcs.role, summary: schema.events.summary, whatHappened: schema.events.whatHappened,
+    })
+    .from(schema.eventArcs)
+    .innerJoin(schema.events, eq(schema.events.id, schema.eventArcs.eventId))
+    .where(eq(schema.eventArcs.arcId, arcId));
+}
+
 export type ArcThemeRef = { id: number; code: string; name: string; stance: string };
 
 export async function getArcThemes(arcId: number): Promise<ArcThemeRef[]> {

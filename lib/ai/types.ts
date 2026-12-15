@@ -13,7 +13,7 @@ export const DEFAULT_MODELS: Record<AiTask, string> = {
   interview: 'claude-sonnet-5',
 }
 
-export type ProposalKind = 'field' | 'detail' | 'beat' | 'relationship'
+export type ProposalKind = 'field' | 'detail' | 'beat' | 'relationship' | 'arc_role'
 
 // What lib/ai/proposals.ts writes into ai_proposals.proposed_value. The Accept and Reject inbox
 // reads `kind` to know which of these shapes to expect.
@@ -25,3 +25,7 @@ export type ProposedValue =
   // fromCode is the later event, toCode the earlier one it's offset from (same sense as
   // relationships.offsetYears's own comment). quote is the verbatim phrase it was found in.
   | { kind: 'relationship'; fromCode: string; toCode: string; type: string; offsetYears: number; quote: string }
+  // Phase 13 Stage 7: a role tag (setup/pressure/choice/cost/echo/turn) for one event already
+  // attached to an arc. eventCode, not an id, matching the relationship kind's pattern above --
+  // resolved to an id only on accept, in lib/ai/actions.ts's acceptProposalAction.
+  | { kind: 'arc_role'; eventCode: string; eventName: string; role: string; reason: string }

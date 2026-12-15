@@ -8,6 +8,7 @@ import { EditableField } from "@/components/editable-field";
 import { RecordActions } from "@/components/record-actions";
 import { WhatLinksHere } from "@/components/what-links-here";
 import { LinkedPicker } from "@/components/linked-picker";
+import { ArcRoleSidebar } from "@/components/arc-role-sidebar";
 
 const CODE_RE = /^V\d{1,6}$/i;
 
@@ -136,6 +137,8 @@ export default async function ArcReadPage({ params }: { params: Promise<{ slug: 
           ))}
         </ul>
       </div>
+
+      {events.length > 0 && <ArcRoleSidebar arcCode={code} />}
 
       <WhatLinksHere code={code} />
     </div>
