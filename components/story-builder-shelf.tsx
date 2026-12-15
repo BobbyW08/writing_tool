@@ -9,7 +9,6 @@ const GROUPS: { collection: ShelfCollection; label: string }[] = [
   { collection: "stories", label: "Stories" },
   { collection: "locations", label: "Locations" },
   { collection: "events", label: "Events" },
-  { collection: "items", label: "Items" },
   { collection: "lore", label: "Lore" },
 ];
 

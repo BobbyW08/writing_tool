@@ -7,7 +7,18 @@ import * as schema from '@/db/schema'
 import { assignNextCode, slugify } from '@/db/codes'
 import { ENTITY_PREFIXES } from '@/lib/codes'
 import { syncLinksForCode, syncLinksForRecord, removeRecordLinks } from '@/lib/graph/sync'
-import { getUnkTagId } from '@/lib/world/queries'
+
+// A local copy, not an import from lib/world/queries.ts: that module starts with `import
+// 'server-only'`, which throws when loaded outside Next's own bundler (e.g. a plain tsx script
+// calling moveEntry directly). lib/ai/context.ts keeps its own copy for the same reason.
+const UNK_TAG_ID_CACHE: { id: number | null } = { id: null }
+async function getUnkTagId(): Promise<number | null> {
+  if (UNK_TAG_ID_CACHE.id) return UNK_TAG_ID_CACHE.id
+  const rows = await appDb.select({ id: schema.tags.id }).from(schema.tags)
+    .where(eq(schema.tags.name, 'UNK')).limit(1)
+  if (rows[0]) UNK_TAG_ID_CACHE.id = rows[0].id
+  return UNK_TAG_ID_CACHE.id
+}
 
 type AnyTable = typeof schema.characters
 type DetailRow = { label: string; value: string; inInfobox: boolean; id?: string }
@@ -15,7 +26,6 @@ type DetailRow = { label: string; value: string; inInfobox: boolean; id?: string
 const TABLES: Record<string, AnyTable> = {
   characters: schema.characters,
   locations: schema.locations,
-  items: schema.items,
   cultures: schema.cultures,
   factions: schema.factions,
   races: schema.races,
@@ -48,12 +58,8 @@ async function blockers(collection: string, id: number): Promise<string[]> {
 
   const c = schema
   switch (collection) {
-    case 'characters':
-      await count('items it owns', appDb.select({ n: sql<number>`count(*)` }).from(c.items).where(eq(c.items.currentOwnerId, id)))
-      break
     case 'locations':
       await count('characters born there', appDb.select({ n: sql<number>`count(*)` }).from(c.characters).where(eq(c.characters.birthplaceId, id)))
-      await count('items kept there', appDb.select({ n: sql<number>`count(*)` }).from(c.items).where(eq(c.items.currentLocationId, id)))
       await count('events set there', appDb.select({ n: sql<number>`count(*)` }).from(c.events).where(eq(c.events.locationId, id)))
       await count('maps tied to it', appDb.select({ n: sql<number>`count(*)` }).from(c.maps).where(eq(c.maps.locationId, id)))
       await count('cultures with it as a homeland', appDb.select({ n: sql<number>`count(*)` }).from(c.cultures).where(sql`${c.cultures.homelandIds} @> ${JSON.stringify([id])}::jsonb`))
@@ -111,7 +117,11 @@ async function repointCodeLists(oldCode: string, newCode: string): Promise<void>
 // kept in code_history and keeps resolving. Everything that points at the entry (involves lists,
 // relationships, continuity records, map pin links) is repointed. Fields the target type does not
 // have are kept as details rows so nothing is lost.
-export async function moveEntryAction(
+//
+// Plain async function (no 'use server', no revalidatePath) so a one-off script can call it too --
+// see scripts/migrate-items-to-lore.ts (Phase 13 Stage 5). moveEntryAction below is the UI-facing
+// wrapper that adds the cache revalidation a request needs.
+export async function moveEntry(
   fromCollection: string,
   fromId: number,
   toCollection: string,
@@ -257,6 +267,15 @@ export async function moveEntryAction(
     housekeeping = ` The entry moved, but tidying the link index failed (${String(err)}). Run scripts/rebuild-links.ts to fix it.`
   }
 
-  revalidatePath('/', 'layout')
   return { ok: true, newCode, note: noteParts.join(' ') + housekeeping }
+}
+
+export async function moveEntryAction(
+  fromCollection: string,
+  fromId: number,
+  toCollection: string,
+): Promise<{ ok: boolean; newCode?: string; error?: string; note?: string }> {
+  const result = await moveEntry(fromCollection, fromId, toCollection)
+  if (result.ok) revalidatePath('/', 'layout')
+  return result
 }

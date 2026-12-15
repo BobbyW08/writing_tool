@@ -17,7 +17,6 @@ const WORLD_TEXT_FIELDS: TextFieldSource[] = [
 export const TEXT_FIELDS: Record<string, TextFieldSource[]> = {
   characters: WORLD_TEXT_FIELDS,
   locations: WORLD_TEXT_FIELDS,
-  items: WORLD_TEXT_FIELDS,
   cultures: WORLD_TEXT_FIELDS,
   factions: WORLD_TEXT_FIELDS,
   races: WORLD_TEXT_FIELDS,

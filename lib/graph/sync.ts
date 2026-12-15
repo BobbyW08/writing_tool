@@ -16,7 +16,6 @@ type AnyTable = typeof schema.characters
 const WORLD_TABLE_MAP: Record<string, AnyTable> = {
   characters: schema.characters as unknown as AnyTable,
   locations: schema.locations as unknown as AnyTable,
-  items: schema.items as unknown as AnyTable,
   cultures: schema.cultures as unknown as AnyTable,
   factions: schema.factions as unknown as AnyTable,
   races: schema.races as unknown as AnyTable,
@@ -95,10 +94,6 @@ const SIMPLE_FIELD_LINKS: Record<string, { idField: string; toCollection: string
     { idField: 'cultureId', toCollection: 'cultures', type: 'culture' },
   ],
   locations: [{ idField: 'cultureId', toCollection: 'cultures', type: 'culture' }],
-  items: [
-    { idField: 'currentOwnerId', toCollection: 'characters', type: 'currentOwner' },
-    { idField: 'currentLocationId', toCollection: 'locations', type: 'currentLocation' },
-  ],
   factions: [{ idField: 'cultureId', toCollection: 'cultures', type: 'culture' }],
   events: [{ idField: 'locationId', toCollection: 'locations', type: 'location' }],
   writing: [{ idField: 'storyId', toCollection: 'stories', type: 'story' }],

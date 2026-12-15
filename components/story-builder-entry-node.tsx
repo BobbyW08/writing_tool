@@ -26,7 +26,6 @@ export const ENTRY_COLLECTION_LABELS: Record<ShelfCollection, string> = {
   locations: "Location",
   events: "Event",
   stories: "Story",
-  items: "Item",
   lore: "Lore",
 };
 
@@ -38,7 +37,6 @@ function detailLine(d: EntryNodeData): string {
   }
   if (d.undated) return "";
   if (d.collection === "locations") return `Year ${d.atYear}`;
-  if (d.collection === "items") return `Made Year ${d.atYear}`;
   return `Year ${d.atYear}`;
 }
 

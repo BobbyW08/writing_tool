@@ -12,7 +12,6 @@ const CREATE_OPTIONS: { collection: string; label: string }[] = [
   { collection: "characters", label: "Character" },
   { collection: "locations", label: "Location" },
   { collection: "events", label: "Event" },
-  { collection: "items", label: "Item" },
   { collection: "lore", label: "Lore" },
   { collection: "factions", label: "Faction" },
   { collection: "cultures", label: "Culture" },

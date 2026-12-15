@@ -392,54 +392,15 @@ async function copyLocations(tagIdMap: Map<number, number>): Promise<Map<number,
   return idMap
 }
 
-async function copyItems(tagIdMap: Map<number, number>): Promise<Map<number, number>> {
-  console.log('\nCopying items...')
-  const rows = await p`
-    SELECT id, code, slug, name, summary, status, gap_prompt, review_note,
-           source_doc_id, legacy_id, body, parent_id, image_id,
-           item_type, created_year, current_owner_id, current_location_id,
-           updated_at, created_at
-    FROM items ORDER BY id`
-  const aliases = await p`SELECT _parent_id, alias FROM items_aliases ORDER BY _parent_id, _order`
-  const details = await p`SELECT _parent_id, label, value, in_infobox FROM items_details ORDER BY _parent_id, _order`
-  const tagRels = await p`SELECT parent_id, tags_id FROM items_rels WHERE path = 'tags' ORDER BY parent_id`
-
-  const aliasMap = buildAliasMap(aliases as PayloadAliasRow[])
-  const detailMap = buildDetailMap(details as PayloadDetailRow[])
-  const tagMap = buildTagMap(tagRels as PayloadRelRow[], tagIdMap)
-  const idMap = new Map<number, number>()
-
-  for (const r of rows as Row[]) {
-    const code = str(r.code); const slug = str(r.slug); const name = str(r.name)
-    if (!code || !slug || !name) continue
-    const pid = num(r.id)!
-    const body = await lexicalToMd(r.body)
-    const [inserted] = await appDb.insert(schema.items)
-      .values({
-        code, slug, name, summary: str(r.summary),
-        status: str(r.status) ?? 'in_development',
-        gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
-        sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
-        body: body || null, aliases: aliasMap.get(pid) ?? [],
-        details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
-        itemType: str(r.item_type), createdYear: num(r.created_year),
-        parentId: null, currentOwnerId: null, currentLocationId: null, imageId: null,
-      })
-      .onConflictDoUpdate({
-        target: schema.items.code,
-        set: {
-          name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
-          gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
-          body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
-          itemType: str(r.item_type), createdYear: num(r.created_year),
-        },
-      })
-      .returning({ id: schema.items.id })
-    idMap.set(pid, inserted.id)
-  }
-  console.log(`  Copied ${idMap.size} items`)
-  return idMap
+// Phase 13 Stage 5 retired the `items` table from APP_DATABASE_URL -- every row that this function
+// once produced was moved into `lore` (category = 'item') via moveEntry, and the live schema no
+// longer has an items table to insert into. This one-time v1 import already ran (hard rule 7/8: the
+// payload DB is read-only, imports are one-time, never ongoing sync), so there is nothing left for
+// it to do; kept as a no-op (not deleted) so the rest of this file's id-mapping plumbing, which
+// still expects a Map<number, number> back, does not need its own special case for "no items".
+async function copyItems(_tagIdMap: Map<number, number>): Promise<Map<number, number>> {
+  console.log('\nSkipping items -- table retired in Phase 13 Stage 5, see the comment above copyItems()')
+  return new Map<number, number>()
 }
 
 async function copyCultures(tagIdMap: Map<number, number>): Promise<Map<number, number>> {
@@ -755,21 +716,9 @@ async function fixWorldFKs(idMaps: WorldIdMaps): Promise<void> {
     }
   }
 
-  // Items: currentOwnerId, currentLocationId, parentId
-  const itemRows = await p`SELECT id, current_owner_id, current_location_id, parent_id FROM items`
-  for (const r of itemRows as Row[]) {
-    const oldId = num(r.id)!
-    const newId = idMaps.items.get(oldId)
-    if (!newId) continue
-    const ownerNew = r.current_owner_id ? idMaps.characters.get(num(r.current_owner_id)!) : null
-    const locNew = r.current_location_id ? idMaps.locations.get(num(r.current_location_id)!) : null
-    const parentNew = r.parent_id ? idMaps.items.get(num(r.parent_id)!) : null
-    if (ownerNew || locNew || parentNew) {
-      await appDb.update(schema.items)
-        .set({ currentOwnerId: ownerNew ?? undefined, currentLocationId: locNew ?? undefined, parentId: parentNew ?? undefined })
-        .where(eq(schema.items.id, newId))
-    }
-  }
+  // Items' currentOwnerId/currentLocationId/parentId backfill was removed along with the items
+  // table itself (Phase 13 Stage 5) -- copyItems() above no longer creates any rows for this to
+  // backfill against.
 
   // Cultures: homelandIds, cultureLanguageIds -> remap from Payload IDs to new IDs, parentId
   const cultRows = await appDb.select({ id: schema.cultures.id, homelandIds: schema.cultures.homelandIds, cultureLanguageIds: schema.cultures.cultureLanguageIds }).from(schema.cultures)
@@ -1113,7 +1062,6 @@ async function buildAllCodeMaps(): Promise<Map<string, { collection: string; id:
 
   addRows('characters', await appDb.select({ id: schema.characters.id, code: schema.characters.code }).from(schema.characters))
   addRows('locations', await appDb.select({ id: schema.locations.id, code: schema.locations.code }).from(schema.locations))
-  addRows('items', await appDb.select({ id: schema.items.id, code: schema.items.code }).from(schema.items))
   addRows('cultures', await appDb.select({ id: schema.cultures.id, code: schema.cultures.code }).from(schema.cultures))
   addRows('factions', await appDb.select({ id: schema.factions.id, code: schema.factions.code }).from(schema.factions))
   addRows('races', await appDb.select({ id: schema.races.id, code: schema.races.code }).from(schema.races))

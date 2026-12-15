@@ -9,7 +9,6 @@ type AnyWorldTable = typeof schema.characters;
 const GAP_TABLE_MAP: Record<string, AnyWorldTable> = {
   characters: schema.characters as unknown as AnyWorldTable,
   locations: schema.locations as unknown as AnyWorldTable,
-  items: schema.items as unknown as AnyWorldTable,
   cultures: schema.cultures as unknown as AnyWorldTable,
   factions: schema.factions as unknown as AnyWorldTable,
   races: schema.races as unknown as AnyWorldTable,
@@ -20,7 +19,6 @@ const GAP_TABLE_MAP: Record<string, AnyWorldTable> = {
 const SCREEN_LABELS: Record<string, string> = {
   characters: "Character screen",
   locations: "Location screen",
-  items: "Item screen",
   cultures: "Culture screen",
   factions: "Faction screen",
   races: "Race screen",

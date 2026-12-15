@@ -11,36 +11,41 @@ Phase 13 (the page redesign) is Bobby's current top priority. Full spec, page-by
 global rules are in `traveler-wiki-build-plan.md`'s Phase 13 section — that is the only copy now
 (the original design doc and wireframes were deleted 2026-12-14; see that date's error log entry).
 
-Stage 1 (entity detail page) is merged to `master`. Stages 2, 3, 4 and 6 are all built on branch
-`claude/phase-13-writing-sidebar`, pushed to PR #10, `npm run build` clean and browser-verified with
-Playwright against real data (Bobby supplied `.env.local`'s real credentials this session):
+Stages 1-4 and 6 are merged to `master` via PR #10, `npm run build` clean and browser-verified with
+Playwright against real data:
 - Stage 2: Writing-screen mini-wiki sidebar.
-- Stage 3: Story Builder Interview Mode overlay, fully replacing the old `StoryAiPanel` (review
-  writing/facts stayed at the existing `/story-builder/[code]/review`), plus "Write draft" opening
-  the Writing screen with a story-outline tab in the Stage 2 sidebar.
-- Stage 4: story bands on the Master Timeline (`/timeline`, every existing event-level feature kept
-  as-is) and the Stories list page rebuilt as a table-of-contents view.
-- Stage 6: Home's writing-stats panel. The page's other three spec pieces ("What do you want to work
-  on?" cards, "Continue where you left off", the AI-surfaced gap) already existed from step UX1, and
-  quick-create shortcuts already existed as the global "+ Create" nav button -- so this stage was
-  just the one missing panel (`getWritingStats()` in `lib/studio/queries.ts`).
+- Stage 3: Story Builder Interview Mode overlay, fully replacing the old `StoryAiPanel`.
+- Stage 4: story bands on the Master Timeline, Stories list page rebuilt as a table-of-contents view.
+- Stage 6: Home's writing-stats panel.
 
-Two real bugs surfaced during the Stage 3/4 Playwright pass and were fixed the same session
-(story-band lane-packing math; an outline-sidebar title grammar bug) — see the 2026-12-14
-Playwright-pass error log entry for detail. PR #10's title/description were rewritten to cover the
-full Stage 2-4 scope (it previously only described Stage 2). **Not yet merged — that's Bobby's call.**
+Stage 5 (Items → Lore, Ideas pinboard) is done this session on branch
+`claude/phase-13-stage-5-items-to-lore`, `npm run build` clean, browser-verified live with
+Playwright. **Not yet merged — that's Bobby's call.** Summary (full detail in the 2026-12-14 working
+log entry "merged PR #10, built Stage 5"):
+- `items` table dropped entirely (it had 0 rows in the live database at migration time — confirmed
+  directly before dropping it, so no data migration script ended up being needed).
+- New `item_ideas` table for the Ideas pinboard (`/ideas`): no code, not in the link index.
+  `lib/ideas/queries.ts`, `lib/ideas/actions.ts`, `components/ideas-board.tsx`,
+  `app/(app)/ideas/page.tsx`. "Promote to Lore" creates a real `lore` row, `category = 'item'`,
+  through the normal `createEntityAction` path.
+- `'item'` is now a normal selectable `lore` category (`lib/sheets/templates.ts`'s
+  `LORE_ARCHETYPES`), mirroring `'motif'`. The old items sheet's archetype-specific questions
+  (armor/weapon notes) were not preserved anywhere — flag to Bobby if that's missed later.
+- Every `items` reference removed across the codebase (collection maps, nav, Story Builder,
+  the legacy `copy-from-payload.ts` importer neutered not deleted).
+- `CLAUDE.md`'s ID-codes table and `lib/codes.ts` updated: the `I` prefix is retired (no new I-codes)
+  but old ones still resolve forever via `code_history` (hard rule 6) — `CODE_PREFIX_CHARS` still
+  includes `I`, left alone on purpose.
 
 ## Do this next
 
-1. Get Bobby's go to merge PR #10.
-2. Continue with Stage 7 (Arc/Themes pages) next — no schema change needed (`arcs`/`themes` tables
-   already exist from step AR). Confirm the exact breakdown with Bobby before starting, same as
-   every other stage this phase.
-3. Stage 5 (Ideas pinboard + the Items→Lore migration) needs a real schema change and a migration
-   path decided with Bobby first — do not start it without that conversation. Stage 8 (Manuscript
-   removal) is already confirmed moot, no such route exists, though the Writing screen's "editor
-   options" line (font size, spellcheck, font choice incl. DM Sans) still needs checking before that
-   page is considered closed out — unclear whether it was already built in an earlier session.
+1. Get Bobby's go to merge the Stage 5 branch, same as PR #10.
+2. Continue with Stage 7 (Arc page generalized to any entity; Themes page) — no schema change
+   needed (`arcs`/`themes` tables already exist from step AR). Confirm the exact breakdown with
+   Bobby before starting, same as every other stage this phase.
+3. Stage 8 (Manuscript removal) is already confirmed moot — no such route exists — though the
+   Writing screen's "editor options" line (font size, spellcheck, font choice incl. DM Sans) still
+   needs checking before that page is considered closed out.
 4. Separately, flag to Bobby (not fix as part of Phase 13): the continuity check still fails live
    with "model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30" — reconfirmed live
    this session via the box popup's writing editor. Logged 2026-12-01, still not fixed, out of scope
@@ -59,8 +64,11 @@ a same-named but unrelated tab-list package on this registry, not the resizable 
 of that name; the hand-rolled drag in `mini-wiki-sidebar.tsx` is the pattern to copy if another
 resizable panel is needed. Do not fix the three bugs logged in the 2026-12-01 error log entry
 (continuity check model, merge Undo, CSV import column drop) as part of Phase 13 — they're real but
-out of scope for this phase; flag them to Bobby instead.
+out of scope for this phase; flag them to Bobby instead. Do not revive a standalone `items`
+table or an `itemType` picker — items are `lore` rows now (`category = 'item'`), for good.
 
 ## Migrations
 
-None pending. The eventual Items -> Lore move (stage 5) will need one; not started.
+None pending. Stage 5's migration (drop `items`, add `item_ideas`) is already generated and applied
+to the live database this session (`db/migrations/0021_loose_vivisector.sql`,
+`db/migrations/0022_elite_black_knight.sql`).

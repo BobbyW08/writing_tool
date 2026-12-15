@@ -5,7 +5,7 @@ import * as schema from '@/db/schema'
 import { currentCodes } from '@/lib/codes-history'
 import { CODE_REGEX, CODE_PREFIX_CHARS, ENTITY_SLUGS, PREFIX_TO_SLUG } from '@/lib/codes'
 import type {
-  characters, locations, items, cultures, factions, races, languages,
+  characters, locations, cultures, factions, races, languages,
   lore, events, stories,
 } from '@/db/schema'
 
@@ -35,7 +35,6 @@ type AnyWorldTable = { [K in keyof WorldTable]: WorldTable[K] }
 const WORLD_TABLE_MAP: Record<string, AnyWorldTable> = {
   characters: schema.characters as unknown as AnyWorldTable,
   locations: schema.locations as unknown as AnyWorldTable,
-  items: schema.items as unknown as AnyWorldTable,
   cultures: schema.cultures as unknown as AnyWorldTable,
   factions: schema.factions as unknown as AnyWorldTable,
   races: schema.races as unknown as AnyWorldTable,
@@ -347,14 +346,14 @@ export async function getEventsForStory(storyId: number) {
 }
 
 // ─── getStoryInvolvesResolved ──────────────────────────────────────────────────
-// Step SB6: the story questions popup's Characters, Locations, Items and Lore questions each read
-// one collection of a story's storyInvolves rows, resolved to {id, code, name}. Only the four
-// collections those questions cover -- storyInvolves itself is generic across any collection
-// (move.ts's type-change logic uses it that way), but nothing else reads it back yet.
+// Step SB6: the story questions popup's Characters, Locations and Lore questions each read one
+// collection of a story's storyInvolves rows, resolved to {id, code, name}. Only the collections
+// those questions cover -- storyInvolves itself is generic across any collection (move.ts's
+// type-change logic uses it that way), but nothing else reads it back yet. Items dropped out of
+// this list in Phase 13 Stage 5 along with the items table itself.
 const STORY_INVOLVES_TABLES = {
   characters: schema.characters,
   locations: schema.locations,
-  items: schema.items,
   lore: schema.lore,
 } as const
 
@@ -946,7 +945,7 @@ export async function buildCodeMap(texts: (string | null | undefined)[]): Promis
 
 // ─── getWorldTreeNodes ────────────────────────────────────────────────────────
 export async function getWorldTreeNodes() {
-  const WORLD_COLS = ['characters', 'locations', 'items', 'cultures', 'factions', 'races', 'languages', 'lore'] as const
+  const WORLD_COLS = ['characters', 'locations', 'cultures', 'factions', 'races', 'languages', 'lore'] as const
   const ALL_COLS = [...WORLD_COLS, 'events', 'stories'] as const
 
   type RawRow = {
@@ -1146,7 +1145,6 @@ export async function getRecentEdits(limit = 10): Promise<{
   const ALL = [
     { col: 'characters', table: schema.characters },
     { col: 'locations', table: schema.locations },
-    { col: 'items', table: schema.items },
     { col: 'cultures', table: schema.cultures },
     { col: 'factions', table: schema.factions },
     { col: 'races', table: schema.races },
@@ -1250,10 +1248,10 @@ export async function getCanvasBeats(): Promise<CanvasBeat[]> {
 
 // Step SB4: entries that can sit on the Story Builder canvas (the right-hand shelf). `year` is the
 // one number that places the box horizontally when it has one: startYear for events and stories,
-// createdYear for items, foundedYear for locations (step B4). Characters carry `birthYear`
-// separately because their box shows an age, not a placement. Lore has no year field yet, so it is
-// always undated.
-export type ShelfCollection = 'characters' | 'locations' | 'events' | 'stories' | 'items' | 'lore'
+// foundedYear for locations (step B4). Characters carry `birthYear` separately because their box
+// shows an age, not a placement. Lore (which items became in Phase 13 Stage 5) has no year field
+// yet, so it is always undated.
+export type ShelfCollection = 'characters' | 'locations' | 'events' | 'stories' | 'lore'
 export type ShelfEntry = {
   id: number
   code: string
@@ -1264,12 +1262,11 @@ export type ShelfEntry = {
 }
 
 export async function getShelfEntries(): Promise<ShelfEntry[]> {
-  const [chars, locs, evs, sts, its, lr] = await Promise.all([
+  const [chars, locs, evs, sts, lr] = await Promise.all([
     appDb.select({ id: schema.characters.id, code: schema.characters.code, name: schema.characters.name, birthYear: schema.characters.birthYear }).from(schema.characters).orderBy(schema.characters.name),
     appDb.select({ id: schema.locations.id, code: schema.locations.code, name: schema.locations.name, foundedYear: schema.locations.foundedYear }).from(schema.locations).orderBy(schema.locations.name),
     appDb.select({ id: schema.events.id, code: schema.events.code, name: schema.events.name, startYear: schema.events.startYear }).from(schema.events).orderBy(schema.events.name),
     appDb.select({ id: schema.stories.id, code: schema.stories.code, name: schema.stories.name, startYear: schema.stories.startYear }).from(schema.stories).orderBy(schema.stories.name),
-    appDb.select({ id: schema.items.id, code: schema.items.code, name: schema.items.name, createdYear: schema.items.createdYear }).from(schema.items).orderBy(schema.items.name),
     appDb.select({ id: schema.lore.id, code: schema.lore.code, name: schema.lore.name }).from(schema.lore).orderBy(schema.lore.name),
   ])
   return [
@@ -1277,7 +1274,6 @@ export async function getShelfEntries(): Promise<ShelfEntry[]> {
     ...locs.map(r => ({ id: r.id, code: r.code, name: r.name, collection: 'locations' as const, year: r.foundedYear, birthYear: null })),
     ...evs.map(r => ({ id: r.id, code: r.code, name: r.name, collection: 'events' as const, year: r.startYear, birthYear: null })),
     ...sts.map(r => ({ id: r.id, code: r.code, name: r.name, collection: 'stories' as const, year: r.startYear, birthYear: null })),
-    ...its.map(r => ({ id: r.id, code: r.code, name: r.name, collection: 'items' as const, year: r.createdYear, birthYear: null })),
     ...lr.map(r => ({ ...r, collection: 'lore' as const, year: null, birthYear: null })),
   ]
 }

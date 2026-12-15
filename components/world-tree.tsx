@@ -29,7 +29,6 @@ interface WorldTreeProps {
 const COLLECTION_LABELS: Record<string, string> = {
   characters: 'Characters',
   locations: 'Locations',
-  items: 'Items',
   cultures: 'Cultures',
   factions: 'Factions',
   races: 'Races',
@@ -40,7 +39,7 @@ const COLLECTION_LABELS: Record<string, string> = {
 }
 
 const COLLECTION_PREFIXES: Record<string, string> = {
-  characters: 'C', locations: 'L', items: 'I', cultures: 'U',
+  characters: 'C', locations: 'L', cultures: 'U',
   factions: 'F', races: 'R', languages: 'G', lore: 'K', events: 'E', stories: 'S',
 }
 

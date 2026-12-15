@@ -1,7 +1,7 @@
 // Field definitions that drive the create form and in-place editor.
 // Each entry names a field, its label, its editor type and any options.
 
-import { CHARACTER_ARCHETYPES, LOCATION_ARCHETYPES, FACTION_ARCHETYPES, ITEM_ARCHETYPES, LORE_ARCHETYPES } from '@/lib/sheets/templates'
+import { CHARACTER_ARCHETYPES, LOCATION_ARCHETYPES, FACTION_ARCHETYPES, LORE_ARCHETYPES } from '@/lib/sheets/templates'
 
 export type FieldKind = 'text' | 'textarea' | 'number' | 'select' | 'checkbox' | 'relationship'
 
@@ -57,14 +57,6 @@ export const COLLECTION_FIELDS: Record<string, FieldDef[]> = {
     { name: 'parent', label: 'Part of', kind: 'relationship', relationTo: 'locations' },
     { name: 'foundedYear', label: 'Founded (year)', kind: 'number' },
   ],
-  items: [
-    ...COMMON,
-    { name: 'itemType', label: 'Archetype', kind: 'select', options: ITEM_ARCHETYPES },
-    { name: 'createdYear', label: 'Created (year)', kind: 'number' },
-    { name: 'currentOwner', label: 'Current owner', kind: 'relationship', relationTo: 'characters' },
-    { name: 'currentLocation', label: 'Current location', kind: 'relationship', relationTo: 'locations' },
-    { name: 'parent', label: 'Part of', kind: 'relationship', relationTo: 'items' },
-  ],
   cultures: [
     ...COMMON,
     { name: 'foundedYear', label: 'Emerged (year)', kind: 'number' },
@@ -100,8 +92,9 @@ export const COLLECTION_FIELDS: Record<string, FieldDef[]> = {
       kind: 'select',
       // Phase 11's archetype catalog, plus the free-text categories already in use on real entries
       // before archetypes existed (abilities/history/knowledge/etc.) so nothing already saved
-      // becomes unselectable. "Motif" is reserved by step AR (lib/arcs/queries.ts) -- picking it
-      // here still works, it just has no extra sheet questions of its own.
+      // becomes unselectable. "Motif" is reserved by step AR (lib/arcs/queries.ts) and "Item" by
+      // Phase 13 Stage 5's item-idea graduation (lib/ideas/actions.ts) -- picking either here by
+      // hand still works, same as any other category.
       options: [
         ...LORE_ARCHETYPES,
         ...opts(['abilities', 'history', 'knowledge', 'language', 'lore', 'politics', 'society', 'world_rules']),

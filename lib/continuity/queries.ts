@@ -7,13 +7,12 @@ import { entityHref } from './links'
 import { conflictPriority, type ConflictPriority } from './priority'
 
 // Same per-file table map convention as lib/world/queries.ts, lib/world/actions.ts and
-// lib/graph/sync.ts: the 8 world-entry tables share column shapes but not a common type,
+// lib/graph/sync.ts: the 7 world-entry tables share column shapes but not a common type,
 // so each file that needs to query across all of them keeps its own small map.
 type AnyWorldTable = typeof schema.characters
 const WORLD_TABLE_MAP: Record<string, AnyWorldTable> = {
   characters: schema.characters as unknown as AnyWorldTable,
   locations: schema.locations as unknown as AnyWorldTable,
-  items: schema.items as unknown as AnyWorldTable,
   cultures: schema.cultures as unknown as AnyWorldTable,
   factions: schema.factions as unknown as AnyWorldTable,
   races: schema.races as unknown as AnyWorldTable,
