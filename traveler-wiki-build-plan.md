@@ -2776,7 +2776,11 @@ structural fixes: Manuscript duplicates the Writing screen, Items duplicates Lor
   outline shows in the sidebar when drafting from "Write draft". Manuscript page is removed (confirm
   nothing links to it first). Mini-wiki sidebar done, Stage 2; outline mode done, Stage 3 Task 3;
   Manuscript removal is Stage 8 and already confirmed moot (no such route exists). Editor options
-  (font/spellcheck) not yet confirmed done -- check before Stage 8 closes this page out.
+  done, Stage 8 (2026-12-15): an "Aa" popover button (top bar and focus mode bar) with font choice
+  (Serif/Sans via a new `next/font/google` DM Sans module in `lib/fonts.ts`, scoped as a CSS
+  variable so it never affects the rest of the app's chrome/Mono), three sizes, and a spellcheck
+  toggle, persisted to `localStorage` (`writing-editor-prefs`) since this is a personal display
+  preference, not app data -- no accounts to store it against (hard rule 12). Stage 8 fully closed.
 - **Stories page.** Becomes a table-of-contents view: stage, chapters, AI summary, involved
   entities/events, a timeline snapshot, prev/next navigation in timeline order. Done, Stage 4 Task 5
   (the "AI summary" is the story's own `summary` field, not a new AI call -- no AI call was in the
@@ -3088,6 +3092,27 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-12-15: Stage 8 (Writing screen editor options), Stage 7 blocked on a scope question
+
+Bobby asked to finish Stages 7 and 8 and check the Writing screen editor options. Confirmed
+Manuscript removal (the other half of Stage 8) was already moot -- no `/manuscript` route or links
+anywhere in the repo -- and that editor options (font/size/spellcheck) had genuinely never been
+built (`.writing-surface` was fixed Georgia CSS, no controls). Built them: see the Writing screen
+entry above under "Page by page" for the detail.
+
+Stage 7 ("Arc page generalized to any entity... a location can rise and fall too") turned out
+ambiguous against what's actually in the repo: the `arcs`/`eventArcs` system (step AR, done weeks
+ago) was never character-specific to begin with -- it's its own standalone era/arc/story record
+type with its own detail page (`/arcs/[slug]`, AR3, already showing an events-in-order timeline with
+per-event roles) and its own Themes page (AR5, already showing each theme beside the arcs/events/
+stories that take a stance on it). There's nothing to "generalize" there. Read as written, the Phase
+13 design doc's line most likely means something not yet built at all: a timeline tab *on a
+character or location's own entry page* showing that entity's own events (already available via
+`event.involves`) auto-tagged by role, with no separate Arc record required -- but that's materially
+different work from polishing the existing AR pages, so asked Bobby to confirm before starting
+either path, per the repeated "confirm the exact breakdown before starting" instruction for this
+phase. Not yet answered as of this entry.
 
 ### Session 2026-12-14 (cont'd yet again): merged PR #10, built Stage 5 (Items -> Lore, Ideas pinboard)
 

@@ -58,6 +58,8 @@ import { SnippetCheckStatus, type CheckSummary } from '@/components/snippet-chec
 import { WritingHistoryPanel, type WritingHistoryRowView } from '@/components/writing-history-panel'
 import { MiniWikiSidebar } from '@/components/mini-wiki-sidebar'
 import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { dmSans } from '@/lib/fonts'
 
 // ─── Linking by name ──────────────────────────────────────────────────────────
 
@@ -522,6 +524,105 @@ function WordCountPlugin({ onCount }: { onCount: (n: number) => void }) {
   return null
 }
 
+// ─── Editor options (Phase 13 Stage 8): font, size, spellcheck ───────────────
+// A personal display preference, not app data -- stored in localStorage (this is a single-user
+// tool, no accounts, hard rule 12) and read back on mount. Server and first client render both
+// use the defaults below, so this never causes a hydration mismatch; the stored preference (if
+// any) applies one render later, same pattern as any other client-only localStorage read.
+
+type EditorFont = 'serif' | 'sans' | 'mono'
+type EditorSize = 'sm' | 'md' | 'lg'
+
+const FONT_OPTIONS: { value: EditorFont; label: string; family: string }[] = [
+  { value: 'serif', label: 'Serif', family: "Georgia, 'Times New Roman', serif" },
+  { value: 'sans', label: 'Sans (DM Sans)', family: 'var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif' },
+  { value: 'mono', label: 'Mono', family: "ui-monospace, 'SFMono-Regular', monospace" },
+]
+const SIZE_OPTIONS: { value: EditorSize; label: string; rem: string }[] = [
+  { value: 'sm', label: 'S', rem: '0.9375rem' },
+  { value: 'md', label: 'M', rem: '1.0625rem' },
+  { value: 'lg', label: 'L', rem: '1.25rem' },
+]
+const EDITOR_PREFS_KEY = 'writing-editor-prefs'
+
+type EditorPrefs = { font: EditorFont; size: EditorSize; spellcheck: boolean }
+const DEFAULT_EDITOR_PREFS: EditorPrefs = { font: 'serif', size: 'md', spellcheck: true }
+
+function useEditorPrefs() {
+  const [prefs, setPrefs] = useState<EditorPrefs>(DEFAULT_EDITOR_PREFS)
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(EDITOR_PREFS_KEY)
+      if (!raw) return
+      const stored = JSON.parse(raw) as Partial<EditorPrefs>
+      setPrefs((cur) => ({ ...cur, ...stored }))
+    } catch {
+      // Corrupt or unavailable storage -- keep the defaults.
+    }
+  }, [])
+
+  const update = useCallback((patch: Partial<EditorPrefs>) => {
+    setPrefs((cur) => {
+      const next = { ...cur, ...patch }
+      try { localStorage.setItem(EDITOR_PREFS_KEY, JSON.stringify(next)) } catch {}
+      return next
+    })
+  }, [])
+
+  return { prefs, update }
+}
+
+function EditorOptionsButton({ prefs, update }: { prefs: EditorPrefs; update: (patch: Partial<EditorPrefs>) => void }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="sm" aria-label="Editor options">Aa</Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64 space-y-3" align="end">
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold text-muted-foreground">Font</p>
+          <div className="flex gap-1">
+            {FONT_OPTIONS.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                onClick={() => update({ font: o.value })}
+                className={`flex-1 rounded-md border px-2 py-1 text-xs ${prefs.font === o.value ? 'border-primary bg-accent font-semibold' : 'hover:bg-accent'}`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold text-muted-foreground">Size</p>
+          <div className="flex gap-1">
+            {SIZE_OPTIONS.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                onClick={() => update({ size: o.value })}
+                className={`flex-1 rounded-md border px-2 py-1 text-xs ${prefs.size === o.value ? 'border-primary bg-accent font-semibold' : 'hover:bg-accent'}`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={prefs.spellcheck}
+            onChange={(e) => update({ spellcheck: e.target.checked })}
+          />
+          Spellcheck
+        </label>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 // ─── Main editor component ────────────────────────────────────────────────────
 
 const KIND_OPTIONS = [
@@ -571,6 +672,7 @@ export function WritingEditor({
   const [startYear, setStartYear] = useState(record.startYear?.toString() ?? '')
   const [storyId, setStoryId] = useState(record.storyId?.toString() ?? '')
   const [focusMode, setFocusMode] = useState(false)
+  const { prefs: editorPrefs, update: updateEditorPrefs } = useEditorPrefs()
 
   // Save state
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved')
@@ -753,6 +855,7 @@ export function WritingEditor({
 
             <div className="ml-auto flex items-center gap-2">
               <span className="font-mono text-xs text-muted-foreground">{record.code}</span>
+              <EditorOptionsButton prefs={editorPrefs} update={updateEditorPrefs} />
               <Button variant="ghost" size="sm" onClick={() => setFocusMode(true)}>Focus</Button>
             </div>
           </div>
@@ -780,6 +883,7 @@ export function WritingEditor({
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span>{wordCount}w</span>
             <span>{statusText}</span>
+            <EditorOptionsButton prefs={editorPrefs} update={updateEditorPrefs} />
             <Button variant="ghost" size="sm" onClick={() => setFocusMode(false)}>Exit focus</Button>
           </div>
         </div>
@@ -789,13 +893,20 @@ export function WritingEditor({
       <div className={`flex-1 ${focusMode ? 'px-8 py-4' : ''}`}>
         <MiniWikiSidebar nameEntries={nameEntries} recentCodes={recentCodes} outlineStoryCode={outlineStoryCode}>
         <LexicalComposer initialConfig={initialConfig}>
-          <div className="mx-auto max-w-[720px]">
+          <div
+            className={`mx-auto max-w-[720px] ${dmSans.variable}`}
+            style={{
+              '--editor-font': FONT_OPTIONS.find((o) => o.value === editorPrefs.font)?.family,
+              '--editor-size': SIZE_OPTIONS.find((o) => o.value === editorPrefs.size)?.rem,
+            } as React.CSSProperties}
+          >
             <div className="relative">
               <RichTextPlugin
                 contentEditable={
                   <ContentEditable
                     className="writing-surface min-h-[60vh] outline-none"
                     aria-label="Writing surface"
+                    spellCheck={editorPrefs.spellcheck}
                   />
                 }
                 placeholder={
@@ -837,8 +948,8 @@ export function WritingEditor({
 
       <style>{`
         .writing-surface {
-          font-family: Georgia, 'Times New Roman', serif;
-          font-size: 1.0625rem;
+          font-family: var(--editor-font, Georgia, 'Times New Roman', serif);
+          font-size: var(--editor-size, 1.0625rem);
           line-height: 1.8;
           color: inherit;
         }
