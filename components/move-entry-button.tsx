@@ -7,7 +7,6 @@ import { moveEntryAction } from '@/lib/world/move'
 const TYPES: { value: string; label: string }[] = [
   { value: 'characters', label: 'Character' },
   { value: 'locations', label: 'Location' },
-  { value: 'items', label: 'Item' },
   { value: 'cultures', label: 'Culture' },
   { value: 'factions', label: 'Faction' },
   { value: 'races', label: 'Race' },

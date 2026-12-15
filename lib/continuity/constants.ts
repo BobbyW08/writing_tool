@@ -2,7 +2,7 @@
 
 import { WORLD_SLUGS } from "@/lib/codes";
 
-// The 8 world collections a continuity check compares writing against. Matches the
+// The 7 world collections a continuity check compares writing against. Matches the
 // collection slugs used everywhere else in the app (table names, route segments).
 export const ENTITY_DB_TYPES = WORLD_SLUGS;
 export type EntityDbType = (typeof ENTITY_DB_TYPES)[number];
@@ -40,7 +40,6 @@ export const KIND_LABELS: Record<string, string> = {
 export const EXPECTED_LABELS: Record<EntityDbType, string[]> = {
   characters: ["Appearance", "Personality", "Origin", "Role", "Relationships"],
   locations: ["Appearance", "Layout", "Climate", "Population", "History", "Significance"],
-  items: ["Appearance", "Origin", "Purpose", "Current holder"],
   cultures: ["Government", "Beliefs", "Customs", "Relationships with other peoples"],
   factions: ["Purpose", "Leadership", "Membership", "Relationships with other factions"],
   races: ["Appearance", "Origins", "Customs"],

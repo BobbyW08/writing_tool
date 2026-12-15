@@ -123,7 +123,6 @@ function entryToFlowNode(
 const YEAR_FIELD: Partial<Record<ShelfEntry["collection"], string>> = {
   events: "startYear",
   stories: "startYear",
-  items: "createdYear",
   locations: "foundedYear",
 };
 

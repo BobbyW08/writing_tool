@@ -25,7 +25,6 @@ export type StoryQuestionsData = {
   summary: string | null
   characters: EntryRef[]
   locations: EntryRef[]
-  items: EntryRef[]
   lore: EntryRef[]
   events: EntryRef[]
   arcs: StoryArcRef[]
@@ -59,10 +58,9 @@ async function buildStoryQuestions(storyId: number): Promise<StoryQuestionsData>
     yearLabel: schema.stories.yearLabel, summary: schema.stories.summary,
   }).from(schema.stories).where(eq(schema.stories.id, storyId))
 
-  const [characters, locations, items, lore, events, arcsAndThemes, allArcs, allThemes] = await Promise.all([
+  const [characters, locations, lore, events, arcsAndThemes, allArcs, allThemes] = await Promise.all([
     getStoryInvolvesResolved(storyId, 'characters'),
     getStoryInvolvesResolved(storyId, 'locations'),
-    getStoryInvolvesResolved(storyId, 'items'),
     getStoryInvolvesResolved(storyId, 'lore'),
     getEventsForStory(storyId).then((evts) => evts.map((e) => ({ id: e.id, code: e.code, name: e.name }))),
     getStoryArcsAndThemes(storyId),
@@ -76,7 +74,7 @@ async function buildStoryQuestions(storyId: number): Promise<StoryQuestionsData>
     endYear: story?.endYear ?? null,
     yearLabel: story?.yearLabel ?? null,
     summary: story?.summary ?? null,
-    characters, locations, items, lore, events,
+    characters, locations, lore, events,
     arcs: arcsAndThemes.arcs,
     themes: arcsAndThemes.themes,
     allArcs: allArcs.map(a => ({ id: a.id, code: a.code, name: a.name })),

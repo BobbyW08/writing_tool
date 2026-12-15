@@ -8,7 +8,6 @@ import * as schema from '@/db/schema'
 const NAME_TABLES = {
   characters: schema.characters,
   locations: schema.locations,
-  items: schema.items,
   cultures: schema.cultures,
   factions: schema.factions,
   races: schema.races,

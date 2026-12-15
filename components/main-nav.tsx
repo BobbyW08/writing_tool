@@ -14,10 +14,10 @@ const NAV_ITEMS = [
   { href: "/locations", label: "Locations" },
   { href: "/events", label: "Events" },
   { href: "/stories", label: "Stories" },
-  { href: "/items", label: "Items and Lore" },
+  { href: "/lore", label: "Lore" },
   { href: "/timeline", label: "Master Timeline" },
   { href: "/compilations", label: "Manuscript" },
-  { href: "/stories", label: "Ideas" },
+  { href: "/ideas", label: "Ideas" },
 ] as const;
 
 export function MainNav() {

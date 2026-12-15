@@ -82,9 +82,9 @@ export type TypingMatch = {
 const MAX_SUGGESTIONS = 6
 
 // The order entry types appear in the autocomplete when names tie on everything else:
-// Characters, Locations, Events, Factions, Cultures, Items, Lore last (next.md, step UX0).
+// Characters, Locations, Events, Factions, Cultures, Lore last (next.md, step UX0).
 const TYPE_ORDER = [
-  'characters', 'locations', 'events', 'factions', 'cultures', 'items', 'races', 'languages', 'stories', 'lore',
+  'characters', 'locations', 'events', 'factions', 'cultures', 'races', 'languages', 'stories', 'lore',
 ]
 function typeRank(collection: string): number {
   const i = TYPE_ORDER.indexOf(collection)

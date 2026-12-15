@@ -5,7 +5,7 @@ import { appDb } from './index'
 import * as schema from './schema'
 import { assignNextCode } from './codes'
 import {
-  characters, locations, items, cultures, factions, races, languages,
+  characters, locations, cultures, factions, races, languages,
   lore, events, stories, writing, relationships,
 } from './schema'
 
@@ -53,7 +53,6 @@ type UnkRecord = {
 const WORLD_TABLES = [
   { collection: 'characters', table: characters },
   { collection: 'locations', table: locations },
-  { collection: 'items', table: items },
   { collection: 'cultures', table: cultures },
   { collection: 'factions', table: factions },
   { collection: 'races', table: races },

@@ -20,14 +20,13 @@ const HOME_CARDS = [
 // flattened nav dropping their old direct links too, this is the only place left to reach them --
 // added here rather than left with no path to the page at all.
 const SMALL_LINKS = [
-  { label: 'Items', href: '/items' },
   { label: 'Lore', href: '/lore' },
   { label: 'Factions', href: '/factions' },
   { label: 'Cultures', href: '/cultures' },
   { label: 'Races', href: '/races' },
   { label: 'Languages', href: '/languages' },
   { label: 'Manuscript', href: '/compilations' },
-  { label: 'Ideas', href: '/stories' },
+  { label: 'Ideas', href: '/ideas' },
   { label: 'Arcs', href: '/arcs' },
   { label: 'Themes', href: '/themes' },
 ] as const
