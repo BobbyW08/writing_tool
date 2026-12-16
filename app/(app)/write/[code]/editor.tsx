@@ -150,8 +150,8 @@ function NameLinkPlugin({ index }: { index: NameIndex | null }) {
 
 // ─── Predictive inline word completion (Phase 12) ────────────────────────────
 // Ghost text inline after the caret, built only from Bobby's own corpus (lib/studio/predict-index.ts)
-// -- never an LLM call, never auto-inserted (hard rule 1). Tab or space commits it; any other
-// keystroke replaces or clears it, never mutates it in place.
+// -- never an LLM call, never auto-inserted (hard rule 1). Tab commits it; any other keystroke,
+// space included, replaces or clears it, never mutates it in place.
 
 // Tags every update that only shows/hides/replaces the ghost node, so the recompute listener below
 // can tell its own cosmetic updates apart from Bobby's real edits and not recurse on itself.
@@ -275,14 +275,13 @@ function PredictPlugin({ nameIndex }: { nameIndex: NameIndex | null }) {
       event.preventDefault()
       return commit(false)
     }, COMMAND_PRIORITY_LOW)
-    const unregisterSpace = editor.registerCommand(KEY_SPACE_COMMAND, (event) => {
-      if (activeRef.current) {
-        event.preventDefault()
-        return commit(true)
-      }
-      // Nothing was predicted (too short, brand new, or below the repeat threshold) -- still
-      // learn the word being finished, so a repeat later this session becomes predictable
-      // without waiting for a reload (Phase 12, P4). Not handled, so space still falls through.
+    const unregisterSpace = editor.registerCommand(KEY_SPACE_COMMAND, () => {
+      // Space never commits a ghost-text suggestion -- Tab is the only commit gesture (reversing
+      // the 2026-11-29 decision to also commit on Space, which Bobby found too aggressive in
+      // practice: typing "you" then pressing space to just type a space was inserting "young").
+      // Still learn the word being finished either way, so a repeat later this session becomes
+      // predictable without waiting for a reload (Phase 12, P4). Always falls through so space
+      // still types a space, whether or not a suggestion was showing.
       editor.update(() => {
         const index = predictIndexRef.current
         const selection = $getSelection()
