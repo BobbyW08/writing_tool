@@ -123,6 +123,14 @@ async function resolveParent(
       .from(schema.events).where(eq(schema.events.id, parentId)).limit(1)
     return rows[0] ? { id: rows[0].id, code: rows[0].code, name: rows[0].name } : null
   }
+  if (collection === 'beats') {
+    // A beat's "parent" is the story it belongs to (beats.storyId), not another beat --
+    // beats have no parentId column. Resolving this lets links/graph code build a real
+    // href (/stories/{storyCode}/beats) instead of falling through to a dead /beats/{code}.
+    const rows = await appDb.select({ id: schema.stories.id, code: schema.stories.code, name: schema.stories.name })
+      .from(schema.stories).where(eq(schema.stories.id, parentId)).limit(1)
+    return rows[0] ? { id: rows[0].id, code: rows[0].code, name: rows[0].name } : null
+  }
   const table = getWorldTable(collection)
   if (!table) return null
   const rows = await appDb.select({ id: table.id, code: table.code, name: table.name })
@@ -136,7 +144,7 @@ async function enrichWorldRow(row: Record<string, unknown>, collection: string) 
   const tagIds = (row.tagIds ?? []) as number[]
   const [image, parent] = await Promise.all([
     resolveMedia(row.imageId as number | null),
-    resolveParent(collection, row.parentId as number | null),
+    resolveParent(collection, (collection === 'beats' ? row.storyId : row.parentId) as number | null),
   ])
   return {
     ...row,
