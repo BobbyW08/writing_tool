@@ -1,10 +1,10 @@
 // Code assignment backed by the new app database.
 // assignNextCode() is atomic: ten parallel creates in one prefix never get the same number.
-// slugify() and PREFIX_TO_SLUG are re-exported from lib/codes so nothing needs two imports.
+// slugify() is re-exported from lib/codes so nothing needs two imports.
 
 import { neon } from '@neondatabase/serverless'
 
-export { slugify, PREFIX_TO_SLUG, CODE_REGEX, extractCodes, ENTITY_PREFIXES, ENTITY_SLUGS } from '@/lib/codes'
+export { slugify } from '@/lib/codes'
 
 // Atomically claims the next number for a prefix and returns the full code string.
 // Uses INSERT ... ON CONFLICT DO UPDATE so a single SQL round-trip handles both

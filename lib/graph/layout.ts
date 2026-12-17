@@ -1,57 +1,13 @@
 // Pure layout helpers over the Graph shape (lib/graph/types.ts). No framework imports beyond
-// dagre — components/node-map-view.tsx and relationship-view.tsx turn the output into
-// @xyflow/react nodes/edges.
+// dagre — relationship-view.tsx turns the output into @xyflow/react nodes/edges. The full-graph
+// node-map layout (layoutNodeMap) was removed in Phase 14 item 11 -- it only existed for the
+// now-removed /node-map page.
 
-import dagre from 'dagre'
 import type { Node, Edge } from '@/lib/graph/types'
 import { RELATIONSHIP_TYPES } from '@/lib/relationshipTypes'
 
 export const NODE_WIDTH = 180
 export const NODE_HEIGHT = 44
-
-// Layered layout for the full node map: every node and edge, positioned left-to-right by dagre.
-// Nodes with no edges at all are dropped into a grid below the graph (dagre ignores isolates).
-export function layoutNodeMap(nodes: Node[], edges: Edge[]): Map<string, { x: number; y: number }> {
-  const g = new dagre.graphlib.Graph()
-  g.setGraph({ rankdir: 'LR', nodesep: 30, ranksep: 90, marginx: 20, marginy: 20 })
-  g.setDefaultEdgeLabel(() => ({}))
-
-  const connected = new Set<string>()
-  for (const e of edges) { connected.add(e.from); connected.add(e.to) }
-
-  for (const n of nodes) {
-    if (connected.has(n.code)) g.setNode(n.code, { width: NODE_WIDTH, height: NODE_HEIGHT })
-  }
-  for (const e of edges) {
-    if (g.hasNode(e.from) && g.hasNode(e.to)) g.setEdge(e.from, e.to)
-  }
-  dagre.layout(g)
-
-  const positions = new Map<string, { x: number; y: number }>()
-  let maxY = 0
-  for (const n of nodes) {
-    if (connected.has(n.code)) {
-      const p = g.node(n.code)
-      if (p) {
-        positions.set(n.code, { x: p.x - NODE_WIDTH / 2, y: p.y - NODE_HEIGHT / 2 })
-        maxY = Math.max(maxY, p.y)
-      }
-    }
-  }
-
-  // isolates: grid them below everything else so they're visible but out of the way
-  const isolates = nodes.filter(n => !connected.has(n.code))
-  const gridY = maxY + NODE_HEIGHT * 2
-  const perRow = 6
-  isolates.forEach((n, i) => {
-    positions.set(n.code, {
-      x: (i % perRow) * (NODE_WIDTH + 30),
-      y: gridY + Math.floor(i / perRow) * (NODE_HEIGHT + 20),
-    })
-  })
-
-  return positions
-}
 
 const GROUP_ORDER = [...new Set(RELATIONSHIP_TYPES.map(t => t.group as string))]
 const GROUP_INDEX = new Map<string, number>(GROUP_ORDER.map((g, i) => [g, i]))
@@ -116,16 +72,4 @@ export function layoutRelationshipView(
   })
 
   return positions
-}
-
-export type RelationshipColumn = { group: string; side: 'left' | 'right'; x: number }
-
-export function relationshipColumns(groupNames: string[]): RelationshipColumn[] {
-  const colGap = NODE_WIDTH + 60
-  const half = Math.ceil(groupNames.length / 2)
-  return groupNames.map((group, gi) => {
-    const side = gi < half ? 'left' as const : 'right' as const
-    const col = side === 'left' ? gi + 1 : gi - half + 1
-    return { group, side, x: (side === 'left' ? -1 : 1) * col * colGap }
-  })
 }

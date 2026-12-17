@@ -85,18 +85,3 @@ export async function saveWriting(
   }
 }
 
-export async function deleteWriting(id: number): Promise<{ ok: boolean }> {
-  try {
-    const rows = await appDb.select({ code: schema.writing.code })
-      .from(schema.writing).where(eq(schema.writing.id, id)).limit(1)
-    const code = rows[0]?.code
-
-    await appDb.delete(schema.writing).where(eq(schema.writing.id, id))
-    if (code) await removeRecordLinks(code)
-
-    revalidatePath('/write')
-    return { ok: true }
-  } catch {
-    return { ok: false }
-  }
-}
