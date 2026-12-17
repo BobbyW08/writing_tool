@@ -40,7 +40,6 @@ export const TAG_PREFIX = 'T'
 
 // The built-in review tag. Anything tagged UNK was filled in by Claude (or by an import) on a best
 // guess and needs Bobby to double check it. He removes the tag once he has confirmed the record.
-export const UNK_TAG = 'UNK'
 
 export const ENTITY_SLUGS = Object.keys(ENTITY_PREFIXES) as EntitySlug[]
 

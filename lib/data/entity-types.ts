@@ -15,10 +15,6 @@ export const ENTITY_TYPES: EntityTypeConfig[] = [
   { urlSlug: "artifacts", dbType: "artifact", label: "Artifact", pluralLabel: "Artifacts" },
 ];
 
-export function entityTypeByUrlSlug(urlSlug: string): EntityTypeConfig | undefined {
-  return ENTITY_TYPES.find((t) => t.urlSlug === urlSlug);
-}
-
 export function entityTypeByDbType(dbType: string): EntityTypeConfig | undefined {
   return ENTITY_TYPES.find((t) => t.dbType === dbType);
 }
