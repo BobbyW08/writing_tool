@@ -1,5 +1,5 @@
 import 'server-only'
-import { eq, and, desc, inArray, ilike, or, isNotNull, gte, lte, ne } from 'drizzle-orm'
+import { eq, and, desc, inArray, ilike, or, isNotNull, isNull, gte, lte, ne } from 'drizzle-orm'
 import { appDb } from '@/db/index'
 import * as schema from '@/db/schema'
 import { currentCodes } from '@/lib/codes-history'
@@ -1208,21 +1208,24 @@ export async function getBoardByCode(code: string) {
   }
 }
 
-// ─── Story Builder canvas board (step SB2) ──────────────────────────────────
-// One singleton board, kind = 'story_canvas', holds the canvas's viewport (x, y, zoom). Hard rule
-// 15/18: layout position belongs to a board, never the record being drawn. Box positions, sizes and
-// groups land on this same board's nodePositions once SB3 creates boxes -- this query only returns
-// the row; app/(app)/story-builder/page.tsx creates it lazily via createEntityAction if missing.
-export async function getStoryCanvasBoard() {
-  const rows = await appDb.select().from(schema.boards).where(eq(schema.boards.kind, 'story_canvas')).limit(1)
+// ─── Story Builder canvas board (step SB2, scoped per story in Phase 14 item 5) ─────────────────
+// One board per story, kind = 'story_canvas', parentId = the story's id, holds the canvas's
+// viewport (x, y, zoom). Hard rule 15/18: layout position belongs to a board, never the record
+// being drawn. Box positions, sizes and groups land on this same board's nodePositions once SB3
+// creates boxes -- this query only returns the row; app/(app)/story-builder/[code]/canvas/page.tsx
+// creates it lazily via createEntityAction if missing.
+export async function getStoryCanvasBoard(storyId: number) {
+  const rows = await appDb.select().from(schema.boards)
+    .where(and(eq(schema.boards.kind, 'story_canvas'), eq(schema.boards.parentId, storyId)))
+    .limit(1)
   const board = rows[0]
   if (!board) return null
   return { ...board, viewport: board.viewport as { x: number; y: number; zoom: number } | null }
 }
 
-// Step SB3: every beat box on the canvas, dated or not, regardless of story -- a beat starts
-// storyless and only joins one once merged with another beat (step SB5). Horizontal position
-// always comes from startYear, never stored (hard rule 18).
+// Step SB3: every beat box on this story's canvas, dated or not -- this story's own beats, plus
+// any beat that has no story yet (storyless ideas, step SB3) so they stay draggable/mergeable into
+// this story (step SB5). Horizontal position always comes from startYear, never stored (hard rule 18).
 export type CanvasBeat = {
   id: number; code: string; name: string; startYear: number | null; storyId: number | null
   // Step SB7: "What happens next" needs the story's own code (generateBeatCardsAction takes a
@@ -1230,7 +1233,7 @@ export type CanvasBeat = {
   storyCode: string | null
 }
 
-export async function getCanvasBeats(): Promise<CanvasBeat[]> {
+export async function getCanvasBeats(storyId: number): Promise<CanvasBeat[]> {
   // A promoted beat (step SB4's "Make this a...") is represented on the canvas by the entity it
   // became, not by its own idea box any more -- the beat row itself stays (the Beats lane still
   // shows it), it just drops out of the canvas's beat list once it is no longer an active idea.
@@ -1242,7 +1245,7 @@ export async function getCanvasBeats(): Promise<CanvasBeat[]> {
     })
     .from(schema.beats)
     .leftJoin(schema.stories, eq(schema.beats.storyId, schema.stories.id))
-    .where(ne(schema.beats.state, 'promoted'))
+    .where(and(ne(schema.beats.state, 'promoted'), or(eq(schema.beats.storyId, storyId), isNull(schema.beats.storyId))))
     .orderBy(schema.beats.createdAt)
 }
 

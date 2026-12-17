@@ -76,14 +76,14 @@ export default async function StoryBuilderActionsPage({ params }: { params: Prom
         </Link>
 
         <Link
-          href={`/stories/${storyCode}/beats`}
+          href={`/story-builder/${storyCode}/canvas`}
           className="flex min-h-[170px] flex-col gap-2 rounded-xl border bg-card p-5 hover:bg-accent/40"
         >
           <span className="text-xl font-bold">Use the Story Builder</span>
           <span className="text-sm text-muted-foreground">
             Lay this story out with its characters, places and years. Select a beat to get ideas for what happens next.
           </span>
-          <span className="mt-auto text-xs text-muted-foreground">Opens: the beats page, on this story (the canvas is not built yet)</span>
+          <span className="mt-auto text-xs text-muted-foreground">Opens: this story&apos;s own canvas</span>
         </Link>
 
         {stats.hasProse ? (
