@@ -25,7 +25,6 @@ const SMALL_LINKS = [
   { label: 'Cultures', href: '/cultures' },
   { label: 'Races', href: '/races' },
   { label: 'Languages', href: '/languages' },
-  { label: 'Manuscript', href: '/compilations' },
   { label: 'Ideas', href: '/ideas' },
   { label: 'Arcs', href: '/arcs' },
   { label: 'Themes', href: '/themes' },

@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 
 // Step SB1 (board 1): the flattened left menu -- Story Builder, highlighted, then this fixed list.
 // Matches the approved "Story Builder Wireframes" artifact's Main.dc.html exactly. Everything this
-// list doesn't carry (Cultures, Factions, Races, Languages, Continuity, AI suggestions, Review (UNK),
-// Gaps, Link health, Admin) keeps its route -- nothing was deleted -- it's just not pinned in the nav
-// any more. World collections not listed here stay reachable from Home's "Also here" row.
+// list doesn't carry (Cultures, Factions, Races, Languages, Continuity) keeps its route -- it's
+// just not pinned in the nav any more. World collections not listed here stay reachable from
+// Home's "Also here" row. Manuscript (/compilations), Review, Gaps, Link health, AI inbox, Boards,
+// Tables, Search (page) and a few other spare routes were removed in Phase 14 (item 10).
 const NAV_ITEMS = [
   { href: "/", label: "Home" },
   { href: "/characters", label: "Characters" },
@@ -16,7 +17,6 @@ const NAV_ITEMS = [
   { href: "/stories", label: "Stories" },
   { href: "/lore", label: "Lore" },
   { href: "/timeline", label: "Master Timeline" },
-  { href: "/compilations", label: "Manuscript" },
   { href: "/ideas", label: "Ideas" },
 ] as const;
 
