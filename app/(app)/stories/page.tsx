@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getCollectionList, getRelationshipsByCode, getEventsForStory, getBeatsForStory, buildCodeMap, isUnk } from "@/lib/world/queries";
 import { getWritingListByStory } from "@/lib/studio/queries";
-import { STORY_ERA_LABELS, STORY_STAGE_LABELS, floatingRangeText } from "@/lib/stories";
+import { StoriesList } from "@/components/stories-list";
+import { StoriesTimelineRail } from "@/components/stories-timeline-rail";
 
 type StoryRow = {
   id: number;
@@ -19,11 +20,11 @@ type StoryRow = {
 
 type RelRow = { fromCode: string; fromCollection: string; toCode: string; toCollection: string };
 
-const KIND_LABELS: Record<string, string> = { chapter: "Chapter", scene: "Scene", snippet: "Snippet" };
-
-// Phase 13 Stage 4 Task 5: the Stories list becomes a table-of-contents view -- stage, chapters,
+// Phase 13 Stage 4 Task 5: the Stories list is a table-of-contents view -- stage, chapters,
 // summary, involved entities/events, a compact timeline snapshot, and prev/next in timeline order
 // -- instead of the generic sortable-table collection view every other entity type still uses.
+// Phase 14 item 7 adds a filter bar (stage/era/text, components/stories-list.tsx) and a timeline
+// rail down the side (components/stories-timeline-rail.tsx).
 export default async function StoriesPage() {
   const { docs } = await getCollectionList("stories");
   const stories = docs as unknown as StoryRow[];
@@ -64,7 +65,7 @@ export default async function StoriesPage() {
       const prev = i > 0 ? sortedByTimeline[i - 1] : null;
       const next = i < sortedByTimeline.length - 1 ? sortedByTimeline[i + 1] : null;
 
-      return { story: s, writingList, timelineSnapshot, involved, prev, next };
+      return { story: s, writingList, timelineSnapshot, involved, prev, next, unk: isUnk(s.tagIds ?? null) };
     }),
   );
 
@@ -77,126 +78,11 @@ export default async function StoriesPage() {
         </Link>
       </div>
 
-      <div className="space-y-4">
-        {details.map(({ story: s, writingList, timelineSnapshot, involved, prev, next }) => (
-          <section key={s.id} className="space-y-3 rounded-lg border p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Link href={`/stories/${s.code ?? s.id}`} className="text-lg font-semibold hover:underline">
-                    {s.name}
-                  </Link>
-                  {isUnk(s.tagIds ?? null) && (
-                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:bg-amber-900/40 dark:text-amber-400">
-                      UNK
-                    </span>
-                  )}
-                </div>
-                <p className="font-mono text-xs text-muted-foreground">{s.code}</p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {s.era && <span className="text-xs text-muted-foreground">{STORY_ERA_LABELS[s.era] ?? s.era}</span>}
-                {s.stage && (
-                  <span className="rounded border px-1.5 py-0.5 text-xs text-muted-foreground">
-                    {STORY_STAGE_LABELS[s.stage] ?? s.stage}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {s.summary && <p className="text-sm text-muted-foreground">{s.summary}</p>}
-            {s.floating && (
-              <p className="text-xs italic text-muted-foreground">
-                Floating -- no fixed place on the timeline yet.
-                {floatingRangeText(s.startYear, s.endYear) && ` ${floatingRangeText(s.startYear, s.endYear)}.`}
-              </p>
-            )}
-
-            <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
-              <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Chapters ({writingList.length})
-                </p>
-                {writingList.length === 0 ? (
-                  <p className="text-xs italic text-muted-foreground">Nothing written yet.</p>
-                ) : (
-                  <ul className="space-y-0.5">
-                    {writingList.slice(0, 5).map((w) => (
-                      <li key={w.id}>
-                        <Link href={`/write/${w.code}`} className="hover:underline">
-                          {w.name || "Untitled"}
-                        </Link>
-                        <span className="ml-1 text-xs text-muted-foreground">{KIND_LABELS[w.kind] ?? w.kind}</span>
-                      </li>
-                    ))}
-                    {writingList.length > 5 && (
-                      <li className="text-xs text-muted-foreground">+{writingList.length - 5} more</li>
-                    )}
-                  </ul>
-                )}
-              </div>
-
-              <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Timeline ({timelineSnapshot.length})
-                </p>
-                {timelineSnapshot.length === 0 ? (
-                  <p className="text-xs italic text-muted-foreground">Nothing placed yet.</p>
-                ) : (
-                  <ol className="space-y-0.5">
-                    {timelineSnapshot.slice(0, 5).map((item) => (
-                      <li key={item.code} className="truncate">
-                        <span className="text-xs text-muted-foreground">{item.yearLabel ?? item.startYear ?? "?"}</span>{" "}
-                        {item.name}
-                      </li>
-                    ))}
-                    {timelineSnapshot.length > 5 && (
-                      <li className="text-xs text-muted-foreground">+{timelineSnapshot.length - 5} more</li>
-                    )}
-                  </ol>
-                )}
-              </div>
-
-              <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Involved ({involved.length})
-                </p>
-                {involved.length === 0 ? (
-                  <p className="text-xs italic text-muted-foreground">Nothing linked yet.</p>
-                ) : (
-                  <ul className="flex flex-wrap gap-1">
-                    {involved.slice(0, 8).map((e) => (
-                      <li key={e.code}>
-                        <Link
-                          href={e.collection ? `/${e.collection}/${e.code}` : "#"}
-                          className="rounded border px-1.5 py-0.5 text-xs hover:bg-accent"
-                        >
-                          {e.name}
-                        </Link>
-                      </li>
-                    ))}
-                    {involved.length > 8 && (
-                      <li className="px-1 py-0.5 text-xs text-muted-foreground">+{involved.length - 8} more</li>
-                    )}
-                  </ul>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
-              {prev ? (
-                <Link href={`/stories/${prev.code ?? prev.id}`} className="hover:underline">
-                  &larr; {prev.name}
-                </Link>
-              ) : <span />}
-              {next ? (
-                <Link href={`/stories/${next.code ?? next.id}`} className="hover:underline">
-                  {next.name} &rarr;
-                </Link>
-              ) : <span />}
-            </div>
-          </section>
-        ))}
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <StoriesList details={details} />
+        </div>
+        <StoriesTimelineRail stories={sortedByTimeline} />
       </div>
     </div>
   );
