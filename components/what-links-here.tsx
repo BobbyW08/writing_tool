@@ -48,7 +48,7 @@ export async function WhatLinksHere({ code, sources, heading, emptyText }: { cod
               {bySource.get(source)!.map((entry) => (
                 <li key={entry.edge.id}>
                   <Link
-                    href={hrefForNode(entry.other.collection, entry.other.code)}
+                    href={hrefForNode(entry.other.collection, entry.other.code, entry.other.parentCode)}
                     className="flex items-center justify-between gap-2 p-2.5 hover:bg-accent"
                   >
                     <span className="flex items-center gap-2 text-sm">
