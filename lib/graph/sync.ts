@@ -22,9 +22,6 @@ const WORLD_TABLE_MAP: Record<string, AnyTable> = {
   languages: schema.languages as unknown as AnyTable,
   lore: schema.lore as unknown as AnyTable,
   eras: schema.eras as unknown as AnyTable,
-  maps: schema.maps as unknown as AnyTable,
-  'map-pins': schema.mapPins as unknown as AnyTable,
-  chronicles: schema.chronicles as unknown as AnyTable,
   boards: schema.boards as unknown as AnyTable,
   tables: schema.tables as unknown as AnyTable,
   compilations: schema.compilations as unknown as AnyTable,
@@ -97,11 +94,6 @@ const SIMPLE_FIELD_LINKS: Record<string, { idField: string; toCollection: string
   factions: [{ idField: 'cultureId', toCollection: 'cultures', type: 'culture' }],
   events: [{ idField: 'locationId', toCollection: 'locations', type: 'location' }],
   writing: [{ idField: 'storyId', toCollection: 'stories', type: 'story' }],
-  maps: [{ idField: 'locationId', toCollection: 'locations', type: 'location' }],
-  'map-pins': [
-    { idField: 'mapId', toCollection: 'maps', type: 'onMap' },
-    { idField: 'opensMapId', toCollection: 'maps', type: 'opensMap' },
-  ],
   beats: [
     { idField: 'storyId', toCollection: 'stories', type: 'partOfStory' },
     { idField: 'promotedToEventId', toCollection: 'events', type: 'promotedTo' },
@@ -113,7 +105,6 @@ const ARRAY_FIELD_LINKS: Record<string, { idsField: string; toCollection: string
     { idsField: 'homelandIds', toCollection: 'locations', type: 'homeland' },
     { idsField: 'cultureLanguageIds', toCollection: 'languages', type: 'language' },
   ],
-  chronicles: [{ idsField: 'eraIds', toCollection: 'eras', type: 'includesEra' }],
 }
 
 async function extractSimpleFieldLinks(
@@ -207,36 +198,6 @@ async function extractStoryDramatizesLinks(ownerCode: string, storyId: number): 
   return extractJoinTableLinks(
     ownerCode, 'stories', 'dramatizes',
     rows.map(r => ({ entryCollection: 'events', entryId: r.eventId }))
-  )
-}
-
-async function extractMapPinLinksLinks(ownerCode: string, mapPinId: number): Promise<PendingLink[]> {
-  const rows = await appDb.select({
-    entryCollection: schema.mapPinLinks.entryCollection, entryId: schema.mapPinLinks.entryId,
-  }).from(schema.mapPinLinks).where(eq(schema.mapPinLinks.mapPinId, mapPinId))
-  return extractJoinTableLinks(ownerCode, 'map-pins', 'links', rows)
-}
-
-// Step W4: an event's `pins` field — always map-pins, so a plain id join rather than the generic
-// entryCollection/entryId shape.
-async function extractEventPinsLinks(ownerCode: string, eventId: number): Promise<PendingLink[]> {
-  const rows = await appDb.select({ mapPinId: schema.eventPins.mapPinId })
-    .from(schema.eventPins).where(eq(schema.eventPins.eventId, eventId))
-  return extractJoinTableLinks(
-    ownerCode, 'events', 'pins',
-    rows.map(r => ({ entryCollection: 'map-pins', entryId: r.mapPinId }))
-  )
-}
-
-// Step W4: a chronicle's mapPeriods — a jsonb array of {mapId, ...}, not a separate table, so this
-// reads the record's own column rather than a join table like the extractors above.
-async function extractChronicleMapPeriodsLinks(
-  ownerCode: string, mapPeriods: { mapId: number }[]
-): Promise<PendingLink[]> {
-  const ids = [...new Set(mapPeriods.map(p => p.mapId))]
-  return extractJoinTableLinks(
-    ownerCode, 'chronicles', 'showsMap',
-    ids.map(id => ({ entryCollection: 'maps', entryId: id }))
   )
 }
 
@@ -433,7 +394,6 @@ async function writeOwnedLinks(ownerCode: string, pending: PendingLink[]): Promi
 // the field maps it mirrors, so the two can never drift apart.
 export function isLinkRelevantField(collection: string, field: string): boolean {
   if (field === 'parentId' || field === 'details') return true
-  if (collection === 'chronicles' && field === 'mapPeriods') return true
   if (collection === 'tables' && field === 'rows') return true
   if (SIMPLE_FIELD_LINKS[collection]?.some(s => s.idField === field)) return true
   if (ARRAY_FIELD_LINKS[collection]?.some(s => s.idsField === field)) return true
@@ -467,7 +427,6 @@ export async function computeOwnedLinks(collection: string, id: number): Promise
   ]
   if (collection === 'events') {
     pending.push(...await extractEventInvolvesLinks(ownerCode, record.id as number))
-    pending.push(...await extractEventPinsLinks(ownerCode, record.id as number))
     pending.push(...await extractEventArcsLinks(ownerCode, record.id as number))
     pending.push(...await extractEventThemesLinks(ownerCode, record.id as number))
   }
@@ -478,12 +437,6 @@ export async function computeOwnedLinks(collection: string, id: number): Promise
     pending.push(...await extractStoryThemesLinks(ownerCode, record.id as number))
   }
   if (collection === 'beats') pending.push(...await extractBeatInvolvesLinks(ownerCode, record.id as number))
-  if (collection === 'map-pins') pending.push(...await extractMapPinLinksLinks(ownerCode, record.id as number))
-  if (collection === 'chronicles') {
-    pending.push(...await extractChronicleMapPeriodsLinks(
-      ownerCode, (record.mapPeriods ?? []) as { mapId: number }[]
-    ))
-  }
   return pending
 }
 

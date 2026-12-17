@@ -61,7 +61,6 @@ async function blockers(collection: string, id: number): Promise<string[]> {
     case 'locations':
       await count('characters born there', appDb.select({ n: sql<number>`count(*)` }).from(c.characters).where(eq(c.characters.birthplaceId, id)))
       await count('events set there', appDb.select({ n: sql<number>`count(*)` }).from(c.events).where(eq(c.events.locationId, id)))
-      await count('maps tied to it', appDb.select({ n: sql<number>`count(*)` }).from(c.maps).where(eq(c.maps.locationId, id)))
       await count('cultures with it as a homeland', appDb.select({ n: sql<number>`count(*)` }).from(c.cultures).where(sql`${c.cultures.homelandIds} @> ${JSON.stringify([id])}::jsonb`))
       break
     case 'cultures':
@@ -77,7 +76,6 @@ async function blockers(collection: string, id: number): Promise<string[]> {
       break
     case 'events':
       await count('stories that dramatize it', appDb.select({ n: sql<number>`count(*)` }).from(c.storyDramatizes).where(eq(c.storyDramatizes.eventId, id)))
-      await count('map pins marking where it happened', appDb.select({ n: sql<number>`count(*)` }).from(c.eventPins).where(eq(c.eventPins.eventId, id)))
       break
     case 'stories':
       await count('events it dramatizes', appDb.select({ n: sql<number>`count(*)` }).from(c.storyDramatizes).where(eq(c.storyDramatizes.storyId, id)))
@@ -90,8 +88,8 @@ async function blockers(collection: string, id: number): Promise<string[]> {
 const swapCodes = (list: string[] | null | undefined, from: string, to: string) =>
   (list ?? []).map((c) => (c === from ? to : c))
 
-// Boards, compilations and chronicles hold plain lists of codes. Repoint them so they name the new
-// code rather than relying on the old one resolving.
+// Boards and compilations hold plain lists of codes. Repoint them so they name the new code
+// rather than relying on the old one resolving.
 async function repointCodeLists(oldCode: string, newCode: string): Promise<void> {
   for (const b of await appDb.select({ id: schema.boards.id, rootCodes: schema.boards.rootCodes, nodePositions: schema.boards.nodePositions }).from(schema.boards)) {
     const positions = (b.nodePositions ?? {}) as Record<string, unknown>
@@ -105,11 +103,6 @@ async function repointCodeLists(oldCode: string, newCode: string): Promise<void>
   for (const comp of await appDb.select({ id: schema.compilations.id, items: schema.compilations.items }).from(schema.compilations)) {
     if (!(comp.items ?? []).includes(oldCode)) continue
     await appDb.update(schema.compilations).set({ items: swapCodes(comp.items, oldCode, newCode), updatedAt: new Date() }).where(eq(schema.compilations.id, comp.id))
-  }
-  for (const ch of await appDb.select({ id: schema.chronicles.id, filter: schema.chronicles.filter }).from(schema.chronicles)) {
-    const filter = ch.filter
-    if (!filter || !(filter.involvesCodes ?? []).includes(oldCode)) continue
-    await appDb.update(schema.chronicles).set({ filter: { ...filter, involvesCodes: swapCodes(filter.involvesCodes, oldCode, newCode) }, updatedAt: new Date() }).where(eq(schema.chronicles.id, ch.id))
   }
 }
 
@@ -203,8 +196,6 @@ export async function moveEntry(
         .where(and(eq(schema.eventInvolves.entryCollection, fromCollection), eq(schema.eventInvolves.entryId, fromId))),
       appDb.update(schema.storyInvolves).set({ entryCollection: toCollection, entryId: newId })
         .where(and(eq(schema.storyInvolves.entryCollection, fromCollection), eq(schema.storyInvolves.entryId, fromId))),
-      appDb.update(schema.mapPinLinks).set({ entryCollection: toCollection, entryId: newId })
-        .where(and(eq(schema.mapPinLinks.entryCollection, fromCollection), eq(schema.mapPinLinks.entryId, fromId))),
       appDb.update(schema.continuity).set({ entryCollection: toCollection, entryId: newId })
         .where(and(eq(schema.continuity.entryCollection, fromCollection), eq(schema.continuity.entryId, fromId))),
       appDb.update(schema.continuityHistory).set({ entryCollection: toCollection, entryId: newId })
