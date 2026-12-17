@@ -25,9 +25,6 @@ const WORLD_TABLE_MAP: Record<string, AnyTable> = {
   languages: schema.languages as unknown as AnyTable,
   lore: schema.lore as unknown as AnyTable,
   eras: schema.eras as unknown as AnyTable,
-  maps: schema.maps as unknown as AnyTable,
-  'map-pins': schema.mapPins as unknown as AnyTable,
-  chronicles: schema.chronicles as unknown as AnyTable,
   boards: schema.boards as unknown as AnyTable,
   tables: schema.tables as unknown as AnyTable,
   compilations: schema.compilations as unknown as AnyTable,
@@ -131,36 +128,6 @@ export async function deleteEraAction(id: number): Promise<{ ok: boolean; error?
   return deleteEntityAction('eras', id)
 }
 
-// ─── Map pin actions ───────────────────────────────────────────────────────────
-// createEntityAction's generic insert drops any non-primitive field (so it never has to resolve
-// relationships at create time) — geometry is JSON, so it is always set in a follow-up call here.
-export async function createMapPinAction(data: {
-  mapId: number
-  name: string
-  shape: 'pin' | 'label' | 'line' | 'circle' | 'polygon'
-  geometry: unknown
-  icon?: string | null
-  color?: string | null
-  group?: string | null
-  layer?: string | null
-}): Promise<{ id: number; code?: string; error?: string }> {
-  const created = await createEntityAction('map-pins', {
-    mapId: data.mapId, name: data.name, shape: data.shape,
-    icon: data.icon ?? null, color: data.color ?? null, group: data.group ?? null, layer: data.layer ?? null,
-  })
-  if (created.error || !created.id) return created
-  const geomRes = await updateFieldAction('map-pins', created.id, 'geometry', data.geometry)
-  if (!geomRes.ok) return { id: created.id, code: created.code, error: geomRes.error }
-  revalidatePath('/maps')
-  return created
-}
-
-export async function updateMapPinGeometryAction(id: number, geometry: unknown): Promise<{ ok: boolean; error?: string }> {
-  const res = await updateFieldAction('map-pins', id, 'geometry', geometry)
-  revalidatePath('/maps')
-  return res
-}
-
 export async function resolveEntryForLinkAction(
   code: string
 ): Promise<{ collection: string; entryId: number; name: string } | null> {
@@ -178,26 +145,6 @@ export async function resolveEntryForLinkAction(
 export async function resolveCodeForDisplayAction(query: string): Promise<{ code: string; collection: string; name: string } | null> {
   const { resolveCodeLookup } = await import('@/lib/world/queries')
   return resolveCodeLookup(query)
-}
-
-export async function updateMapPinLinksAction(
-  mapPinId: number,
-  links: { entryCollection: string; entryId: number }[]
-): Promise<{ ok: boolean; error?: string }> {
-  try {
-    await appDb.delete(schema.mapPinLinks).where(eq(schema.mapPinLinks.mapPinId, mapPinId))
-    if (links.length > 0) {
-      await appDb.insert(schema.mapPinLinks).values(
-        links.map(l => ({ mapPinId, entryCollection: l.entryCollection, entryId: l.entryId }))
-      )
-    }
-    await appDb.update(schema.mapPins).set({ updatedAt: new Date() }).where(eq(schema.mapPins.id, mapPinId))
-    await syncLinksForRecord('map-pins', mapPinId)
-    revalidatePath('/maps')
-    return { ok: true }
-  } catch (err) {
-    return { ok: false, error: String(err) }
-  }
 }
 
 // ─── Beat actions (step S5) ────────────────────────────────────────────────────
@@ -684,14 +631,10 @@ export async function deleteEntityAction(
       .from(table as never).where(eq((table as typeof schema.characters).id, id)).limit(1)
     const code = (rows[0] as { code: string } | undefined)?.code
 
-    // No DB-level cascade is defined for map_pins/map_pin_links/event_pins/event_involves, so
-    // clean up children by hand.
-    if (collection === 'map-pins') {
-      await appDb.delete(schema.mapPinLinks).where(eq(schema.mapPinLinks.mapPinId, id))
-      await appDb.delete(schema.eventPins).where(eq(schema.eventPins.mapPinId, id))
-    } else if (collection === 'events') {
+    // No DB-level cascade is defined for event_involves/event_arcs/event_themes, so clean up
+    // children by hand.
+    if (collection === 'events') {
       await appDb.delete(schema.eventInvolves).where(eq(schema.eventInvolves.eventId, id))
-      await appDb.delete(schema.eventPins).where(eq(schema.eventPins.eventId, id))
       await appDb.delete(schema.eventArcs).where(eq(schema.eventArcs.eventId, id))
       await appDb.delete(schema.eventThemes).where(eq(schema.eventThemes.eventId, id))
     } else if (collection === 'beats') {
@@ -710,16 +653,6 @@ export async function deleteEntityAction(
       await appDb.delete(schema.eventThemes).where(eq(schema.eventThemes.themeId, id))
       await appDb.delete(schema.storyThemes).where(eq(schema.storyThemes.themeId, id))
       await appDb.update(schema.themes).set({ inverseThemeId: null }).where(eq(schema.themes.inverseThemeId, id))
-    } else if (collection === 'maps') {
-      const pins = await appDb.select({ id: schema.mapPins.id, code: schema.mapPins.code })
-        .from(schema.mapPins).where(eq(schema.mapPins.mapId, id))
-      for (const pin of pins) {
-        await appDb.delete(schema.mapPinLinks).where(eq(schema.mapPinLinks.mapPinId, pin.id))
-      }
-      if (pins.length) {
-        await appDb.delete(schema.mapPins).where(eq(schema.mapPins.mapId, id))
-        for (const pin of pins) await removeRecordLinks(pin.code)
-      }
     }
 
     await (appDb.delete(table as never) as ReturnType<typeof appDb.delete>)
@@ -1118,27 +1051,6 @@ export async function removeStoryDramatizesAction(storyId: number, eventId: numb
     await appDb.update(schema.stories).set({ updatedAt: new Date() }).where(eq(schema.stories.id, storyId))
     await syncLinksForRecord('stories', storyId)
     revalidatePath('/stories')
-    return { ok: true }
-  } catch (err) {
-    return { ok: false, error: String(err) }
-  }
-}
-
-// ─── updateEventPinsAction ─────────────────────────────────────────────────────
-// Step W4: the map pins showing where an event happened. A chronicle uses these to move the map
-// when an event is selected.
-export async function updateEventPinsAction(
-  eventId: number,
-  mapPinIds: number[]
-): Promise<{ ok: boolean; error?: string }> {
-  try {
-    await appDb.delete(schema.eventPins).where(eq(schema.eventPins.eventId, eventId))
-    if (mapPinIds.length > 0) {
-      await appDb.insert(schema.eventPins).values(mapPinIds.map(mapPinId => ({ eventId, mapPinId })))
-    }
-    await appDb.update(schema.events).set({ updatedAt: new Date() }).where(eq(schema.events.id, eventId))
-    await syncLinksForRecord('events', eventId)
-    revalidatePath('/events')
     return { ok: true }
   } catch (err) {
     return { ok: false, error: String(err) }

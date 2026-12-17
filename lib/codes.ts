@@ -16,9 +16,12 @@ export const ENTITY_PREFIXES = {
   stories: 'S', // story ideas, and the finished stories they grow into
   writing: 'W', // chapters, scenes and snippets: the actual prose
   eras: 'Y', // spans of years on the timeline (step W2)
-  maps: 'M', // image maps (step W3)
-  'map-pins': 'P', // one marker/label/line/circle/polygon on a map (step W3)
-  chronicles: 'H', // a timeline paired with maps (step W4)
+  // 'maps' (M), 'map-pins' (P) and 'chronicles' (H) were retired in Phase 14: removed along with
+  // every route/component that used them (item 10), then the DB tables themselves dropped (item
+  // 11) -- unlike 'items' above, nothing migrated to another collection, so old M/P/H codes in
+  // existing prose just render as plain text now (hard rule 9), never a broken link. 'M', 'P' and
+  // 'H' are dropped from CODE_PREFIX_CHARS below for the same reason: no record a code starting
+  // with one of those letters could ever resolve to.
   boards: 'D', // saved node maps, trees, story maps, whiteboards (step W5)
   tables: 'N', // interactive tables (step W6)
   compilations: 'A', // ordered events and entries, assembled into one Markdown export (Phase 7)
@@ -53,7 +56,7 @@ export const PREFIX_TO_SLUG: Record<string, string> = {
 
 // Every letter a code can start with. The single place to touch when a prefix is added -
 // CODE_REGEX and the single-code matcher in lib/world/queries.ts both build off this.
-export const CODE_PREFIX_CHARS = 'CLEIFRGKSWXQTUABYMPHDNVZ'
+export const CODE_PREFIX_CHARS = 'CLEIFRGKSWXQTUABYDNVZ'
 
 // Finds codes like C10, L4, E27 inside any block of text. Whole tokens only, so "C10" matches
 // but "ABC10", "C10x" and "C3PO" do not.
