@@ -111,11 +111,14 @@ export function AiSidebar({
 
   return (
     <div className="space-y-3 rounded-md border bg-card p-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">AI</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">AI suggestions</p>
+      <p className="text-xs text-muted-foreground">
+        Drafted from your interview answers. Nothing saves until you accept it.
+      </p>
 
       <div className="flex items-center gap-2">
         <Button type="button" size="sm" variant="outline" disabled={pending} onClick={askAi}>
-          Ask AI
+          {pending ? "Generating..." : "↻ Generate more"}
         </Button>
         <Button type="button" size="sm" variant="outline" onClick={() => setPromptsOpen(true)}>
           Prompts

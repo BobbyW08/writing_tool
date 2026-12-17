@@ -118,20 +118,24 @@ export default async function EntityReadPage({
   const answers = sheetAnswers(doc.details);
   // The archetype/kind value lives on a different column per collection (Phase 11, EN1) -- this is
   // the one that picks which sheet variant renders.
-  const archetypeValue = (ARCHETYPE_FIELD_NAME[entityType] ? (doc as Record<string, unknown>)[ARCHETYPE_FIELD_NAME[entityType]] : null) as string | null;
+  const archetypeFieldName = ARCHETYPE_FIELD_NAME[entityType] ?? null;
+  const archetypeValue = (archetypeFieldName ? (doc as Record<string, unknown>)[archetypeFieldName] : null) as string | null;
   const sheet = getEntitySheet(entityType, archetypeValue);
   const sheetLabelsMap = sheetLabels(doc.details);
   const hiddenKeys = hiddenSheetKeys(doc.details);
   const customFields = customSheetFields(doc.details);
-  const archetypeLabel = ARCHETYPE_OPTIONS[entityType]?.find(o => o.value === archetypeValue)?.label ?? null;
+  const archetypeOptions = ARCHETYPE_OPTIONS[entityType] ?? null;
+  const archetypeLabel = archetypeOptions?.find(o => o.value === archetypeValue)?.label ?? null;
   const gaps = (interviewGaps ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const allTexts = [doc.summary, doc.gapPrompt, ...(doc.details?.map(d => d.value) ?? [])];
   const codeMap = await buildCodeMap(allTexts);
   const unkTagged = isUnk(doc.tagIds ?? null);
   const parentEntry = doc.parent ?? null;
 
+  // The archetype/kind/category field gets its own "Change archetype" header action (item 4)
+  // instead of showing again in this plain field list.
   const collFields = (COLLECTION_FIELDS[entityType] ?? []).filter(
-    f => !["name", "summary", "status", "gapPrompt", "parent"].includes(f.name)
+    f => !["name", "summary", "status", "gapPrompt", "parent", archetypeFieldName].includes(f.name)
   );
 
   type RelEditorEntry = { id: number; code: string; collection: string; name: string; type: string; direction: "from" | "to"; startYear: number | null; endYear: number | null; offsetYears: number | null; notes: string | null };
@@ -192,17 +196,6 @@ export default async function EntityReadPage({
     def,
     value: (doc as Record<string, unknown>)[def.field],
   }));
-  // Quick-facts strip (EN2): the same fixed fields the infobox shows, as a one-line summary at the
-  // top -- minus status and the archetype field, since those already get their own badge.
-  const archetypeFieldName = ARCHETYPE_FIELD_NAME[entityType] ?? null;
-  const quickFacts = fixedFields
-    .filter(({ def, value }) => def.field !== "status" && def.field !== archetypeFieldName && value != null && value !== "")
-    .map(({ def, value }) => ({
-      label: def.label,
-      value: typeof value === "object" && value !== null
-        ? (value as { name?: string }).name ?? String(value)
-        : String(value),
-    }));
   const infoboxDetails = (doc.details ?? [])
     .filter(d => d.inInfobox)
     .map(d => ({ label: d.label, value: d.value ?? "" }));
@@ -253,14 +246,9 @@ export default async function EntityReadPage({
                 Also known as: {(doc.aliases as { alias: string }[]).map(a => a.alias).join(", ")}
               </p>
             )}
-            {(doc.status || quickFacts.length > 0) && (
+            {doc.status && (
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-                {doc.status && <StatusBadge status={doc.status} />}
-                {quickFacts.map(({ label, value }) => (
-                  <span key={label} className="text-xs text-muted-foreground">
-                    <span className="font-semibold">{label}:</span> {value}
-                  </span>
-                ))}
+                <StatusBadge status={doc.status} />
               </div>
             )}
           </div>
@@ -270,7 +258,16 @@ export default async function EntityReadPage({
       <div className="flex flex-col gap-6 lg:flex-row">
       <div className="min-w-0 flex-1">
       <EntryTabs
-        actions={<RecordActions collection={entityType} id={doc.id} code={code} name={doc.name} status={doc.status} />}
+        actions={
+          <RecordActions
+            collection={entityType}
+            id={doc.id}
+            code={code}
+            name={doc.name}
+            status={doc.status}
+            archetype={archetypeFieldName && archetypeOptions ? { fieldName: archetypeFieldName, value: archetypeValue, options: archetypeOptions } : null}
+          />
+        }
         tabs={[
           {
             id: "overview",
