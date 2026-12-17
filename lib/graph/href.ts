@@ -8,8 +8,6 @@ const COLLECTION_HREF: Record<string, (code: string, parentCode?: string | null)
   stories: (code) => `/stories/${code}`,
   writing: (code) => `/write/${code}`,
   eras: (code) => `/timeline?era=${code}`, // eras have no read page; they live on the timeline
-  maps: (code) => `/maps/${code}`,
-  'map-pins': (code) => `/pins/${code}`, // pins have no read page of their own; redirects into their map
   // beats have no read page of their own either; they live on their story's beats board.
   // A loose beat (not yet dragged into a story, parentCode null) has nowhere to go but the
   // Story Builder canvas -- see lib/world/queries.ts's resolveParent() for how parentCode

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { movedTo } from "@/lib/codes-history";
-import { getEventByCode, getEventBySlug, getRelationshipsByCode, buildCodeMap, isUnk, getLocationRef, getEventPins } from "@/lib/world/queries";
+import { getEventByCode, getEventBySlug, getRelationshipsByCode, buildCodeMap, isUnk, getLocationRef } from "@/lib/world/queries";
 import { getAllArcs, getAllThemesWithInverse, getEventArcs, getEventThemes } from "@/lib/arcs/queries";
 import { setEventArcAction, removeEventArcAction, setEventThemeAction, removeEventThemeAction } from "@/lib/arcs/actions";
 import { CodeText } from "@/components/code-text";
@@ -10,7 +10,6 @@ import { RelationshipEditor } from "@/components/relationship-editor";
 import { RecordActions } from "@/components/record-actions";
 import { WhatLinksHere } from "@/components/what-links-here";
 import { RelationshipView } from "@/components/relationship-view";
-import { EventPinsEditor, type EventPinRef } from "@/components/event-pins-editor";
 import { LinkedPicker } from "@/components/linked-picker";
 import { nodeKindFor } from "@/lib/nodeKinds";
 import { AiAssistBar } from "@/components/ai-assist-bar";
@@ -112,7 +111,6 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
   const code = doc.code ?? "";
 
   const rels = code ? await getRelationshipsByCode(code) : { from: [], to: [] };
-  const pins = await getEventPins(doc.id);
   const [eventArcs, eventThemes, allArcs, allThemes] = await Promise.all([
     getEventArcs(doc.id), getEventThemes(doc.id), getAllArcs(), getAllThemesWithInverse(),
   ]);
@@ -284,8 +282,6 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
           </pre>
         </div>
       )}
-
-      <EventPinsEditor eventId={doc.id} pins={pins as EventPinRef[]} />
 
       <RelationshipEditor myCode={code} initial={relEntries} />
 
