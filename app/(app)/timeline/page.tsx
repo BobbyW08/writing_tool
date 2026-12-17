@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { getEventsList, getErasList, getConvergenceCandidates, getTimelineSettings, getEntryByCode, getEventsInvolving, getEventsForStory, getStoriesForTimeline } from "@/lib/world/queries";
+import { getEventsList, getErasList, getConvergenceCandidates, getTimelineSettings, getEntryByCode, getEventsInvolving, getEventsForStory, getStoriesForTimeline, getStoriesList, isUnk } from "@/lib/world/queries";
 import { getArcEvents, getThemeEvents } from "@/lib/arcs/queries";
 import { PREFIX_TO_SLUG } from "@/lib/codes";
 import { TimelineView } from "@/components/timeline-view";
 import { EraManager } from "@/components/era-manager";
 import { ConvergenceView } from "@/components/convergence-view";
 import { TimelineGapsManager } from "@/components/timeline-gaps-manager";
+import { TimelineToolsPanel } from "@/components/timeline-tools-panel";
+import { StoryBoardClient, type BoardStory } from "@/components/story-board-client";
 import type { TimelineEventInput, TimelineEraInput, TimelineStoryInput, TimeGap } from "@/components/timeline-view";
 
 // Step UX6b (board 10): "View in the master timeline" from an entry's own Timeline tab. Resolves
@@ -48,6 +50,7 @@ export default async function TimelinePage({
   const gaps = (settings.gaps ?? []) as TimeGap[];
   const highlighted = await resolveHighlight(highlight);
   const storyRows = await getStoriesForTimeline()
+  const { docs: boardStoryDocs } = await getStoriesList();
 
   type Ev = {
     id: number; code?: string | null; name: string; yearLabel?: string | null; startYear?: number | null;
@@ -92,6 +95,15 @@ export default async function TimelinePage({
     yearLabel: s.yearLabel ?? null,
   }));
 
+  type BoardStoryDoc = {
+    id: number; code?: string | null; name: string; stage?: string | null; era?: string | null;
+    floating?: boolean | null; startYear?: number | null; endYear?: number | null; tagIds?: number[] | null;
+  };
+  const boardStories: BoardStory[] = (boardStoryDocs as BoardStoryDoc[]).map(s => ({
+    id: s.id, code: s.code, name: s.name, stage: s.stage, era: s.era, floating: s.floating,
+    startYear: s.startYear, endYear: s.endYear, unk: isUnk(s.tagIds ?? null),
+  }));
+
   return (
     <div className="space-y-6">
       <div>
@@ -110,16 +122,6 @@ export default async function TimelinePage({
         </div>
       )}
 
-      <EraManager
-        eras={(eraDocs as Era[]).map(e => ({
-          id: e.id, code: e.code, name: e.name, startYear: e.startYear ?? null,
-          endYear: e.endYear ?? null, yearLabel: e.yearLabel ?? null, color: e.color ?? null, kind: e.kind,
-          image: e.image ?? null,
-        }))}
-      />
-
-      <TimelineGapsManager gaps={gaps} />
-
       <TimelineView
         events={placed}
         eras={eras}
@@ -130,7 +132,25 @@ export default async function TimelinePage({
         highlightRange={highlighted?.range ?? null}
       />
 
-      <ConvergenceView candidates={candidates} />
+      <TimelineToolsPanel>
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold text-muted-foreground">Story board</h2>
+          <p className="text-xs text-muted-foreground">Stories grouped by era and stage. Floating stories have no fixed place yet. Drag a card to move it.</p>
+          <StoryBoardClient stories={boardStories} />
+        </div>
+
+        <EraManager
+          eras={(eraDocs as Era[]).map(e => ({
+            id: e.id, code: e.code, name: e.name, startYear: e.startYear ?? null,
+            endYear: e.endYear ?? null, yearLabel: e.yearLabel ?? null, color: e.color ?? null, kind: e.kind,
+            image: e.image ?? null,
+          }))}
+        />
+
+        <TimelineGapsManager gaps={gaps} />
+
+        <ConvergenceView candidates={candidates} />
+      </TimelineToolsPanel>
 
       {unplaced.length > 0 && (
         <div className="space-y-2">
