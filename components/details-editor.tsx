@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import {
   DndContext,
   closestCenter,
@@ -25,6 +25,14 @@ export interface DetailRow {
   label: string
   value: string
   inInfobox: boolean
+}
+
+// The "+Add" popover's "Free attribute" option (item 4, Phase 14) adds a row here instead of a
+// sheet question -- a free-form label/value fact is exactly what this editor already is.
+export const DETAILS_ADD_ROW_EVENT = 'details-editor:add-row'
+
+export function requestDetailsAddRow() {
+  window.dispatchEvent(new Event(DETAILS_ADD_ROW_EVENT))
 }
 
 interface DetailsEditorProps {
@@ -162,8 +170,18 @@ export function DetailsEditor({ collection, docId, initial }: DetailsEditorProps
     save(rows)
   }
 
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    function onRequest() {
+      handleAdd()
+      rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+    window.addEventListener(DETAILS_ADD_ROW_EVENT, onRequest)
+    return () => window.removeEventListener(DETAILS_ADD_ROW_EVENT, onRequest)
+  }, [])
+
   return (
-    <div className="space-y-2" onBlur={handleBlurSave}>
+    <div ref={rootRef} className="space-y-2" onBlur={handleBlurSave}>
       <div className="flex items-center justify-between">
         <span className="text-sm font-semibold text-muted-foreground">Details</span>
         <div className="flex items-center gap-2">

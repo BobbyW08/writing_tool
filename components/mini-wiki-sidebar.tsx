@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Infobox } from "@/components/infobox";
+import { EntityHeaderImage } from "@/components/entity-header-image";
 import { SheetEditor } from "@/components/sheet-editor";
 import { getMiniWikiAction, getStoryOutlineAction, type MiniWikiData, type StoryOutlineData } from "@/lib/world/mini-wiki";
 import { cn } from "@/lib/utils";
@@ -221,13 +222,12 @@ export function MiniWikiSidebar({
           )}
           {!loading && data && (
             <>
-              <Infobox
-                collection={data.collection}
-                docId={data.docId}
-                image={data.image}
-                fixedFields={data.fixedFields}
-                infoboxDetails={data.infoboxDetails}
-              />
+              <div className="flex items-start gap-2">
+                <EntityHeaderImage collection={data.collection} docId={data.docId} image={data.image} />
+                <div className="flex-1">
+                  <Infobox fixedFields={data.fixedFields} infoboxDetails={data.infoboxDetails} />
+                </div>
+              </div>
               {data.summary && <p className="text-xs text-muted-foreground">{data.summary}</p>}
               {data.sheet && (
                 <SheetEditor
