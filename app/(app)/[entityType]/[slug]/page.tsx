@@ -14,8 +14,9 @@ import { getEntitySheet, ARCHETYPE_OPTIONS, ARCHETYPE_FIELD_NAME } from "@/lib/s
 import { nonSheetRows, sheetAnswers, sheetLabels, hiddenSheetKeys, customSheetFields } from "@/lib/sheets/answers";
 import { RelationshipEditor } from "@/components/relationship-editor";
 import { RecordActions } from "@/components/record-actions";
-import { COLLECTION_FIELDS } from "@/lib/world/fields";
+import { COLLECTION_FIELDS, type FieldDef } from "@/lib/world/fields";
 import { Infobox } from "@/components/infobox";
+import { EntityHeaderImage } from "@/components/entity-header-image";
 import { INFOBOX_FIELDS } from "@/lib/infobox";
 import { WhatLinksHere } from "@/components/what-links-here";
 import { RelationshipView } from "@/components/relationship-view";
@@ -133,9 +134,13 @@ export default async function EntityReadPage({
   const parentEntry = doc.parent ?? null;
 
   // The archetype/kind/category field gets its own "Change archetype" header action (item 4)
-  // instead of showing again in this plain field list.
+  // instead of showing again in this plain field list. Relationship-kind fields (birthplace,
+  // race, culture, location...) are dropped too -- every one of them already appears in the
+  // quick facts card above (INFOBOX_FIELDS), now as a link to the Connections tab, so listing
+  // them again here as a static "set via Relationships below" line was pure duplication.
   const collFields = (COLLECTION_FIELDS[entityType] ?? []).filter(
-    f => !["name", "summary", "status", "gapPrompt", "parent", archetypeFieldName].includes(f.name)
+    (f): f is FieldDef & { kind: Exclude<FieldDef["kind"], "relationship"> } =>
+      f.kind !== "relationship" && !["name", "summary", "status", "gapPrompt", "parent", archetypeFieldName].includes(f.name)
   );
 
   type RelEditorEntry = { id: number; code: string; collection: string; name: string; type: string; direction: "from" | "to"; startYear: number | null; endYear: number | null; offsetYears: number | null; notes: string | null };
@@ -191,10 +196,14 @@ export default async function EntityReadPage({
     alt: rawImage.alt ?? undefined,
     filename: rawImage.filename ?? undefined,
   } : null
+  const relationshipFieldNames = new Set(
+    (COLLECTION_FIELDS[entityType] ?? []).filter(f => f.kind === "relationship").map(f => f.name)
+  );
   const infoboxFieldDefs = INFOBOX_FIELDS[entityType] ?? [];
   const fixedFields = infoboxFieldDefs.map(def => ({
     def,
     value: (doc as Record<string, unknown>)[def.field],
+    isRelationship: relationshipFieldNames.has(def.field),
   }));
   const infoboxDetails = (doc.details ?? [])
     .filter(d => d.inInfobox)
@@ -202,14 +211,6 @@ export default async function EntityReadPage({
 
   return (
     <div className="max-w-6xl space-y-8">
-      <Infobox
-        collection={entityType}
-        docId={doc.id}
-        image={imageInfo}
-        fixedFields={fixedFields}
-        infoboxDetails={infoboxDetails}
-      />
-
       <div>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Link href={`/${entityType}`} className="hover:underline">{label}</Link>
@@ -223,7 +224,8 @@ export default async function EntityReadPage({
           )}
         </div>
 
-        <div className="mt-1 flex items-start gap-2">
+        <div className="mt-1 flex items-start gap-3">
+          <EntityHeaderImage collection={entityType} docId={doc.id} image={imageInfo} />
           <div className="flex-1">
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-semibold">
@@ -274,6 +276,8 @@ export default async function EntityReadPage({
             label: "Overview",
             content: (
               <>
+                <Infobox fixedFields={fixedFields} infoboxDetails={infoboxDetails} />
+
                 <EditableField collection={entityType} docId={doc.id} fieldName="summary" value={doc.summary} kind="textarea" placeholder="Click to add summary" className="text-sm" />
 
 
@@ -326,22 +330,16 @@ export default async function EntityReadPage({
                     {collFields.map(f => (
                       <div key={f.name} className="flex items-baseline gap-2">
                         <span className="w-32 shrink-0 text-xs font-semibold text-muted-foreground">{f.label}</span>
-                        {f.kind !== "relationship" ? (
-                          <EditableField
-                            collection={entityType}
-                            docId={doc.id}
-                            fieldName={f.name}
-                            value={(doc as Record<string, unknown>)[f.name] as string | number | boolean | null | undefined}
-                            kind={f.kind}
-                            options={f.options}
-                            placeholder="Click to add"
-                            className="flex-1 text-sm"
-                          />
-                        ) : (
-                          <span className="flex-1 text-sm text-muted-foreground italic">
-                            set via Relationships below
-                          </span>
-                        )}
+                        <EditableField
+                          collection={entityType}
+                          docId={doc.id}
+                          fieldName={f.name}
+                          value={(doc as Record<string, unknown>)[f.name] as string | number | boolean | null | undefined}
+                          kind={f.kind}
+                          options={f.options}
+                          placeholder="Click to add"
+                          className="flex-1 text-sm"
+                        />
                       </div>
                     ))}
                   </div>

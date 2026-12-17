@@ -10,6 +10,7 @@ import { getEntryByCode, buildCodeMap, getStoryByCode, getEventsForStory, getBea
 import { getEntitySheet, ARCHETYPE_FIELD_NAME } from '@/lib/sheets/templates'
 import { sheetAnswers, sheetLabels, hiddenSheetKeys, customSheetFields } from '@/lib/sheets/answers'
 import { INFOBOX_FIELDS } from '@/lib/infobox'
+import { COLLECTION_FIELDS } from '@/lib/world/fields'
 
 export type MiniWikiData = {
   collection: string
@@ -18,7 +19,7 @@ export type MiniWikiData = {
   name: string
   summary: string | null
   image: { id: number; url?: string; alt?: string; filename?: string } | null
-  fixedFields: { def: { label: string; field: string }; value: unknown }[]
+  fixedFields: { def: { label: string; field: string }; value: unknown; isRelationship?: boolean }[]
   infoboxDetails: { label: string; value: string }[]
   sheet: { title: string; sections: import('@/lib/sheets/templates').SheetSection[]; credit?: string } | null
   answers: Record<string, string>
@@ -45,8 +46,15 @@ export async function getMiniWikiAction(rawCode: string): Promise<{ ok: boolean;
     filename: rawImage.filename ?? undefined,
   } : null
 
+  const relationshipFieldNames = new Set(
+    (COLLECTION_FIELDS[collection] ?? []).filter((f) => f.kind === 'relationship').map((f) => f.name)
+  )
   const infoboxFieldDefs = INFOBOX_FIELDS[collection] ?? []
-  const fixedFields = infoboxFieldDefs.map((def) => ({ def, value: doc[def.field] }))
+  const fixedFields = infoboxFieldDefs.map((def) => ({
+    def,
+    value: doc[def.field],
+    isRelationship: relationshipFieldNames.has(def.field),
+  }))
   const infoboxDetails = details.filter((d) => d.inInfobox).map((d) => ({ label: d.label, value: d.value ?? '' }))
 
   const archetypeFieldName = ARCHETYPE_FIELD_NAME[collection] ?? null

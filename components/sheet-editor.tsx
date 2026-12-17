@@ -25,6 +25,10 @@ import { saveSheetAnswerAction, setSheetKeyHiddenAction } from '@/lib/world/acti
 import { CODE_REGEX } from '@/lib/codes'
 import { SHEET_CUSTOM_KEY, type CustomSheetField } from '@/lib/sheets/answers'
 import type { SheetSection, SheetField } from '@/lib/sheets/templates'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { requestDetailsAddRow } from '@/components/details-editor'
+
+const DEFAULT_CUSTOM_GROUP_TITLE = 'Additional questions'
 
 type CodeMap = Record<string, { name: string; collection: string } | null>
 type Status = 'saving' | 'saved' | 'error'
@@ -103,8 +107,10 @@ export function SheetEditor({
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(hiddenKeys))
   const [hidePending, setHidePending] = useState<string | null>(null)
   const [customFields, setCustomFields] = useState<CustomSheetField[]>(initialCustom)
-  const [addingTo, setAddingTo] = useState<string | null>(null)
+  const [addPopoverOpen, setAddPopoverOpen] = useState<string | null>(null)
+  const [addMode, setAddMode] = useState<'blank' | 'group' | null>(null)
   const [newLabel, setNewLabel] = useState('')
+  const [newGroupTitle, setNewGroupTitle] = useState('')
   const lastSaved = useRef<Record<string, string>>({ ...answers })
   // Saves run one after another, because each one rewrites the entry's details column.
   const queue = useRef<Promise<unknown>>(Promise.resolve())
@@ -147,22 +153,47 @@ export function SheetEditor({
     )
   }
 
-  function addQuestion(sectionId: string) {
-    const label = newLabel.trim()
-    if (!label) { setAddingTo(null); return }
-    const key = `custom.${sectionId}.${slug(label)}.${Date.now().toString(36)}`
-    persistCustom([...customFields, { key, label, sectionId, groupTitle: 'Additional questions' }])
-    setAddingTo(null)
-    setNewLabel('')
+  function addQuestion(sectionId: string, label: string, groupTitle: string) {
+    const trimmed = label.trim()
+    if (!trimmed) return
+    const key = `custom.${sectionId}.${slug(trimmed)}.${Date.now().toString(36)}`
+    persistCustom([...customFields, { key, label: trimmed, sectionId, groupTitle }])
   }
 
-  // Merge custom questions into their section, grouped under "Additional questions".
+  function closeAddPopover() {
+    setAddPopoverOpen(null)
+    setAddMode(null)
+    setNewLabel('')
+    setNewGroupTitle('')
+  }
+
+  function submitBlankQuestion(sectionId: string) {
+    addQuestion(sectionId, newLabel, DEFAULT_CUSTOM_GROUP_TITLE)
+    closeAddPopover()
+  }
+
+  function submitNewGroup(sectionId: string) {
+    const groupTitle = newGroupTitle.trim()
+    if (!groupTitle) return
+    addQuestion(sectionId, newLabel || groupTitle, groupTitle)
+    closeAddPopover()
+  }
+
+  // Merge custom questions into their section, grouped by each field's own groupTitle -- "New
+  // group" (item 4's +Add popover) creates a distinct named group rather than everything piling
+  // into one "Additional questions" bucket.
   const mergedSections = useMemo(() => {
     return sections.map((section) => {
       const extra = customFields.filter((c) => c.sectionId === section.id)
       if (extra.length === 0) return section
-      const extraFields: SheetField[] = extra.map((c) => ({ key: c.key, label: c.label }))
-      return { ...section, groups: [...section.groups, { title: 'Additional questions', fields: extraFields }] }
+      const groupTitles = [...new Set(extra.map((c) => c.groupTitle ?? DEFAULT_CUSTOM_GROUP_TITLE))]
+      const extraGroups = groupTitles.map((title) => ({
+        title,
+        fields: extra
+          .filter((c) => (c.groupTitle ?? DEFAULT_CUSTOM_GROUP_TITLE) === title)
+          .map((c): SheetField => ({ key: c.key, label: c.label })),
+      }))
+      return { ...section, groups: [...section.groups, ...extraGroups] }
     })
   }, [sections, customFields])
 
@@ -305,36 +336,108 @@ export function SheetEditor({
                     </details>
                   )}
 
-                  {addingTo === section.id ? (
-                    <div className="flex flex-1 items-center gap-2">
-                      <input
-                        autoFocus
-                        value={newLabel}
-                        onChange={(e) => setNewLabel(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') { e.preventDefault(); addQuestion(section.id) }
-                          if (e.key === 'Escape') { setAddingTo(null); setNewLabel('') }
-                        }}
-                        placeholder="New question"
-                        className="flex-1 rounded border bg-background px-2 py-1 text-xs"
-                      />
+                  <Popover
+                    open={addPopoverOpen === section.id}
+                    onOpenChange={(next) => (next ? setAddPopoverOpen(section.id) : closeAddPopover())}
+                  >
+                    <PopoverTrigger asChild>
                       <button
                         type="button"
-                        onClick={() => addQuestion(section.id)}
-                        className="rounded border px-2 py-1 text-xs hover:bg-accent"
+                        className="flex items-center gap-1 rounded border border-dashed px-2 py-1 text-xs text-muted-foreground hover:border-solid hover:text-foreground"
                       >
-                        Add
+                        <Plus className="size-3.5" /> Add &#9662;
                       </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => { setAddingTo(section.id); setNewLabel('') }}
-                      className="flex items-center gap-1 rounded border border-dashed px-2 py-1 text-xs text-muted-foreground hover:border-solid hover:text-foreground"
-                    >
-                      <Plus className="size-3.5" /> Add a question
-                    </button>
-                  )}
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-64 space-y-3 p-3">
+                      {addMode === null && (
+                        <div className="space-y-2">
+                          {hiddenFields.length > 0 && (
+                            <div className="space-y-1">
+                              <p className="text-xs font-semibold text-muted-foreground">Suggested, from this template</p>
+                              {hiddenFields.map((f) => (
+                                <button
+                                  key={f.key}
+                                  type="button"
+                                  onClick={() => { toggleHidden(f.key, false); closeAddPopover() }}
+                                  disabled={hidePending === f.key}
+                                  className="block w-full rounded px-1.5 py-1 text-left text-xs hover:bg-accent"
+                                >
+                                  {f.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setAddMode('blank')}
+                            className="block w-full rounded px-1.5 py-1 text-left text-xs hover:bg-accent"
+                          >
+                            New blank question
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAddMode('group')}
+                            className="block w-full rounded px-1.5 py-1 text-left text-xs hover:bg-accent"
+                          >
+                            New group
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { requestDetailsAddRow(); closeAddPopover() }}
+                            className="block w-full rounded px-1.5 py-1 text-left text-xs hover:bg-accent"
+                          >
+                            Free attribute &hellip;
+                          </button>
+                        </div>
+                      )}
+
+                      {addMode === 'blank' && (
+                        <div className="space-y-2">
+                          <input
+                            autoFocus
+                            value={newLabel}
+                            onChange={(e) => setNewLabel(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') { e.preventDefault(); submitBlankQuestion(section.id) }
+                              if (e.key === 'Escape') closeAddPopover()
+                            }}
+                            placeholder="New question"
+                            className="w-full rounded border bg-background px-2 py-1 text-xs"
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button type="button" onClick={closeAddPopover} className="rounded border px-2 py-1 text-xs hover:bg-accent">Cancel</button>
+                            <button type="button" onClick={() => submitBlankQuestion(section.id)} className="rounded border px-2 py-1 text-xs hover:bg-accent">Add</button>
+                          </div>
+                        </div>
+                      )}
+
+                      {addMode === 'group' && (
+                        <div className="space-y-2">
+                          <input
+                            autoFocus
+                            value={newGroupTitle}
+                            onChange={(e) => setNewGroupTitle(e.target.value)}
+                            placeholder="Group name"
+                            className="w-full rounded border bg-background px-2 py-1 text-xs"
+                          />
+                          <input
+                            value={newLabel}
+                            onChange={(e) => setNewLabel(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') { e.preventDefault(); submitNewGroup(section.id) }
+                              if (e.key === 'Escape') closeAddPopover()
+                            }}
+                            placeholder="First question in the group"
+                            className="w-full rounded border bg-background px-2 py-1 text-xs"
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button type="button" onClick={closeAddPopover} className="rounded border px-2 py-1 text-xs hover:bg-accent">Cancel</button>
+                            <button type="button" onClick={() => submitNewGroup(section.id)} className="rounded border px-2 py-1 text-xs hover:bg-accent">Add</button>
+                          </div>
+                        </div>
+                      )}
+                    </PopoverContent>
+                  </Popover>
                 </div>
               </div>
             )}
