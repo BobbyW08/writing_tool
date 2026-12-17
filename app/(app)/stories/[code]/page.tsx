@@ -12,6 +12,7 @@ import { CodeText } from "@/components/code-text";
 import { EditableField } from "@/components/editable-field";
 import { RelationshipEditor } from "@/components/relationship-editor";
 import { RecordActions } from "@/components/record-actions";
+import { StoryInterviewLauncher } from "@/components/story-interview-launcher";
 import { WhatLinksHere } from "@/components/what-links-here";
 import { LinkedPicker } from "@/components/linked-picker";
 import { StoryKeepWriting } from "@/components/story-keep-writing";
@@ -161,7 +162,12 @@ export default async function StoryReadPage({ params }: { params: Promise<{ code
       </div>
 
       <EntryTabs
-        actions={<RecordActions collection="stories" id={doc.id} code={storyCode} name={doc.name} status={(doc as Record<string, unknown>).status as string} />}
+        actions={(
+          <div className="flex items-center gap-2">
+            <StoryInterviewLauncher storyId={doc.id} storyCode={storyCode} />
+            <RecordActions collection="stories" id={doc.id} code={storyCode} name={doc.name} status={(doc as Record<string, unknown>).status as string} />
+          </div>
+        )}
         tabs={[
           {
             id: "overview",
