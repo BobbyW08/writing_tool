@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { movedTo } from "@/lib/codes-history";
-import { getEntryByCode, getEntryBySlug, getSubItems, getRelationshipsByCode, getEventsInvolving, getErasList, buildCodeMap, isUnk, getMapsForLocation, getMapByCode } from "@/lib/world/queries";
+import { getEntryByCode, getEntryBySlug, getSubItems, getRelationshipsByCode, getEventsInvolving, getErasList, buildCodeMap, isUnk } from "@/lib/world/queries";
 import { getMotifEvents } from "@/lib/arcs/queries";
 import { EntryTimelineTab, type EntryTimelineItem, type EntryTimelineEra } from "@/components/entry-timeline-tab";
-import { MapCanvas, type MapData } from "@/components/map-canvas";
 import { StatusBadge } from "@/components/status-badge";
 import { CodeText } from "@/components/code-text";
 import { RELATIONSHIP_TYPES } from "@/lib/relationshipTypes";
@@ -107,14 +106,12 @@ export default async function EntityReadPage({
   const doc = entry as unknown as EntryDoc;
   const code = doc.code ?? "";
 
-  const [subItems, rels, linkedEvents, locationMaps, { docs: eraDocs }] = await Promise.all([
+  const [subItems, rels, linkedEvents, { docs: eraDocs }] = await Promise.all([
     getSubItems(entityType, doc.id),
     code ? getRelationshipsByCode(code) : Promise.resolve({ from: [], to: [] }),
     getEventsInvolving(entityType, doc.id),
-    entityType === "locations" ? getMapsForLocation(doc.id) : Promise.resolve([]),
     getErasList(),
   ]);
-  const firstLocationMap = locationMaps[0] ? await getMapByCode(locationMaps[0].code) : null;
   const isMotif = entityType === "lore" && doc.category === "motif";
   const motifEvents = isMotif ? await getMotifEvents(doc.id) : [];
 
@@ -465,21 +462,6 @@ export default async function EntityReadPage({
                   eventHref={(c) => `/events/${c}`}
                 />
 
-                {locationMaps.length > 0 && (
-                  <section className="space-y-2">
-                    <h2 className="text-sm font-semibold text-muted-foreground">Maps</h2>
-                    <ul className="flex flex-wrap gap-2">
-                      {locationMaps.map(m => (
-                        <li key={m.id}>
-                          <Link href={`/maps/${m.code}`} className="rounded border px-2 py-1 text-sm hover:bg-accent">
-                            {m.name}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                    {firstLocationMap && <MapCanvas map={firstLocationMap as unknown as MapData} editable={false} />}
-                  </section>
-                )}
               </>
             ),
           },
