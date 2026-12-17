@@ -518,43 +518,6 @@ export async function getLocationRef(id: number | null | undefined) {
   return rows[0] ?? null
 }
 
-// ─── getMiniWikiEntry ─────────────────────────────────────────────────────────
-// Phase 13: the Writing screen's resizable mini-wiki sidebar. Reuses the same `details` rows the
-// entity page's Infobox reads (step B/EN) -- a row with `inInfobox: true` is a quick fact, every
-// other row with a value becomes one accordion entry. No new storage, no new sheet rendering.
-export type MiniWikiRow = { id: string; label: string; value: string }
-export type MiniWikiEntry = {
-  id: number
-  code: string
-  name: string
-  collection: string
-  quickFacts: MiniWikiRow[]
-  sections: MiniWikiRow[]
-}
-
-export async function getMiniWikiEntry(collection: string, code: string): Promise<MiniWikiEntry | null> {
-  const row = await getEntryByCode(collection, code)
-  if (!row) return null
-  const r = row as unknown as {
-    id: number; code: string; name: string
-    details?: { label: string; value?: string | null; inInfobox?: boolean | null; id?: string | null }[] | null
-  }
-  const rows = (r.details ?? []).filter((d) => d.value)
-  const toRow = (d: NonNullable<typeof rows>[number], i: number): MiniWikiRow => ({
-    id: d.id ?? `row-${i}`,
-    label: d.label,
-    value: d.value ?? '',
-  })
-  return {
-    id: r.id,
-    code: r.code,
-    name: r.name,
-    collection,
-    quickFacts: rows.filter((d) => d.inInfobox).map(toRow),
-    sections: rows.filter((d) => !d.inInfobox).map(toRow),
-  }
-}
-
 // ─── getStoriesList ───────────────────────────────────────────────────────────
 export async function getStoriesList() {
   const docs = await appDb.select().from(schema.stories).orderBy(schema.stories.code)
@@ -599,38 +562,6 @@ export async function getUnkRecords() {
       rows = (all as Record<string, unknown>[]).filter(r => ((r.tagIds as number[] | null) ?? []).includes(unkId))
     }
     if (rows.length > 0) {
-      results.push({ collection: col, docs: rows, totalDocs: rows.length })
-    }
-  }
-
-  return results
-}
-
-// ─── getGapRecords ────────────────────────────────────────────────────────────
-// Hard rule 4: any entry whose status is not 'locked' is a normal row, visually flagged, and
-// listed here with its gapPrompt so gaps can be resolved in a batch. `writing` has no `status`
-// column (it uses `canonState` instead) and `relationships` has no status concept at all, so
-// both are excluded here, unlike getUnkRecords above which checks tagIds on every collection.
-export async function getGapRecords() {
-  const allCollections = ENTITY_SLUGS.filter(s => s !== 'writing') as string[]
-  const results: { collection: string; docs: Record<string, unknown>[]; totalDocs: number }[] = []
-
-  for (const col of allCollections) {
-    let rows: Record<string, unknown>[] = []
-    if (col === 'events') {
-      rows = await appDb.select({ id: schema.events.id, code: schema.events.code, name: schema.events.name, status: schema.events.status, gapPrompt: schema.events.gapPrompt, updatedAt: schema.events.updatedAt })
-        .from(schema.events).where(ne(schema.events.status, 'locked'))
-    } else if (col === 'stories') {
-      rows = await appDb.select({ id: schema.stories.id, code: schema.stories.code, name: schema.stories.name, status: schema.stories.status, gapPrompt: schema.stories.gapPrompt, updatedAt: schema.stories.updatedAt })
-        .from(schema.stories).where(ne(schema.stories.status, 'locked'))
-    } else {
-      const table = getWorldTable(col)
-      if (!table) continue
-      rows = await appDb.select({ id: table.id, code: table.code, name: table.name, status: table.status, gapPrompt: table.gapPrompt, updatedAt: table.updatedAt })
-        .from(table as never).where(ne(table.status, 'locked'))
-    }
-    if (rows.length > 0) {
-      rows.sort((a, b) => new Date(b.updatedAt as string).getTime() - new Date(a.updatedAt as string).getTime())
       results.push({ collection: col, docs: rows, totalDocs: rows.length })
     }
   }
@@ -949,15 +880,6 @@ export async function getShelfEntries(): Promise<ShelfEntry[]> {
 // silently drops a code whose record was since deleted rather than erroring the whole page.
 export type CompilationKind = 'age' | 'chapter' | 'custom'
 export type CompilationItem = { code: string; collection: string; name: string; status: string }
-
-export async function getCompilationsList() {
-  await getAllTags()
-  const docs = await appDb.select().from(schema.compilations).orderBy(schema.compilations.name)
-  return {
-    docs: docs.map(d => ({ ...d, tags: resolveTagIds((d.tagIds ?? []) as number[]) })),
-    totalDocs: docs.length,
-  }
-}
 
 export async function resolveCompilationItems(codes: string[]): Promise<CompilationItem[]> {
   const resolved = await Promise.all(codes.map(async (code) => {
