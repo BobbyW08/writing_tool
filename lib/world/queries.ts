@@ -423,22 +423,6 @@ export async function getConvergenceCandidates(): Promise<{ code: string; name: 
   return results.flat()
 }
 
-// ─── getGraphCandidates ────────────────────────────────────────────────────────
-// Every coded entry the node map can center on: the 8 world collections plus events and
-// stories (writing and eras are graph-addressable too but rarely useful as a search target).
-export async function getGraphCandidates(): Promise<{ code: string; name: string; collection: string }[]> {
-  const [world, events, stories] = await Promise.all([
-    getConvergenceCandidates(),
-    appDb.select({ code: schema.events.code, name: schema.events.name }).from(schema.events),
-    appDb.select({ code: schema.stories.code, name: schema.stories.name }).from(schema.stories),
-  ])
-  return [
-    ...world,
-    ...events.map(r => ({ ...r, collection: 'events' })),
-    ...stories.map(r => ({ ...r, collection: 'stories' })),
-  ]
-}
-
 // ─── getEventsForConvergence ──────────────────────────────────────────────────
 // Every placed event with its `involves` list resolved to codes, for the multi-lane
 // convergence view (lib/convergence/). Not the generic event list — this exists only to
@@ -821,52 +805,6 @@ export async function resolveCodeLookup(query: string): Promise<{ code: string; 
   return null
 }
 
-// ─── Search across everything (Phase 8) ───────────────────────────────────────
-// By name, alias, or code, across every coded collection. `resolveCodeLookup` above answers "jump
-// to the single best match" for the sidebar box; this answers "show me everything that matches"
-// for the /search page. A full per-collection table scan (same approach as getUnkRecords and
-// getGapRecords above) -- fine at this app's personal, single-user scale.
-export type SearchResult = { code: string; collection: string; name: string; status: string }
-
-export async function searchAcrossAll(query: string): Promise<SearchResult[]> {
-  const q = query.trim().toLowerCase()
-  if (!q) return []
-  const upper = query.trim().toUpperCase()
-
-  const results: SearchResult[] = []
-  for (const collection of ENTITY_SLUGS) {
-    let rows: { code: string; name: string; status: string | null; aliases: unknown }[]
-    if (collection === 'events') {
-      rows = await appDb.select({ code: schema.events.code, name: schema.events.name, status: schema.events.status, aliases: schema.events.aliases }).from(schema.events)
-    } else if (collection === 'stories') {
-      rows = await appDb.select({ code: schema.stories.code, name: schema.stories.name, status: schema.stories.status, aliases: schema.stories.aliases }).from(schema.stories)
-    } else if (collection === 'writing') {
-      // `writing` has no `status`/`aliases` columns (it uses `canonState` instead) -- code/name
-      // match only.
-      const writingRows = await appDb.select({ code: schema.writing.code, name: schema.writing.name }).from(schema.writing)
-      rows = writingRows.map(r => ({ ...r, status: null, aliases: [] }))
-    } else {
-      const table = getWorldTable(collection)
-      if (!table) continue
-      rows = await appDb.select({ code: table.code, name: table.name, status: table.status, aliases: table.aliases }).from(table as never) as typeof rows
-    }
-    for (const r of rows) {
-      const aliases = (r.aliases ?? []) as { alias: string }[]
-      const matches = r.code === upper
-        || r.name.toLowerCase().includes(q)
-        || aliases.some(a => a.alias.toLowerCase().includes(q))
-      if (matches) results.push({ code: r.code, collection, name: r.name, status: r.status ?? 'in_development' })
-    }
-  }
-
-  results.sort((a, b) => {
-    if (a.code === upper && b.code !== upper) return -1
-    if (b.code === upper && a.code !== upper) return 1
-    return a.name.localeCompare(b.name)
-  })
-  return results
-}
-
 // ─── Home hub helpers ─────────────────────────────────────────────────────────
 export async function getCollectionCount(collection: string): Promise<number> {
   if (collection === 'events') {
@@ -881,24 +819,6 @@ export async function getCollectionCount(collection: string): Promise<number> {
   if (!table) return 0
   const rows = await appDb.select({ id: table.id }).from(table as never)
   return (rows as { id: number }[]).length
-}
-
-export async function getCollectionUnkCount(collection: string): Promise<number> {
-  const unkId = await getUnkTagId()
-  if (!unkId) return 0
-  const list = await getCollectionList(collection)
-  return list.docs.filter(d => {
-    const tagIds = (d as Record<string, unknown>).tagIds as number[] | null
-    return (tagIds ?? []).includes(unkId)
-  }).length
-}
-
-export async function getCollectionPlaceholderCount(collection: string): Promise<number> {
-  const list = await getCollectionList(collection)
-  return list.docs.filter(d => {
-    const status = (d as Record<string, unknown>).status as string
-    return status === 'placeholder' || status === 'needs_name'
-  }).length
 }
 
 // Step UX1: "[n] entries, [n] need attention" on the home launcher's type cards. Matches the
@@ -943,39 +863,12 @@ export async function getRecentEdits(limit = 10): Promise<{
 
 // ─── Boards (step W5) ──────────────────────────────────────────────────────
 // A board never creates edges in the link index — it only draws them. See
-// traveler-wiki-build-plan.md "boards".
+// traveler-wiki-build-plan.md "boards". The generic list/by-code lookups (BoardKind, BoardQuery,
+// getBoardsList, getBoardByCode) were removed in Phase 14 item 11 -- they only existed for the
+// now-removed /boards pages. The Story Builder canvas board below is its own kind ('story_canvas')
+// looked up by story, not through those.
 
-export type BoardKind = 'node_map' | 'content_tree' | 'family_tree' | 'causal_tree' | 'story_map' | 'whiteboard' | 'story_canvas'
-export type BoardQuery = {
-  collections: string[]; relationshipTypes: string[]; sources: string[]
-  direction: 'out' | 'in' | 'both'; depth: number
-  yearFrom: number | null; yearTo: number | null
-}
 export type BoardNodePositions = Record<string, { x: number; y: number; collapsed?: boolean; pinned?: boolean }>
-
-export async function getBoardsList() {
-  await getAllTags()
-  const docs = await appDb.select().from(schema.boards).orderBy(schema.boards.name)
-  return {
-    docs: docs.map(d => ({ ...d, tags: resolveTagIds((d.tagIds ?? []) as number[]) })),
-    totalDocs: docs.length,
-  }
-}
-
-export async function getBoardByCode(code: string) {
-  await getAllTags()
-  const rows = await appDb.select().from(schema.boards).where(eq(schema.boards.code, code.toUpperCase())).limit(1)
-  const board = rows[0]
-  if (!board) return null
-  return {
-    ...board,
-    tags: resolveTagIds((board.tagIds ?? []) as number[]),
-    kind: board.kind as BoardKind,
-    rootCodes: (board.rootCodes ?? []) as string[],
-    query: board.query as BoardQuery,
-    nodePositions: (board.nodePositions ?? {}) as BoardNodePositions,
-  }
-}
 
 // ─── Story Builder canvas board (step SB2, scoped per story in Phase 14 item 5) ─────────────────
 // One board per story, kind = 'story_canvas', parentId = the story's id, holds the canvas's
@@ -1048,34 +941,6 @@ export async function getShelfEntries(): Promise<ShelfEntry[]> {
     ...sts.map(r => ({ id: r.id, code: r.code, name: r.name, collection: 'stories' as const, year: r.startYear, birthYear: null })),
     ...lr.map(r => ({ ...r, collection: 'lore' as const, year: null, birthYear: null })),
   ]
-}
-
-// ─── Tables (step W6) ──────────────────────────────────────────────────────
-
-export type TableColumnType = 'text' | 'number' | 'date' | 'link' | 'tag'
-export type TableColumn = { key: string; label: string; type: TableColumnType; width: number | null }
-export type TableRow = Record<string, string>
-
-export async function getTablesList() {
-  await getAllTags()
-  const docs = await appDb.select().from(schema.tables).orderBy(schema.tables.name)
-  return {
-    docs: docs.map(d => ({ ...d, tags: resolveTagIds((d.tagIds ?? []) as number[]) })),
-    totalDocs: docs.length,
-  }
-}
-
-export async function getTableByCode(code: string) {
-  await getAllTags()
-  const rows = await appDb.select().from(schema.tables).where(eq(schema.tables.code, code.toUpperCase())).limit(1)
-  const table = rows[0]
-  if (!table) return null
-  return {
-    ...table,
-    tags: resolveTagIds((table.tagIds ?? []) as number[]),
-    columns: (table.columns ?? []) as TableColumn[],
-    rows: (table.rows ?? []) as TableRow[],
-  }
 }
 
 // ─── Compilations (Phase 7) ────────────────────────────────────────────────────

@@ -3,7 +3,6 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { appDb } from '@/db/index'
 import * as schema from '@/db/schema'
 import { DECISION_KINDS, UPDATE_KINDS } from './constants'
-import { entityHref } from './links'
 import { conflictPriority, type ConflictPriority } from './priority'
 
 // Same per-file table map convention as lib/world/queries.ts, lib/world/actions.ts and
@@ -160,42 +159,6 @@ export async function getFlag(code: string): Promise<FlagRow | null> {
   return enriched[0] ?? null
 }
 
-export async function listOpenFlagsForEntity(collection: string, entryId: number): Promise<FlagRow[]> {
-  const rows = await baseFlagQuery()
-    .where(and(eq(schema.continuity.entryCollection, collection), eq(schema.continuity.entryId, entryId), eq(schema.continuity.status, 'open')))
-    .orderBy(schema.continuity.createdAt)
-  return enrichEntries(rows)
-}
-
-export interface HistoryRow {
-  id: number
-  fieldLabel: string
-  action: string
-  oldValue: string | null
-  newValue: string | null
-  createdAt: Date
-  writingId: number | null
-  writingName: string | null
-}
-
-export async function listEntityHistory(collection: string, entryId: number): Promise<HistoryRow[]> {
-  return appDb
-    .select({
-      id: schema.continuityHistory.id,
-      fieldLabel: schema.continuityHistory.fieldLabel,
-      action: schema.continuityHistory.action,
-      oldValue: schema.continuityHistory.oldValue,
-      newValue: schema.continuityHistory.newValue,
-      createdAt: schema.continuityHistory.createdAt,
-      writingId: schema.continuityHistory.writingId,
-      writingName: schema.writing.name,
-    })
-    .from(schema.continuityHistory)
-    .leftJoin(schema.writing, eq(schema.writing.id, schema.continuityHistory.writingId))
-    .where(and(eq(schema.continuityHistory.entryCollection, collection), eq(schema.continuityHistory.entryId, entryId)))
-    .orderBy(desc(schema.continuityHistory.createdAt))
-}
-
 export interface CheckSummary {
   decisions: number
   newRecords: number
@@ -250,5 +213,3 @@ export async function listHistoryForWriting(writingId: number): Promise<WritingH
     .orderBy(desc(schema.continuityHistory.createdAt))
   return enrichEntries(rows)
 }
-
-export { entityHref }
