@@ -65,6 +65,19 @@ export function extractCodes(text: string): string[] {
   return [...found]
 }
 
+// Compares two codes (e.g. "C2", "C10") in numeric order within each prefix, so C2 sorts before
+// C10. A plain string comparison puts C10 and C11 before C2 because "1" < "2" lexicographically.
+export function compareCodes(a: string | null | undefined, b: string | null | undefined): number {
+  if (!a && !b) return 0
+  if (!a) return -1
+  if (!b) return 1
+  const pa = a.match(/^([A-Za-z]+)(\d+)$/)
+  const pb = b.match(/^([A-Za-z]+)(\d+)$/)
+  if (!pa || !pb) return a < b ? -1 : a > b ? 1 : 0
+  if (pa[1] !== pb[1]) return pa[1] < pb[1] ? -1 : 1
+  return Number(pa[2]) - Number(pb[2])
+}
+
 export function slugify(input: string): string {
   return input
     .toLowerCase()

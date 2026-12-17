@@ -6,6 +6,7 @@ import { EditableField } from './editable-field'
 import { MultiSelect } from './ui/multi-select'
 import { DeleteRecordButton } from './delete-record-button'
 import { bulkSetFieldAction, bulkSetTagAction, bulkDeleteAction, updateTagsAction } from '@/lib/world/actions'
+import { compareCodes } from '@/lib/codes'
 import type { ListViewConfig } from '@/lib/world/listViews'
 
 export interface TableRow {
@@ -49,11 +50,16 @@ export function CollectionTableView({ collection, rows: initialRows, config, all
       ? rows.filter(r => r.name.toLowerCase().includes(q) || (r.code ?? '').toLowerCase().includes(q))
       : rows
     return [...list].sort((a, b) => {
-      const av = a[sortKey]
-      const bv = b[sortKey]
-      const an = av == null ? '' : av
-      const bn = bv == null ? '' : bv
-      const cmp = an < bn ? -1 : an > bn ? 1 : 0
+      let cmp: number
+      if (sortKey === 'code') {
+        cmp = compareCodes(a.code, b.code)
+      } else {
+        const av = a[sortKey]
+        const bv = b[sortKey]
+        const an = av == null ? '' : av
+        const bn = bv == null ? '' : bv
+        cmp = an < bn ? -1 : an > bn ? 1 : 0
+      }
       return sortDir === 'asc' ? cmp : -cmp
     })
   }, [rows, filter, sortKey, sortDir])
