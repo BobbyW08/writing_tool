@@ -2208,9 +2208,16 @@ gets its own browser check (per `CLAUDE.md`), not just `tsc --noEmit` and `npm r
 
 ### Not scheduled (still ideas only)
 
-- **Switchable themes** (Bobby, 2026-11-28). He does not want Phase 9's Cartographer look but does
-  want a theme switcher later, as its own feature, not a revival of Phase 9.
+- **Switchable themes** (Bobby, 2026-11-28, reaffirmed 2026-12-22). He does not want Phase 9's
+  Cartographer look but does want a theme switcher later, as its own feature. 2026-12-22: a scoped
+  frontend design-system pass is now planned next (see "Session 2026-12-22" below) -- still not a
+  revival of Phase 9's specific visual direction, but a different attempt at the same underlying
+  problem Phase 9 diagnosed (inconsistent look/feel across phases).
 - **Bulk change of type.** Not built by decision; listed only so it is not forgotten.
+- **Link health (orphans/broken links view).** Decided 2026-12-22: not building this. The backend
+  route (`/api/graph/orphans`) that would have powered it is being deleted, not finished.
+- **Per-collection Board view beyond events.** Decided 2026-12-22: not rolling it out further --
+  instead cutting it from events too, so every collection is table-only. See the 2026-12-22 session.
 
 ---
 ## Phase 11: Entity pages, interview-assisted creation, and the Story board (added 2026-11-28)
@@ -3086,7 +3093,7 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 | Rich text editing | **Available**, Lexical | Lexical packages installed explicitly |
 | Postgres hosting | **Available**, Neon | APP_DATABASE_URL on Neon |
 | Single-line draggable timeline | **Available**, `react-calendar-timeline` | Already working in v1. Era bands and lanes confirmed by the W2 spike |
-| Multi-lane convergence layout | **Available, needs integration**, `iStoryline.js` | Not started |
+| Multi-lane convergence layout | **Available**, `i-storyline-js` | Built, live on `/timeline` (`components/convergence-view.tsx`, `lib/convergence/`) |
 | Node map and trees | **Available**, React Flow | Data mapping from the link index plus styling |
 | Sidebar multi-select | **Available**, `shadcn-multi-select-component` | Copy-paste component |
 | List reordering | **Available**, `@dnd-kit/sortable` | For compilations |
@@ -3107,6 +3114,44 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
+
+### Session 2026-12-22: scope-trim decisions ahead of a frontend design-system pass
+
+Bobby: the frontend "feels like Frankenstein" -- both inconsistent-looking (different phases built
+different visual conventions, e.g. Phase 5A vs Phase 11 vs Phase 13) and confusing to navigate.
+Considered and rejected porting a new frontend from Weltbon (github.com/Yalton/Weltbon) -- different
+stack entirely (Vite/React Router, not Next.js App Router) and everything here (Lexical, mentions,
+predictive completion, the AI/continuity layer) is tightly coupled to this app's own schema and data
+layer, none of which is broken. Confirmed: a full rebuild would mean re-solving all of that from zero
+for no architectural gain. Decision: no rebuild. Next up is a scoped design-system pass (tokens,
+typography, consistency) on top of the existing, working views -- not a revival of Phase 9's
+Cartographer look, which Bobby already turned down once (2026-11-28) for the specific visual
+direction, not the diagnosis.
+
+Ahead of that, a cleanup/scope-trim pass was decided, triggered by a live code audit (not just the
+checklist in this doc, which had drifted -- see the "Available vs. custom" table correction above,
+convergence row, as one example found). Full removal list in `next.md`:
+- Story Builder canvas + its review page (superseded by the Interview Mode overlay, Phase 13 Stage 3)
+- `lib/continuity/priority.ts` / the Locked-vs-Draft conflict sort (Bobby: "I just need to know if
+  there is something that conflicts... we'll move on" -- no priority needed when every conflict is
+  handled the same way)
+- The standalone "Suggest roles" button/action in `arc-role-sidebar.tsx` (folding into a future
+  consolidated continuity pass instead, logic kept)
+- General free-form tagging, narrowed to a single UNK boolean (the `tags` table and its inline editor
+  go; `isUnk()` moves to a dedicated column)
+- `boards`/`tables` schema and their enumeration in the data layer -- confirmed dead: no `tldraw` or
+  `@tanstack/react-table` anywhere in the repo despite both being marked "Done" in the Build order
+  table for steps W5/W6, and `board-graph-view.tsx` (referenced in the 2026-11-28 working log) no
+  longer exists in the codebase. This was spec drift, not a working feature being removed.
+- The per-collection Board view, confirmed wired up only for `/events` (nowhere else ever got it) --
+  cutting it there too rather than rolling it out further
+- `/api/graph/orphans`, a backend route with no frontend consumer -- the Link Health view from the
+  original Frontend Views spec was never built on top of it; deleting the route rather than
+  finishing the page
+- `items` still listed as a live route in `WORLD_COLLECTIONS` (`app/(app)/[entityType]/page.tsx`)
+  despite the `items` table being dropped in Phase 13 Stage 5 -- dead reference, latent 404 risk
+
+See `next.md` for the exact per-item instructions and browser-verification requirements.
 
 ### Session 2026-12-15: Stage 8 (Writing screen editor options), Stage 7 blocked on a scope question
 
