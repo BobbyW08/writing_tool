@@ -29,7 +29,3 @@ export async function getIdeaTagOptions() {
   return { characters, locations, stories }
 }
 
-export async function getPromotedLoreCode(loreId: number): Promise<string | null> {
-  const [row] = await appDb.select({ code: schema.lore.code }).from(schema.lore).where(eq(schema.lore.id, loreId)).limit(1)
-  return row?.code ?? null
-}

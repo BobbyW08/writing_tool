@@ -91,13 +91,6 @@ export type PendingProposal = {
   createdAt: Date
 }
 
-export async function listPendingProposals(): Promise<PendingProposal[]> {
-  const rows = await appDb.select().from(schema.aiProposals)
-    .where(eq(schema.aiProposals.state, 'pending'))
-    .orderBy(desc(schema.aiProposals.createdAt))
-  return rows.map(toPendingProposal)
-}
-
 // Powers the "Ask AI anywhere" tray (step S6): only this record's own pending proposals, not the
 // whole inbox.
 export async function listPendingProposalsForCode(code: string): Promise<PendingProposal[]> {

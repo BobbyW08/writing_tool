@@ -9,7 +9,7 @@ import { PREFIX_TO_SLUG } from '@/lib/codes'
 import { SHEET_ROW_PREFIX } from '@/lib/sheets/templates'
 import { HIDDEN_KEYS_ROW_ID, hiddenSheetKeys } from '@/lib/sheets/answers'
 import { syncLinksForRecord, removeRecordLinks, isLinkRelevantField } from '@/lib/graph/sync'
-import { getUnkTagId, getMiniWikiEntry, type MiniWikiEntry } from '@/lib/world/queries'
+import { getUnkTagId } from '@/lib/world/queries'
 import { changedReplacedFields } from '@/lib/continuity/backward'
 import { flagStaleClaims } from '@/lib/continuity/backward-check'
 
@@ -903,15 +903,6 @@ export async function bulkDeleteAction(
   return { ok: true, deleted, skipped }
 }
 
-// ─── attachImageAction ────────────────────────────────────────────────────────
-export async function attachImageAction(
-  collection: string,
-  id: number,
-  mediaId: number | null
-): Promise<{ ok: boolean; error?: string }> {
-  return updateFieldAction(collection, id, 'imageId', mediaId)
-}
-
 // ─── updateEventInvolvesAction ────────────────────────────────────────────────
 export async function updateEventInvolvesAction(
   eventId: number,
@@ -1063,33 +1054,3 @@ function getPrefixForCollection(collection: string): string | null {
   return (ENTITY_PREFIXES as Record<string, string>)[collection] ?? null
 }
 
-// ─── fetchMiniWikiEntryAction ──────────────────────────────────────────────────
-// Phase 13: the Writing screen's mini-wiki sidebar is a client component (it needs to react to
-// mentions appearing/disappearing as Bobby types), so it reaches the `server-only` queries module
-// through this thin action wrapper rather than importing it directly.
-export async function fetchMiniWikiEntryAction(collection: string, code: string): Promise<MiniWikiEntry | null> {
-  return getMiniWikiEntry(collection, code)
-}
-
-// ─── updateDetailRowValueAction ────────────────────────────────────────────────
-// Edits one existing details row's value in place (used by the mini-wiki sidebar's quick-facts
-// and accordion fields) without touching its label or inInfobox flag -- unlike
-// saveSheetAnswerAction, which always clears inInfobox, this is for editing a row that is already
-// there, sheet answer or free attribute alike.
-export async function updateDetailRowValueAction(
-  collection: string,
-  id: number,
-  rowId: string,
-  value: string,
-): Promise<{ ok: boolean; error?: string }> {
-  const current = await readDetails(collection, id)
-  if (current === null) return { ok: false, error: `Not found: ${collection} ${id}` }
-  const trimmed = value.trim()
-  const next = current.map((r) => (r.id === rowId ? { ...r, value: trimmed } : r)).filter((r) => r.value)
-  const result = await updateFieldAction(collection, id, 'details', next)
-  if (result.ok) {
-    const changed = changedReplacedFields(current, next)
-    if (changed.length > 0) await flagStaleClaims(collection, id, changed)
-  }
-  return result
-}

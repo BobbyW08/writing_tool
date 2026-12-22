@@ -186,12 +186,6 @@ export async function getBrokenLinks(): Promise<Edge[]> {
   return rows.map(toEdge)
 }
 
-// Whether a code still resolves to a live record — used by the link-health page to show which
-// side of a broken edge is the one that was deleted.
-export async function codeStillExists(code: string): Promise<boolean> {
-  return (await loadGraphDoc(code)) !== null
-}
-
 // ─── Shortest path between two records ────────────────────────────────────────
 
 export async function getShortestPath(from: string, to: string): Promise<Edge[] | null> {
