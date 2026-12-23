@@ -9,7 +9,6 @@ import { PREFIX_TO_SLUG } from '@/lib/codes'
 import { SHEET_ROW_PREFIX } from '@/lib/sheets/templates'
 import { HIDDEN_KEYS_ROW_ID, hiddenSheetKeys } from '@/lib/sheets/answers'
 import { syncLinksForRecord, removeRecordLinks, isLinkRelevantField } from '@/lib/graph/sync'
-import { getUnkTagId } from '@/lib/world/queries'
 import { changedReplacedFields } from '@/lib/continuity/backward'
 import { flagStaleClaims } from '@/lib/continuity/backward-check'
 
@@ -25,22 +24,11 @@ const WORLD_TABLE_MAP: Record<string, AnyTable> = {
   languages: schema.languages as unknown as AnyTable,
   lore: schema.lore as unknown as AnyTable,
   eras: schema.eras as unknown as AnyTable,
-  boards: schema.boards as unknown as AnyTable,
-  tables: schema.tables as unknown as AnyTable,
   compilations: schema.compilations as unknown as AnyTable,
   beats: schema.beats as unknown as AnyTable,
   arcs: schema.arcs as unknown as AnyTable,
   themes: schema.themes as unknown as AnyTable,
   relationships: schema.relationships as unknown as AnyTable,
-}
-
-// Mirrors ENTITY_YEAR_FIELD in components/story-builder-canvas.tsx: the one field per collection
-// that decides where that entity's box sits on the Story Builder canvas.
-const CANVAS_YEAR_FIELD: Record<string, string> = {
-  events: 'startYear',
-  stories: 'startYear',
-  items: 'createdYear',
-  locations: 'foundedYear',
 }
 
 function getTable(collection: string) {
@@ -393,7 +381,6 @@ async function checkEventLabelMismatch(id: number): Promise<void> {
     startYear: schema.events.startYear,
     yearLabel: schema.events.yearLabel,
     reviewNote: schema.events.reviewNote,
-    tagIds: schema.events.tagIds,
   }).from(schema.events).where(eq(schema.events.id, id)).limit(1)
   if (!row || row.startYear == null || !row.yearLabel) return
 
@@ -404,13 +391,9 @@ async function checkEventLabelMismatch(id: number): Promise<void> {
   const existingNote = row.reviewNote ?? ''
   if (existingNote.includes(note)) return
 
-  const unkId = await getUnkTagId()
-  const tagIds = [...((row.tagIds as number[] | null) ?? [])]
-  if (unkId && !tagIds.includes(unkId)) tagIds.push(unkId)
-
   await appDb.update(schema.events).set({
     reviewNote: existingNote ? `${existingNote}\n${note}` : note,
-    tagIds,
+    unk: true,
     updatedAt: new Date(),
   }).where(eq(schema.events.id, id))
 }
@@ -435,14 +418,6 @@ export async function updateFieldAction(
 
     if (collection === 'events' && (field === 'startYear' || field === 'yearLabel')) {
       await checkEventLabelMismatch(id)
-    }
-
-    // Fix 2: a box's horizontal position on the Story Builder canvas is read straight from the
-    // record's own year field (hard rule 18). Editing that field from an entity's own detail page
-    // doesn't touch /story-builder, so without this its canvas card stays put until a manual
-    // refresh re-fetches it.
-    if (CANVAS_YEAR_FIELD[collection] === field) {
-      revalidatePath('/story-builder')
     }
 
     revalidatePath(`/${collection}`)
@@ -809,17 +784,19 @@ export async function deleteRelationshipAction(id: number): Promise<{ ok: boolea
   }
 }
 
-// ─── updateTagsAction ─────────────────────────────────────────────────────────
-export async function updateTagsAction(
+// ─── setUnkAction ──────────────────────────────────────────────────────────────
+// Narrowed from the old general-purpose tag editor (step U4, 2026-12-22): UNK is the only tag that
+// was ever checked or shown, so a plain boolean column replaced the whole tags table (hard rule 13).
+export async function setUnkAction(
   collection: string,
   id: number,
-  tagIds: number[],
+  unk: boolean,
   reviewNote?: string
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const table = getTable(collection)
     if (!table) return { ok: false, error: `No table for: ${collection}` }
-    const updateData: Record<string, unknown> = { tagIds, updatedAt: new Date() }
+    const updateData: Record<string, unknown> = { unk, updatedAt: new Date() }
     if (reviewNote !== undefined) updateData.reviewNote = reviewNote
     await (appDb.update(table as never) as ReturnType<typeof appDb.update>)
       .set(updateData as never)
@@ -849,27 +826,17 @@ export async function bulkSetFieldAction(
   return { ok: true }
 }
 
-// ─── bulkSetTagAction ──────────────────────────────────────────────────────────
-export async function bulkSetTagAction(
+// ─── bulkSetUnkAction ───────────────────────────────────────────────────────────
+export async function bulkSetUnkAction(
   collection: string,
   ids: number[],
-  tagId: number,
-  add: boolean
+  unk: boolean
 ): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const table = getTable(collection)
-    if (!table) return { ok: false, error: `No table for: ${collection}` }
-    for (const id of ids) {
-      const rows = await appDb.select({ tagIds: (table as typeof schema.characters).tagIds })
-        .from(table as never).where(eq((table as typeof schema.characters).id, id)).limit(1)
-      const current = (rows[0] as { tagIds: number[] | null } | undefined)?.tagIds ?? []
-      const next = add ? Array.from(new Set([...current, tagId])) : current.filter(t => t !== tagId)
-      await updateTagsAction(collection, id, next)
-    }
-    return { ok: true }
-  } catch (err) {
-    return { ok: false, error: String(err) }
+  for (const id of ids) {
+    const result = await setUnkAction(collection, id, unk)
+    if (!result.ok) return result
   }
+  return { ok: true }
 }
 
 // ─── bulkDeleteAction ──────────────────────────────────────────────────────────

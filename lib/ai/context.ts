@@ -48,24 +48,10 @@ export type AiContext = {
 
 type DetailRow = { label: string; value: string }
 
-let unkTagId: number | null | undefined
-
-async function getUnkTagId(): Promise<number | null> {
-  if (unkTagId !== undefined) return unkTagId
-  const rows = await appDb.select({ id: schema.tags.id }).from(schema.tags).where(eq(schema.tags.name, 'UNK')).limit(1)
-  unkTagId = rows[0]?.id ?? null
-  return unkTagId
-}
-
 function standingForRecord(status: string, unk: boolean): Standing {
   if (unk) return 'unk'
   if (status === 'locked') return 'locked'
   return 'in_development'
-}
-
-async function isUnkTagged(tagIds: number[] | null | undefined): Promise<boolean> {
-  const id = await getUnkTagId()
-  return id !== null && (tagIds ?? []).includes(id)
 }
 
 function detailFacts(details: unknown, standing: Standing): ContextFact[] {
@@ -77,12 +63,11 @@ function detailFacts(details: unknown, standing: Standing): ContextFact[] {
 async function loadOwnFacts(
   code: string,
   collection: string
-): Promise<{ name: string; status: string; tagIds: number[]; facts: ContextFact[] } | null> {
+): Promise<{ name: string; status: string; unk: boolean; facts: ContextFact[] } | null> {
   if (collection === 'events') {
     const [row] = await appDb.select().from(schema.events).where(eq(schema.events.code, code)).limit(1)
     if (!row) return null
-    const tagIds = (row.tagIds ?? []) as number[]
-    const standing = standingForRecord(row.status, await isUnkTagged(tagIds))
+    const standing = standingForRecord(row.status, row.unk)
     const facts: ContextFact[] = []
     if (row.summary) facts.push({ label: 'Summary', value: row.summary, standing })
     const textFields: [string | null, string][] = [
@@ -94,33 +79,31 @@ async function loadOwnFacts(
     ]
     for (const [value, label] of textFields) if (value) facts.push({ label, value, standing })
     facts.push(...detailFacts(row.details, standing))
-    return { name: row.name, status: row.status, tagIds, facts }
+    return { name: row.name, status: row.status, unk: row.unk, facts }
   }
 
   if (collection === 'stories') {
     const [row] = await appDb.select().from(schema.stories).where(eq(schema.stories.code, code)).limit(1)
     if (!row) return null
-    const tagIds = (row.tagIds ?? []) as number[]
-    const standing = standingForRecord(row.status, await isUnkTagged(tagIds))
+    const standing = standingForRecord(row.status, row.unk)
     const facts: ContextFact[] = []
     if (row.summary) facts.push({ label: 'Summary', value: row.summary, standing })
     if (row.body) facts.push({ label: 'Body', value: row.body, standing })
     facts.push(...detailFacts(row.details, standing))
-    return { name: row.name, status: row.status, tagIds, facts }
+    return { name: row.name, status: row.status, unk: row.unk, facts }
   }
 
   const table = WORLD_TABLE_MAP[collection]
   if (!table) return null
   const [row] = await appDb.select().from(table as never).where(eq(table.code, code)).limit(1)
   if (!row) return null
-  const r = row as { name: string; status: string; tagIds: number[] | null; summary: string | null; body: string | null; details: unknown }
-  const tagIds = r.tagIds ?? []
-  const standing = standingForRecord(r.status, await isUnkTagged(tagIds))
+  const r = row as { name: string; status: string; unk: boolean; summary: string | null; body: string | null; details: unknown }
+  const standing = standingForRecord(r.status, r.unk)
   const facts: ContextFact[] = []
   if (r.summary) facts.push({ label: 'Summary', value: r.summary, standing })
   if (r.body) facts.push({ label: 'Body', value: r.body, standing })
   facts.push(...detailFacts(r.details, standing))
-  return { name: r.name, status: r.status, tagIds, facts }
+  return { name: r.name, status: r.status, unk: r.unk, facts }
 }
 
 // The standing of the other side of a link. Set aside writing returns null (excluded entirely,
@@ -137,24 +120,24 @@ async function loadOtherStanding(code: string): Promise<{ name: string; collecti
     return { name: row.name, collection, standing: row.canonState === 'draft' ? 'draft' : 'locked' }
   }
   if (collection === 'events') {
-    const [row] = await appDb.select({ name: schema.events.name, status: schema.events.status, tagIds: schema.events.tagIds })
+    const [row] = await appDb.select({ name: schema.events.name, status: schema.events.status, unk: schema.events.unk })
       .from(schema.events).where(eq(schema.events.code, code)).limit(1)
     if (!row) return null
-    return { name: row.name, collection, standing: standingForRecord(row.status, await isUnkTagged(row.tagIds as number[] | null)) }
+    return { name: row.name, collection, standing: standingForRecord(row.status, row.unk) }
   }
   if (collection === 'stories') {
-    const [row] = await appDb.select({ name: schema.stories.name, status: schema.stories.status, tagIds: schema.stories.tagIds })
+    const [row] = await appDb.select({ name: schema.stories.name, status: schema.stories.status, unk: schema.stories.unk })
       .from(schema.stories).where(eq(schema.stories.code, code)).limit(1)
     if (!row) return null
-    return { name: row.name, collection, standing: standingForRecord(row.status, await isUnkTagged(row.tagIds as number[] | null)) }
+    return { name: row.name, collection, standing: standingForRecord(row.status, row.unk) }
   }
   const table = WORLD_TABLE_MAP[collection]
   if (!table) return null
-  const [row] = await appDb.select({ name: table.name, status: table.status, tagIds: table.tagIds })
+  const [row] = await appDb.select({ name: table.name, status: table.status, unk: table.unk })
     .from(table as never).where(eq(table.code, code)).limit(1)
   if (!row) return null
-  const r = row as { name: string; status: string; tagIds: number[] | null }
-  return { name: r.name, collection, standing: standingForRecord(r.status, await isUnkTagged(r.tagIds)) }
+  const r = row as { name: string; status: string; unk: boolean }
+  return { name: r.name, collection, standing: standingForRecord(r.status, r.unk) }
 }
 
 // The numeric row id behind a code, for the Accept and Reject inbox to write to. Returns null for
@@ -204,7 +187,7 @@ export async function buildAiContext(rawCode: string): Promise<AiContext | null>
     })
   }
 
-  const standing = standingForRecord(own.status, await isUnkTagged(own.tagIds))
+  const standing = standingForRecord(own.status, own.unk)
 
   // Step AR8: when an event or story belongs to an arc, pull in the arc's own claim, its parent
   // chain (era > arc > story) and its linked themes with stance -- one hop further than the link

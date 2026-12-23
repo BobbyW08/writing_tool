@@ -134,7 +134,7 @@ export async function getGraphFromCode(code: string, opts: GraphFromCodeOptions 
 
 export type FilteredGraphOptions = {
   collections?: string[]
-  tags?: string[] // tag names
+  unkOnly?: boolean
   yearFrom?: number
   yearTo?: number
 }
@@ -149,7 +149,7 @@ export async function getFilteredGraph(opts: FilteredGraphOptions = {}): Promise
   }
 
   const filtered = nodes.filter((n) => {
-    if (opts.tags?.length && !opts.tags.some(t => n.tags.includes(t))) return false
+    if (opts.unkOnly && !n.unk) return false
     if (opts.yearFrom !== undefined && (n.startYear ?? n.endYear) !== undefined && (n.startYear ?? n.endYear ?? 0) < opts.yearFrom) return false
     if (opts.yearTo !== undefined && (n.endYear ?? n.startYear) !== undefined && (n.endYear ?? n.startYear ?? 0) > opts.yearTo) return false
     return true
@@ -160,23 +160,6 @@ export async function getFilteredGraph(opts: FilteredGraphOptions = {}): Promise
   const edges = linkRows.filter(r => codes.has(r.fromCode) && codes.has(r.toCode)).map(toEdge)
 
   return { nodes: filtered, edges, truncated: false }
-}
-
-// ─── Orphans: records with no connections ────────────────────────────────────
-
-export async function getOrphanCodes(): Promise<{ code: string; collection: string; name: string }[]> {
-  const linkedCodes = new Set<string>()
-  const rows = await appDb.select({ fromCode: schema.links.fromCode, toCode: schema.links.toCode }).from(schema.links)
-  for (const r of rows) { linkedCodes.add(r.fromCode); linkedCodes.add(r.toCode) }
-
-  const orphans: { code: string; collection: string; name: string }[] = []
-  for (const collection of GRAPH_COLLECTIONS) {
-    const { docs } = await getCollectionList(collection)
-    for (const doc of docs as unknown as { code: string; name: string }[]) {
-      if (!linkedCodes.has(doc.code)) orphans.push({ code: doc.code, collection, name: doc.name })
-    }
-  }
-  return orphans
 }
 
 // ─── Broken connections ───────────────────────────────────────────────────────

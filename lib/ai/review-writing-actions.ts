@@ -10,8 +10,6 @@ import { revalidatePath } from 'next/cache'
 import { eq } from 'drizzle-orm'
 import { appDb } from '@/db/index'
 import * as schema from '@/db/schema'
-import { ensureBuiltinTags } from '@/db/tags'
-import { updateTagsAction } from '@/lib/world/actions'
 import { syncLinksForRecord } from '@/lib/graph/sync'
 import { writingPlainText } from '@/lib/studio/plain-text'
 import { findQuote, replaceRange } from '@/lib/continuity/text'
@@ -41,7 +39,6 @@ export async function acceptReviewWritingSuggestionAction(
   const [row] = await appDb.select({
     id: schema.writing.id,
     text: schema.writing.text,
-    tagIds: schema.writing.tagIds,
   }).from(schema.writing).where(eq(schema.writing.id, writingId)).limit(1)
   if (!row) return { ok: false, error: 'This piece of writing no longer exists.' }
 
@@ -56,13 +53,9 @@ export async function acceptReviewWritingSuggestionAction(
     text: nextText,
     plainText: nextPlain,
     reviewNote: 'A sentence was reworded by Review writing (AI suggested). Double check before removing UNK.',
+    unk: true,
     updatedAt: new Date(),
   }).where(eq(schema.writing.id, writingId))
-
-  const { unkId, aiId } = await ensureBuiltinTags()
-  const existingTags = (row.tagIds ?? []) as number[]
-  const nextTags = Array.from(new Set([...existingTags, unkId, aiId]))
-  await updateTagsAction('writing', writingId, nextTags)
 
   await syncLinksForRecord('writing', writingId)
 

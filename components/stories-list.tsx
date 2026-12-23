@@ -15,7 +15,7 @@ type StoryRow = {
   endYear?: number | null;
   yearLabel?: string | null;
   floating?: boolean | null;
-  tagIds?: number[] | null;
+  unk?: boolean;
 };
 
 type WritingListItem = { id: number; code: string; name: string; kind: string };

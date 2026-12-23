@@ -1,5 +1,5 @@
 import 'server-only'
-import { eq, and, desc, inArray, ilike, or, isNotNull, isNull, gte, lte, ne } from 'drizzle-orm'
+import { eq, and, desc, inArray, ilike, isNotNull, gte, lte, ne } from 'drizzle-orm'
 import { appDb } from '@/db/index'
 import * as schema from '@/db/schema'
 import { currentCodes } from '@/lib/codes-history'
@@ -8,22 +8,6 @@ import type {
   characters, locations, cultures, factions, races, languages,
   lore, events, stories,
 } from '@/db/schema'
-
-// ─── UNK helper ──────────────────────────────────────────────────────────────
-export const UNK_TAG_ID_CACHE: { id: number | null } = { id: null }
-
-export function isUnk(tagIds: number[] | null | undefined): boolean {
-  if (!tagIds || !UNK_TAG_ID_CACHE.id) return false
-  return tagIds.includes(UNK_TAG_ID_CACHE.id)
-}
-
-export async function getUnkTagId(): Promise<number | null> {
-  if (UNK_TAG_ID_CACHE.id) return UNK_TAG_ID_CACHE.id
-  const rows = await appDb.select({ id: schema.tags.id }).from(schema.tags)
-    .where(eq(schema.tags.name, 'UNK')).limit(1)
-  if (rows[0]) UNK_TAG_ID_CACHE.id = rows[0].id
-  return UNK_TAG_ID_CACHE.id
-}
 
 // ─── Table map ───────────────────────────────────────────────────────────────
 // All world-entry tables have the same base columns. We use 'as never' casts
@@ -41,8 +25,6 @@ const WORLD_TABLE_MAP: Record<string, AnyWorldTable> = {
   languages: schema.languages as unknown as AnyWorldTable,
   lore: schema.lore as unknown as AnyWorldTable,
   eras: schema.eras as unknown as AnyWorldTable,
-  boards: schema.boards as unknown as AnyWorldTable,
-  tables: schema.tables as unknown as AnyWorldTable,
   compilations: schema.compilations as unknown as AnyWorldTable,
   beats: schema.beats as unknown as AnyWorldTable,
   arcs: schema.arcs as unknown as AnyWorldTable,
@@ -51,33 +33,6 @@ const WORLD_TABLE_MAP: Record<string, AnyWorldTable> = {
 
 function getWorldTable(collection: string) {
   return WORLD_TABLE_MAP[collection] ?? null
-}
-
-// ─── Tag enrichment ──────────────────────────────────────────────────────────
-export type ResolvedTag = { id: number; code: string; name: string }
-
-let ALL_TAGS_CACHE: ResolvedTag[] | null = null
-
-async function getAllTags(): Promise<ResolvedTag[]> {
-  if (ALL_TAGS_CACHE) return ALL_TAGS_CACHE
-  ALL_TAGS_CACHE = await appDb.select({
-    id: schema.tags.id, code: schema.tags.code, name: schema.tags.name,
-  }).from(schema.tags)
-  if (!UNK_TAG_ID_CACHE.id) {
-    UNK_TAG_ID_CACHE.id = ALL_TAGS_CACHE.find(t => t.name === 'UNK')?.id ?? null
-  }
-  return ALL_TAGS_CACHE
-}
-
-// Step U4: the table view's per-row tag editor needs every tag to offer as an option.
-export async function getTagsList(): Promise<ResolvedTag[]> {
-  return getAllTags()
-}
-
-function resolveTagIds(tagIds: number[] | null | undefined): ResolvedTag[] {
-  const ids = tagIds ?? []
-  if (!ids.length || !ALL_TAGS_CACHE) return []
-  return ALL_TAGS_CACHE.filter(t => ids.includes(t.id))
 }
 
 // ─── Media enrichment ────────────────────────────────────────────────────────
@@ -137,15 +92,12 @@ async function resolveParent(
 
 // ─── Enrich a world entry or event row ───────────────────────────────────────
 async function enrichWorldRow(row: Record<string, unknown>, collection: string) {
-  await getAllTags()
-  const tagIds = (row.tagIds ?? []) as number[]
   const [image, parent] = await Promise.all([
     resolveMedia(row.imageId as number | null),
     resolveParent(collection, (collection === 'beats' ? row.storyId : row.parentId) as number | null),
   ])
   return {
     ...row,
-    tags: resolveTagIds(tagIds),
     image,
     parent,
   }
@@ -153,29 +105,27 @@ async function enrichWorldRow(row: Record<string, unknown>, collection: string) 
 
 // ─── getCollectionList ────────────────────────────────────────────────────────
 export async function getCollectionList(collection: string) {
-  await getAllTags()
   if (collection === 'events') {
     const docs = await appDb.select().from(schema.events)
-    return { docs: docs.map(d => ({ ...d, tags: resolveTagIds((d.tagIds ?? []) as number[]) })), totalDocs: docs.length }
+    return { docs, totalDocs: docs.length }
   }
   if (collection === 'stories') {
     const docs = await appDb.select().from(schema.stories)
-    return { docs: docs.map(d => ({ ...d, tags: resolveTagIds((d.tagIds ?? []) as number[]) })), totalDocs: docs.length }
+    return { docs, totalDocs: docs.length }
   }
   if (collection === 'writing') {
     const docs = await appDb.select().from(schema.writing)
-    return { docs: docs.map(d => ({ ...d, tags: resolveTagIds((d.tagIds ?? []) as number[]) })), totalDocs: docs.length }
+    return { docs, totalDocs: docs.length }
   }
   const table = getWorldTable(collection)
   if (!table) return { docs: [], totalDocs: 0 }
   const docs = await appDb.select().from(table as never)
-  return { docs: (docs as Record<string, unknown>[]).map(d => ({ ...d, tags: resolveTagIds((d.tagIds as number[] | null) ?? []) })), totalDocs: docs.length }
+  return { docs, totalDocs: docs.length }
 }
 
 // ─── getEntryByCode ───────────────────────────────────────────────────────────
 export async function getEntryByCode(collection: string, code: string) {
   const upper = code.toUpperCase()
-  await getAllTags()
 
   if (collection === 'events') {
     const rows = await appDb.select().from(schema.events).where(eq(schema.events.code, upper)).limit(1)
@@ -196,7 +146,6 @@ export async function getEntryByCode(collection: string, code: string) {
 
 // ─── getEntryBySlug ───────────────────────────────────────────────────────────
 export async function getEntryBySlug(collection: string, slug: string) {
-  await getAllTags()
   if (collection === 'events') {
     const rows = await appDb.select().from(schema.events).where(eq(schema.events.slug, slug)).limit(1)
     if (!rows[0]) return null
@@ -224,17 +173,13 @@ export async function getSubItems(collection: string, parentId: number) {
 
 // ─── Beats (step S5) ───────────────────────────────────────────────────────────
 export async function getBeatsForStory(storyId: number) {
-  await getAllTags()
-  const rows = await appDb.select().from(schema.beats)
+  return appDb.select().from(schema.beats)
     .where(eq(schema.beats.storyId, storyId)).orderBy(schema.beats.order)
-  return rows.map(r => ({ ...r, tags: resolveTagIds((r.tagIds ?? []) as number[]) }))
 }
 
 export async function getBeatByCode(code: string) {
-  await getAllTags()
   const rows = await appDb.select().from(schema.beats).where(eq(schema.beats.code, code.toUpperCase())).limit(1)
-  if (!rows[0]) return null
-  return { ...rows[0], tags: resolveTagIds((rows[0].tagIds ?? []) as number[]) }
+  return rows[0] ?? null
 }
 
 export async function getBeatInvolves(beatId: number) {
@@ -390,12 +335,12 @@ export async function getStoriesForTimeline() {
     id: schema.stories.id, code: schema.stories.code, name: schema.stories.name,
     startYear: schema.stories.startYear, endYear: schema.stories.endYear,
     yearLabel: schema.stories.yearLabel, floating: schema.stories.floating, stage: schema.stories.stage,
+    unk: schema.stories.unk,
   }).from(schema.stories)
 }
 
 // ─── getEventByCode ───────────────────────────────────────────────────────────
 export async function getEventByCode(code: string) {
-  await getAllTags()
   const rows = await appDb.select().from(schema.events).where(eq(schema.events.code, code.toUpperCase())).limit(1)
   if (!rows[0]) return null
   return enrichWorldRow(rows[0] as unknown as Record<string, unknown>, 'events')
@@ -403,7 +348,6 @@ export async function getEventByCode(code: string) {
 
 // ─── getEventBySlug ───────────────────────────────────────────────────────────
 export async function getEventBySlug(slug: string) {
-  await getAllTags()
   const rows = await appDb.select().from(schema.events).where(eq(schema.events.slug, slug)).limit(1)
   if (!rows[0]) return null
   return enrichWorldRow(rows[0] as unknown as Record<string, unknown>, 'events')
@@ -526,7 +470,6 @@ export async function getStoriesList() {
 
 // ─── getStoryByCode ───────────────────────────────────────────────────────────
 export async function getStoryByCode(code: string) {
-  await getAllTags()
   const rows = await appDb.select().from(schema.stories).where(eq(schema.stories.code, code.toUpperCase())).limit(1)
   if (!rows[0]) return null
   return enrichWorldRow(rows[0] as unknown as Record<string, unknown>, 'stories')
@@ -534,32 +477,23 @@ export async function getStoryByCode(code: string) {
 
 // ─── getUnkRecords ────────────────────────────────────────────────────────────
 export async function getUnkRecords() {
-  const unkId = await getUnkTagId()
-  if (!unkId) return []
-  await getAllTags()
-
   const allCollections = [...ENTITY_SLUGS, 'relationships'] as string[]
   const results: { collection: string; docs: Record<string, unknown>[]; totalDocs: number }[] = []
 
   for (const col of allCollections) {
     let rows: Record<string, unknown>[] = []
     if (col === 'relationships') {
-      const all = await appDb.select({ id: schema.relationships.id, code: schema.relationships.code, name: schema.relationships.title, tagIds: schema.relationships.tagIds, reviewNote: schema.relationships.reviewNote, updatedAt: schema.relationships.updatedAt }).from(schema.relationships)
-      rows = (all as Record<string, unknown>[]).filter(r => ((r.tagIds as number[] | null) ?? []).includes(unkId))
+      rows = await appDb.select({ id: schema.relationships.id, code: schema.relationships.code, name: schema.relationships.title, reviewNote: schema.relationships.reviewNote, updatedAt: schema.relationships.updatedAt }).from(schema.relationships).where(eq(schema.relationships.unk, true))
     } else if (col === 'events') {
-      const all = await appDb.select({ id: schema.events.id, code: schema.events.code, name: schema.events.name, tagIds: schema.events.tagIds, reviewNote: schema.events.reviewNote, updatedAt: schema.events.updatedAt }).from(schema.events)
-      rows = (all as Record<string, unknown>[]).filter(r => ((r.tagIds as number[] | null) ?? []).includes(unkId))
+      rows = await appDb.select({ id: schema.events.id, code: schema.events.code, name: schema.events.name, reviewNote: schema.events.reviewNote, updatedAt: schema.events.updatedAt }).from(schema.events).where(eq(schema.events.unk, true))
     } else if (col === 'stories') {
-      const all = await appDb.select({ id: schema.stories.id, code: schema.stories.code, name: schema.stories.name, tagIds: schema.stories.tagIds, reviewNote: schema.stories.reviewNote, updatedAt: schema.stories.updatedAt }).from(schema.stories)
-      rows = (all as Record<string, unknown>[]).filter(r => ((r.tagIds as number[] | null) ?? []).includes(unkId))
+      rows = await appDb.select({ id: schema.stories.id, code: schema.stories.code, name: schema.stories.name, reviewNote: schema.stories.reviewNote, updatedAt: schema.stories.updatedAt }).from(schema.stories).where(eq(schema.stories.unk, true))
     } else if (col === 'writing') {
-      const all = await appDb.select({ id: schema.writing.id, code: schema.writing.code, name: schema.writing.name, tagIds: schema.writing.tagIds, reviewNote: schema.writing.reviewNote, updatedAt: schema.writing.updatedAt }).from(schema.writing)
-      rows = (all as Record<string, unknown>[]).filter(r => ((r.tagIds as number[] | null) ?? []).includes(unkId))
+      rows = await appDb.select({ id: schema.writing.id, code: schema.writing.code, name: schema.writing.name, reviewNote: schema.writing.reviewNote, updatedAt: schema.writing.updatedAt }).from(schema.writing).where(eq(schema.writing.unk, true))
     } else {
       const table = getWorldTable(col)
       if (!table) continue
-      const all = await appDb.select({ id: table.id, code: table.code, name: table.name, tagIds: table.tagIds, reviewNote: table.reviewNote, updatedAt: table.updatedAt }).from(table as never)
-      rows = (all as Record<string, unknown>[]).filter(r => ((r.tagIds as number[] | null) ?? []).includes(unkId))
+      rows = await appDb.select({ id: table.id, code: table.code, name: table.name, reviewNote: table.reviewNote, updatedAt: table.updatedAt }).from(table as never).where(eq(table.unk, true))
     }
     if (rows.length > 0) {
       results.push({ collection: col, docs: rows, totalDocs: rows.length })
@@ -792,88 +726,6 @@ export async function getRecentEdits(limit = 10): Promise<{
     .slice(0, limit)
 }
 
-// ─── Boards (step W5) ──────────────────────────────────────────────────────
-// A board never creates edges in the link index — it only draws them. See
-// traveler-wiki-build-plan.md "boards". The generic list/by-code lookups (BoardKind, BoardQuery,
-// getBoardsList, getBoardByCode) were removed in Phase 14 item 11 -- they only existed for the
-// now-removed /boards pages. The Story Builder canvas board below is its own kind ('story_canvas')
-// looked up by story, not through those.
-
-export type BoardNodePositions = Record<string, { x: number; y: number; collapsed?: boolean; pinned?: boolean }>
-
-// ─── Story Builder canvas board (step SB2, scoped per story in Phase 14 item 5) ─────────────────
-// One board per story, kind = 'story_canvas', parentId = the story's id, holds the canvas's
-// viewport (x, y, zoom). Hard rule 15/18: layout position belongs to a board, never the record
-// being drawn. Box positions, sizes and groups land on this same board's nodePositions once SB3
-// creates boxes -- this query only returns the row; app/(app)/story-builder/[code]/canvas/page.tsx
-// creates it lazily via createEntityAction if missing.
-export async function getStoryCanvasBoard(storyId: number) {
-  const rows = await appDb.select().from(schema.boards)
-    .where(and(eq(schema.boards.kind, 'story_canvas'), eq(schema.boards.parentId, storyId)))
-    .limit(1)
-  const board = rows[0]
-  if (!board) return null
-  return { ...board, viewport: board.viewport as { x: number; y: number; zoom: number } | null }
-}
-
-// Step SB3: every beat box on this story's canvas, dated or not -- this story's own beats, plus
-// any beat that has no story yet (storyless ideas, step SB3) so they stay draggable/mergeable into
-// this story (step SB5). Horizontal position always comes from startYear, never stored (hard rule 18).
-export type CanvasBeat = {
-  id: number; code: string; name: string; startYear: number | null; storyId: number | null
-  // Step SB7: "What happens next" needs the story's own code (generateBeatCardsAction takes a
-  // code, not an id) for a grouped beat box, without a second round trip per box.
-  storyCode: string | null
-}
-
-export async function getCanvasBeats(storyId: number): Promise<CanvasBeat[]> {
-  // A promoted beat (step SB4's "Make this a...") is represented on the canvas by the entity it
-  // became, not by its own idea box any more -- the beat row itself stays (the Beats lane still
-  // shows it), it just drops out of the canvas's beat list once it is no longer an active idea.
-  return appDb
-    .select({
-      id: schema.beats.id, code: schema.beats.code, name: schema.beats.name,
-      startYear: schema.beats.startYear, storyId: schema.beats.storyId,
-      storyCode: schema.stories.code,
-    })
-    .from(schema.beats)
-    .leftJoin(schema.stories, eq(schema.beats.storyId, schema.stories.id))
-    .where(and(ne(schema.beats.state, 'promoted'), or(eq(schema.beats.storyId, storyId), isNull(schema.beats.storyId))))
-    .orderBy(schema.beats.createdAt)
-}
-
-// Step SB4: entries that can sit on the Story Builder canvas (the right-hand shelf). `year` is the
-// one number that places the box horizontally when it has one: startYear for events and stories,
-// foundedYear for locations (step B4). Characters carry `birthYear` separately because their box
-// shows an age, not a placement. Lore (which items became in Phase 13 Stage 5) has no year field
-// yet, so it is always undated.
-export type ShelfCollection = 'characters' | 'locations' | 'events' | 'stories' | 'lore'
-export type ShelfEntry = {
-  id: number
-  code: string
-  name: string
-  collection: ShelfCollection
-  year: number | null
-  birthYear: number | null
-}
-
-export async function getShelfEntries(): Promise<ShelfEntry[]> {
-  const [chars, locs, evs, sts, lr] = await Promise.all([
-    appDb.select({ id: schema.characters.id, code: schema.characters.code, name: schema.characters.name, birthYear: schema.characters.birthYear }).from(schema.characters).orderBy(schema.characters.name),
-    appDb.select({ id: schema.locations.id, code: schema.locations.code, name: schema.locations.name, foundedYear: schema.locations.foundedYear }).from(schema.locations).orderBy(schema.locations.name),
-    appDb.select({ id: schema.events.id, code: schema.events.code, name: schema.events.name, startYear: schema.events.startYear }).from(schema.events).orderBy(schema.events.name),
-    appDb.select({ id: schema.stories.id, code: schema.stories.code, name: schema.stories.name, startYear: schema.stories.startYear }).from(schema.stories).orderBy(schema.stories.name),
-    appDb.select({ id: schema.lore.id, code: schema.lore.code, name: schema.lore.name }).from(schema.lore).orderBy(schema.lore.name),
-  ])
-  return [
-    ...chars.map(r => ({ ...r, collection: 'characters' as const, year: null, birthYear: r.birthYear })),
-    ...locs.map(r => ({ id: r.id, code: r.code, name: r.name, collection: 'locations' as const, year: r.foundedYear, birthYear: null })),
-    ...evs.map(r => ({ id: r.id, code: r.code, name: r.name, collection: 'events' as const, year: r.startYear, birthYear: null })),
-    ...sts.map(r => ({ id: r.id, code: r.code, name: r.name, collection: 'stories' as const, year: r.startYear, birthYear: null })),
-    ...lr.map(r => ({ ...r, collection: 'lore' as const, year: null, birthYear: null })),
-  ]
-}
-
 // ─── Compilations (Phase 7) ────────────────────────────────────────────────────
 // An ordered set of events and entries. `items` on the row is just an array of codes (order =
 // compile order, same spirit as tables.rows); this resolves each one to a display-ready row and
@@ -893,14 +745,12 @@ export async function resolveCompilationItems(codes: string[]): Promise<Compilat
 }
 
 export async function getCompilationByCode(code: string) {
-  await getAllTags()
   const rows = await appDb.select().from(schema.compilations).where(eq(schema.compilations.code, code.toUpperCase())).limit(1)
   const compilation = rows[0]
   if (!compilation) return null
   const codes = (compilation.items ?? []) as string[]
   return {
     ...compilation,
-    tags: resolveTagIds((compilation.tagIds ?? []) as number[]),
     kind: compilation.kind as CompilationKind,
     items: await resolveCompilationItems(codes),
   }

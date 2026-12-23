@@ -7,7 +7,6 @@
 export type TextFieldSource =
   | { kind: 'plain'; field: string } // a single markdown/text column, fieldName = the field name
   | { kind: 'details' } // the `details` jsonb array, fieldName = `details.<label>` per row
-  | { kind: 'rows' } // step W6: a table's `rows` jsonb array of {[columnKey]: string}, fieldName = `rows.<columnKey>`
 
 const WORLD_TEXT_FIELDS: TextFieldSource[] = [
   { kind: 'plain', field: 'body' },
@@ -32,13 +31,11 @@ export const TEXT_FIELDS: Record<string, TextFieldSource[]> = {
   ],
   stories: [{ kind: 'plain', field: 'body' }, { kind: 'details' }],
   writing: [{ kind: 'plain', field: 'text' }],
-  boards: WORLD_TEXT_FIELDS,
-  tables: [...WORLD_TEXT_FIELDS, { kind: 'rows' }],
   beats: WORLD_TEXT_FIELDS,
   arcs: [...WORLD_TEXT_FIELDS, { kind: 'plain', field: 'claim' }],
   themes: [...WORLD_TEXT_FIELDS, { kind: 'plain', field: 'question' }],
-  // compilations.items (the ordered code list) is never indexed here -- same as a board's query,
-  // it orders existing records rather than asserting a relationship (see db/schema.ts). Only a
-  // code mentioned in its own summary/body free text gets indexed, same as every other collection.
+  // compilations.items (the ordered code list) is never indexed here -- it orders existing
+  // records rather than asserting a relationship (see db/schema.ts). Only a code mentioned in its
+  // own summary/body free text gets indexed, same as every other collection.
   compilations: WORLD_TEXT_FIELDS,
 }

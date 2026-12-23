@@ -5,51 +5,31 @@ the rules in `CLAUDE.md`. Do only what is written here. At the end of every sess
 file with the instructions for whatever comes after. The repo keeps exactly three instruction files:
 `CLAUDE.md`, `next.md` and `traveler-wiki-build-plan.md`.
 
-## Before starting
-
-Confirm the Stage 7/8 branch (`claude/phase-13-stage-8-editor-options`) actually merged. The plan
-doc's Phase 13 section says both stages are fully closed as of 2026-12-15, but this file previously
-said the PR hadn't been opened yet. If it's still unmerged, merge that first (Bobby's go-ahead,
-per the hard rule) before starting the work below.
-
 ## Where things stand
 
-Phase 13 (page redesign) is done. This is a scope-trim and cleanup pass, decided 2026-12-22, ahead
-of a frontend design-system pass (see "Next after this").
+Phase 13 (page redesign) is done. The scope-trim and cleanup pass decided 2026-12-22 is code-complete
+on branch `claude/project-thread-k5qqps`: all 8 removal items below are done, including the deeper
+"narrow tags to UNK boolean, drop the tags table" rework item 4 turned into (confirmed with Bobby:
+"Yes, boolean `unk`, drop tags table"). The migration (`db/migrations/0024_narrow_tags_to_unk_and_drop_boards_tables.sql`)
+is hand-written and committed but has **not been applied to the live database** (`drizzle-kit
+migrate`/`push` are blocked by auto-mode in this session) — it runs at deploy time via the
+`vercel-build` script. `npm run build` passes clean on this branch (checked 2026-12-22).
 
-## Do this next
+## Before starting the next task
 
-Cut the following. Browser-verify each removal per `CLAUDE.md` (don't just `tsc`/`build` clean it).
-
-1. **Story Builder canvas and its review page.** Delete `components/story-builder-canvas.tsx`,
-   `story-builder-beat-node.tsx`, `story-builder-entry-node.tsx`, and the routes
-   `app/(app)/story-builder/[code]/canvas/page.tsx` and `.../review/page.tsx`. Story Builder's entry
-   point (`[code]/page.tsx`, the Interview Mode overlay) stays; only the canvas/review sub-routes go.
-2. **`lib/continuity/priority.ts` and the `conflictPriority` wiring.** No more Locked-vs-Draft sort;
-   every conflict surfaces the same way. Find and remove the query-layer call site.
-3. **The standalone "Suggest roles" trigger in `components/arc-role-sidebar.tsx`** and its
-   `generateArcRoleProposalsAction` call. Keep `lib/ai/arc-roles.ts`'s underlying logic — it's folding
-   into the continuity check pass, not disappearing (see "Next after this").
-4. **Narrow tags to a UNK-only boolean.** `isUnk()` in `lib/world/queries.ts` should read a dedicated
-   boolean column instead of a tag-table lookup. Remove the general free-form tag editor currently
-   inline in `editable-field.tsx`/`record-view-dispatch.tsx`, leaving just the UNK toggle. The `tags`
-   table itself can go once nothing else reads it — check `collection-table-view.tsx` and
-   `collection-board-view.tsx` for other tag usages before dropping the table (note: both of those
-   components are themselves being cut in item 6 below, so this will likely resolve together).
-5. **Drop `boards` and `tables` from `db/schema.ts`.** Dead schema: no `tldraw`/`@tanstack/react-table`
-   anywhere in the repo, no board/whiteboard route exists, and `board-graph-view.tsx` (referenced in
-   the 2026-11-28 working log) no longer exists. Remove the enumeration of these two tables from
-   `lib/world/queries.ts`, `actions.ts`, `move.ts`, and `lib/graph/sync.ts`.
-6. **Drop the per-collection Board view entirely.** It's wired up only for `/events`
-   (`CollectionViewSwitch` in `app/(app)/events/page.tsx`) — nowhere else ever got it. Replace with
-   plain `CollectionTableView`, matching every other collection, and delete
-   `components/collection-board-view.tsx` and `collection-view-switch.tsx` once nothing imports them.
-7. **Delete `app/api/graph/orphans/route.ts`.** The "Link health" view from the original Frontend
-   Views spec was never built on top of it and nothing calls it. Decided not to build the page either
-   — just remove the dead route.
-8. **Remove `items` from `WORLD_COLLECTIONS`** in `app/(app)/[entityType]/page.tsx`. The `items` table
-   was dropped in Phase 13 Stage 5; this map still lists it as a live route, which is a 404/error
-   waiting to happen if anything still links there. Grep for any remaining `/items` links first.
+1. **Apply migration 0024 and verify it on deploy**, then browser-verify every changed page per
+   `CLAUDE.md` (don't just `tsc`/`build` clean it) — this pass never got a live/browser check in this
+   session, only the compiler-level sweep. Check in particular: any `/[entityType]` list and table view
+   (UNK checkbox column, bulk Mark/Clear UNK), `/events` (table-only now, no Board toggle), a story and
+   event detail page's UNK badge, and the `/story-builder/[code]` entry page (canvas/review sub-routes
+   gone, Interview Mode entry point intact).
+2. **Resync the Drizzle snapshot.** Migration 0024 was generated with `drizzle-kit generate --custom`
+   (its own first line explains why: the ordinary interactive diff needs a TTY this session doesn't
+   have), so `db/migrations/meta/0024_snapshot.json` is just a copy of 0023's and does **not** reflect
+   the unk/tags/boards/tables changes. Once 0024 has been applied to the live database, run
+   `npx drizzle-kit generate --config=drizzle.app.config.ts` interactively once (it will prompt — answer
+   honestly, there's no rename here, just straightforward adds/drops) to get a correct snapshot before
+   trusting `generate` again. Until then, treat `0024_snapshot.json` as stale bookkeeping only.
 
 ## Also fix (documentation only, no code change)
 
@@ -79,5 +59,5 @@ character/location-specific arc view.
 
 ## Migrations
 
-One needed: add the UNK boolean column (item 4). Propose the exact column name/shape to Bobby before
-generating it, per the pattern already used for `foundedYear` and `imageId`.
+Done: `db/migrations/0024_narrow_tags_to_unk_and_drop_boards_tables.sql` (not yet applied to the live
+database — see "Before starting the next task" above).

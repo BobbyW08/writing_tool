@@ -21,7 +21,6 @@ type ArcDoc = {
   status: string | null;
   reviewNote: string | null;
   gapPrompt: string | null;
-  tagIds: number[] | null;
   parent?: { id: number; code: string; name: string } | null;
 };
 

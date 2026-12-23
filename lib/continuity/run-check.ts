@@ -4,8 +4,8 @@ import { appDb } from '@/db/index'
 import * as schema from '@/db/schema'
 import { assignNextCode } from '@/db/codes'
 import { WORLD_SLUGS } from '@/lib/codes'
-import { createEntityAction, updateDetailsAction, updateTagsAction } from '@/lib/world/actions'
-import { getCollectionList, getUnkTagId } from '@/lib/world/queries'
+import { createEntityAction, updateDetailsAction, setUnkAction } from '@/lib/world/actions'
+import { getCollectionList } from '@/lib/world/queries'
 import { aiAnalyzer, type Analyzer } from './analyze'
 import { EXPECTED_LABELS, type EntityDbType } from './constants'
 import { buildPlan, filterDetect, type Plan } from './plan'
@@ -19,7 +19,7 @@ type DetailRow = { label: string; value: string; inInfobox: boolean; id?: string
 // What applyPlan needs to turn a plan entry (keyed by code, same id the pure logic uses)
 // back into a real world record: which collection/table it lives in, its numeric id, and
 // its current details array (so a new detail can be appended without a re-fetch).
-type Ref = { collection: EntityDbType; dbId: number; details: DetailRow[]; tagIds: number[] }
+type Ref = { collection: EntityDbType; dbId: number; details: DetailRow[]; unk: boolean }
 
 // Marks a piece of writing as being checked. Returns false when a check is already running,
 // so two saves in a row cannot run the same check twice. A check stuck for ten minutes is dead.
@@ -50,7 +50,7 @@ async function loadWorldIndex(): Promise<{ entities: EntityForCheck[]; refs: Map
         collection,
         dbId: doc.id as number,
         details,
-        tagIds: (doc.tagIds as number[] | null) ?? [],
+        unk: Boolean(doc.unk),
       })
     }
   }
@@ -167,9 +167,6 @@ async function applyPlan(writingId: number, writingName: string, sourceCanonStat
   ))
   await appDb.delete(schema.continuityConfirmations).where(eq(schema.continuityConfirmations.writingId, writingId))
 
-  const unkId = await getUnkTagId()
-  const unkTagIds = unkId ? [unkId] : []
-
   // 1. Records for things the writing names that were never logged. Only quoted wording goes in.
   for (const newEntity of plan.newEntities) {
     const labels = newEntity.details.map((d) => d.label)
@@ -180,12 +177,12 @@ async function applyPlan(writingId: number, writingName: string, sourceCanonStat
       status: 'in_development',
       gapPrompt,
       reviewNote: `Created automatically by the continuity check from "${writingName}". Verify the details.`,
-      tagIds: unkTagIds,
+      unk: true,
       details: detailsArr,
     })
     if (created.error || !created.code) continue
 
-    refs.set(created.code, { collection: newEntity.type, dbId: created.id, details: detailsArr, tagIds: unkTagIds })
+    refs.set(created.code, { collection: newEntity.type, dbId: created.id, details: detailsArr, unk: true })
 
     const flagCode = await assignNextCode('Q')
     await appDb.batch([
@@ -253,10 +250,9 @@ async function applyPlan(writingId: number, writingName: string, sourceCanonStat
     }
 
     await updateDetailsAction(ref.collection, ref.dbId, nextDetails)
-    if (unkId && !ref.tagIds.includes(unkId)) {
-      const tagIds = [...ref.tagIds, unkId]
-      await updateTagsAction(ref.collection, ref.dbId, tagIds)
-      ref.tagIds = tagIds
+    if (!ref.unk) {
+      await setUnkAction(ref.collection, ref.dbId, true)
+      ref.unk = true
     }
     ref.details = nextDetails
   }

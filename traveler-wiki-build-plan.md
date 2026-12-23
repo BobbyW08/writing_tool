@@ -3153,6 +3153,36 @@ convergence row, as one example found). Full removal list in `next.md`:
 
 See `next.md` for the exact per-item instructions and browser-verification requirements.
 
+### Session 2026-12-22 (continued): scope-trim pass implemented
+
+All 8 removal items above are done on branch `claude/project-thread-k5qqps`. Item 4 (tags -> UNK
+boolean) confirmed with Bobby as "boolean `unk`, drop tags table": every shared-column table
+(characters, locations, cultures, factions, races, languages, lore, events, eras, stories, beats,
+arcs, themes, compilations, writing, relationships) gets a plain `unk` boolean, replacing the
+`tagIds` jsonb array and the whole `tags` table -- `db/tags.ts` (`ensureBuiltinTags`, `getUnkQueue`,
+the `UNK`/`AI suggested` built-in rows) is deleted outright, since UNK was the only tag ever checked
+or shown and "AI suggested" was never checked on its own. Every call site across the data layer
+(`lib/world/queries.ts`, `actions.ts` -- `setUnkAction`/`bulkSetUnkAction` replace
+`updateTagsAction`/`bulkSetTagAction`), the AI/continuity layer (`lib/ai/actions.ts`,
+`review-writing-actions.ts`, `lib/ai/context.ts`, `lib/continuity/run-check.ts`,
+`lib/story-builder/interview-actions.ts`), the graph layer (`lib/graph/types.ts`, `queries.ts` --
+`FilteredGraphOptions.tags` became `unkOnly`), every page that showed an UNK badge, and the historical
+migration script `scripts/copy-from-payload.ts` (now looks up Payload's own UNK tag id once and
+writes a plain boolean instead of copying a general tags table) were rewritten onto it.
+
+Migration `db/migrations/0024_narrow_tags_to_unk_and_drop_boards_tables.sql` adds `unk`, backfills it
+from the old `tag_ids` array wherever it held the UNK tag's id, drops `tag_ids`, cleans the now-dead
+`links` rows for `boards`/`tables`, then drops `boards`, `tables` and `tags`. It was generated with
+`drizzle-kit generate --custom` (the ordinary interactive diff needs a TTY this session doesn't have,
+since add-unk + drop-tag_ids on the same table reads as an ambiguous rename to the CLI), so
+`db/migrations/meta/0024_snapshot.json` is a stale copy of 0023's, not a real snapshot of this change
+-- see `next.md` for the one-time `drizzle-kit generate` resync this needs once the migration is live.
+`npx drizzle-kit push`/`migrate` are blocked by auto-mode in this session, so the migration has not
+been applied to the live database; it runs at deploy time via the `vercel-build` script.
+
+`npm run build` passes with zero errors (caught and fixed one missed `boards`/`tables` reference in
+`scripts/rebuild-links.ts`). Not yet done: browser verification of the changed pages (see `next.md`).
+
 ### Session 2026-12-15: Stage 8 (Writing screen editor options), Stage 7 blocked on a scope question
 
 Bobby asked to finish Stages 7 and 8 and check the Writing screen editor options. Confirmed

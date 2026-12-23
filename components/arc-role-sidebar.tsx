@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
 import { AiProposalCard } from "@/components/ai-proposal-card";
-import { generateArcRoleProposalsAction, listProposalsForCodeAction } from "@/lib/ai/actions";
+import { listProposalsForCodeAction } from "@/lib/ai/actions";
 import type { ProposedValue } from "@/lib/ai/types";
 import type { PendingProposal } from "@/lib/ai/proposals";
 
@@ -13,9 +11,9 @@ import type { PendingProposal } from "@/lib/ai/proposals";
 // (AR4). A small scoped sidebar rather than reusing the generic AiSidebar (components/ai-sidebar.tsx):
 // that component is wired to a single record's own detail/field proposals and the interview
 // system, neither of which applies here -- this only ever shows this arc's own `arc_role`
-// proposals.
+// proposals. 2026-12-22: the standalone "Suggest roles" trigger was cut (folding into a future
+// consolidated continuity pass instead); this now only displays proposals made some other way.
 export function ArcRoleSidebar({ arcCode }: { arcCode: string }) {
-  const [pending, startTransition] = useTransition();
   const [proposals, setProposals] = useState<PendingProposal[] | null>(null);
 
   function refresh() {
@@ -28,41 +26,25 @@ export function ArcRoleSidebar({ arcCode }: { arcCode: string }) {
 
   useEffect(refresh, [arcCode]);
 
-  const suggest = () =>
-    startTransition(async () => {
-      const result = await generateArcRoleProposalsAction(arcCode);
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
-      }
-      refresh();
-      toast.success(result.created ? `${result.created} suggestion(s) added.` : "No changes suggested.");
-    });
+  if (!proposals || proposals.length === 0) return null;
 
   return (
     <div className="space-y-2 rounded-md border bg-card p-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">AI: role tags</p>
-        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={suggest}>
-          Suggest roles
-        </Button>
-      </div>
-      {proposals && proposals.length > 0 && (
-        <ul className="space-y-2">
-          {proposals.map((p) => (
-            <AiProposalCard
-              key={p.id}
-              id={p.id}
-              targetCollection={p.targetCollection}
-              targetCode={p.targetCode}
-              model={p.model}
-              proposedValue={p.proposedValue as ProposedValue}
-              contextCodes={p.contextCodes}
-              onResolved={refresh}
-            />
-          ))}
-        </ul>
-      )}
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">AI: role tags</p>
+      <ul className="space-y-2">
+        {proposals.map((p) => (
+          <AiProposalCard
+            key={p.id}
+            id={p.id}
+            targetCollection={p.targetCollection}
+            targetCode={p.targetCode}
+            model={p.model}
+            proposedValue={p.proposedValue as ProposedValue}
+            contextCodes={p.contextCodes}
+            onResolved={refresh}
+          />
+        ))}
+      </ul>
     </div>
   );
 }

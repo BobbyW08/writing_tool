@@ -31,8 +31,6 @@ const TABLES: Record<string, AnyTable> = {
   writing: schema.writing as unknown as AnyTable,
   relationships: schema.relationships as unknown as AnyTable,
   eras: schema.eras as unknown as AnyTable,
-  boards: schema.boards as unknown as AnyTable,
-  tables: schema.tables as unknown as AnyTable,
   beats: schema.beats as unknown as AnyTable,
   arcs: schema.arcs as unknown as AnyTable,
   themes: schema.themes as unknown as AnyTable,

@@ -1,13 +1,12 @@
 import Link from "next/link";
-import { getCollectionList, getTagsList, isUnk } from "@/lib/world/queries";
+import { getCollectionList } from "@/lib/world/queries";
 import { CollectionViewSwitch } from "@/components/collection-view-switch";
 import { listViewConfigFor } from "@/lib/world/listViews";
 import type { TableRow } from "@/components/collection-table-view";
 
 export default async function EventsPage() {
   const { docs } = await getCollectionList('events');
-  const allTags = await getTagsList();
-  type Ev = { id: number; code?: string | null; name: string; yearLabel?: string | null; startYear?: number | null; eventType?: string | null; status?: string | null; tagIds?: number[] | null; tags?: { id: number; name: string }[] };
+  type Ev = { id: number; code?: string | null; name: string; yearLabel?: string | null; startYear?: number | null; eventType?: string | null; status?: string | null; unk?: boolean };
   const typedDocs = docs as unknown as Ev[];
   const config = listViewConfigFor('events');
   const rows: TableRow[] = typedDocs.map((e) => ({
@@ -17,8 +16,7 @@ export default async function EventsPage() {
     status: e.status,
     startYear: e.startYear,
     eventType: e.eventType,
-    tagIds: e.tagIds ?? [],
-    tags: e.tags ?? [],
+    unk: e.unk ?? false,
   }));
 
   const placed = typedDocs.filter(e => e.startYear != null).sort((a, b) => (a.startYear ?? 0) - (b.startYear ?? 0));
@@ -33,7 +31,7 @@ export default async function EventsPage() {
               {e.yearLabel ?? (e.startYear != null ? `Year ${e.startYear}` : "")}
             </span>
             <span className="flex-1 text-sm font-medium">{e.name}</span>
-            {isUnk(e.tagIds ?? null) && (
+            {e.unk && (
               <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:bg-amber-900/40 dark:text-amber-400">
                 UNK
               </span>
@@ -68,7 +66,7 @@ export default async function EventsPage() {
         </Link>
       </div>
 
-      <CollectionViewSwitch collection="events" listView={listView} rows={rows} config={config} allTags={allTags} />
+      <CollectionViewSwitch collection="events" listView={listView} rows={rows} config={config} />
     </div>
   );
 }

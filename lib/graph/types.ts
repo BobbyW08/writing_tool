@@ -4,7 +4,6 @@
 // See traveler-wiki-build-plan.md "Link index" > "Node and edge shape".
 
 import { nodeKindFor } from '@/lib/nodeKinds'
-import { UNK_TAG_NAME, AI_SUGGESTED_TAG_NAME } from '@/db/tags'
 import { RELATIONSHIP_TYPES, type RelationshipHierarchy } from '@/lib/relationshipTypes'
 import { PARENT_LABEL, MENTION_LABEL, fieldLabel } from '@/lib/graph/labels'
 
@@ -14,9 +13,7 @@ export type Node = {
   name: string
   summary: string | null
   status: string
-  tags: string[]
   unk: boolean
-  aiSuggested: boolean
   startYear?: number | null
   endYear?: number | null
   yearLabel?: string | null
@@ -53,13 +50,13 @@ export type Graph = {
 
 // Shape of a doc as handed back by lib/world/queries.ts's enrichWorldRow() (world entries,
 // events, stories) — the only fields toNode() reads. Looser than the real return type so writing
-// docs (no tags/parent/image enrichment) can be passed through too, with sane defaults.
+// docs (no parent/image enrichment) can be passed through too, with sane defaults.
 export type GraphDoc = {
   code: string
   name: string
   summary?: string | null
   status?: string | null
-  tags?: { id: number; code: string; name: string }[]
+  unk?: boolean
   startYear?: number | null
   endYear?: number | null
   yearLabel?: string | null
@@ -69,7 +66,6 @@ export type GraphDoc = {
 
 export function toNode(collection: string, doc: GraphDoc): Node {
   const kind = nodeKindFor(collection)
-  const tagNames = (doc.tags ?? []).map(t => t.name)
   const imageUrl = doc.image?.sizes?.thumbnail?.url ?? doc.image?.url ?? null
   return {
     code: doc.code,
@@ -77,9 +73,7 @@ export function toNode(collection: string, doc: GraphDoc): Node {
     name: doc.name,
     summary: doc.summary ?? null,
     status: doc.status ?? 'locked',
-    tags: tagNames,
-    unk: tagNames.includes(UNK_TAG_NAME),
-    aiSuggested: tagNames.includes(AI_SUGGESTED_TAG_NAME),
+    unk: doc.unk ?? false,
     startYear: doc.startYear ?? undefined,
     endYear: doc.endYear ?? undefined,
     yearLabel: doc.yearLabel ?? undefined,

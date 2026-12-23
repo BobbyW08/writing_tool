@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { movedTo } from "@/lib/codes-history";
-import { getEventByCode, getEventBySlug, getRelationshipsByCode, buildCodeMap, isUnk, getLocationRef } from "@/lib/world/queries";
+import { getEventByCode, getEventBySlug, getRelationshipsByCode, buildCodeMap, getLocationRef } from "@/lib/world/queries";
 import { getAllArcs, getAllThemesWithInverse, getEventArcs, getEventThemes } from "@/lib/arcs/queries";
 import { setEventArcAction, removeEventArcAction, setEventThemeAction, removeEventThemeAction } from "@/lib/arcs/actions";
 import { CodeText } from "@/components/code-text";
@@ -26,7 +26,7 @@ type EventDoc = {
   yearLabel?: string | null;
   locationId?: number | null;
   details?: { label: string; value?: string | null }[] | null;
-  tagIds?: number[] | null;
+  unk?: boolean;
   reviewNote?: string | null;
   gapPrompt?: string | null;
   parentId?: number | null;
@@ -119,7 +119,7 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
   const codeMap = await buildCodeMap(allTexts);
   const locationRef = await getLocationRef(doc.locationId);
 
-  const unkTagged = isUnk(doc.tagIds ?? null);
+  const unkTagged = doc.unk ?? false;
   const parent = doc.parent ?? null;
 
   function yearText() {

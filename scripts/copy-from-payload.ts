@@ -4,7 +4,7 @@
  * Reads PAYLOAD_DATABASE_URL (read only). With flag -apply, copies into APP_DATABASE_URL.
  * Dry run by default: counts rows per table and exits without writing anything.
  *
- * Preserves: codes, slugs, tags, UNK flag, reviewNote, parent links,
+ * Preserves: codes, slugs, UNK flag, reviewNote, parent links,
  * relationships, events, stories, writing. Converts Lexical JSON body to Markdown.
  *
  * Idempotent on code (ON CONFLICT (code) DO UPDATE).
@@ -197,36 +197,17 @@ async function dryRun(): Promise<Record<string, number>> {
   return counts
 }
 
-// ─── Apply: copy tags ─────────────────────────────────────────────────────────
+// ─── Apply: find the UNK tag in Payload ────────────────────────────────────────
+// 2026-12-22: the app no longer has a general tags table (hard rule 13 narrowed to a single
+// `unk` boolean column, the only tag ever checked or shown), so nothing is copied into one here.
+// This just finds Payload's own UNK tag row so buildUnkMap can tell which records had it.
 
-async function copyTags(): Promise<Map<number, number>> {
-  console.log('\nCopying tags...')
-  const rows = await p`SELECT id, code, name, description FROM tags ORDER BY id`
-  const idMap = new Map<number, number>()
-
-  for (const r of rows as Row[]) {
-    const code = str(r.code)
-    const name = str(r.name)
-    if (!code || !name) continue
-
-    const [inserted] = await appDb.insert(schema.tags)
-      .values({
-        code,
-        name,
-        description: str(r.description),
-        builtIn: name === 'UNK' || name === 'AI suggested',
-      })
-      .onConflictDoUpdate({
-        target: schema.tags.code,
-        set: { name, description: str(r.description) },
-      })
-      .returning({ id: schema.tags.id })
-
-    idMap.set(num(r.id)!, inserted.id)
-  }
-
-  console.log(`  Copied ${idMap.size} tags`)
-  return idMap
+async function findUnkTagPayloadId(): Promise<number | null> {
+  console.log('\nLooking up the UNK tag in Payload...')
+  const rows = await p`SELECT id FROM tags WHERE name = 'UNK' LIMIT 1`
+  const id = num((rows[0] as Row)?.id)
+  console.log(id !== null ? `  Found UNK tag, Payload id ${id}` : '  No UNK tag found in Payload')
+  return id
 }
 
 // ─── Apply: read shared world entity data from Payload ────────────────────────
@@ -259,23 +240,21 @@ function buildDetailMap(rows: PayloadDetailRow[]): Map<number, { label: string; 
   return m
 }
 
-function buildTagMap(rows: PayloadRelRow[], tagIdMap: Map<number, number>): Map<number, number[]> {
-  const m = new Map<number, number[]>()
+function buildUnkMap(rows: PayloadRelRow[], unkTagPayloadId: number | null): Map<number, boolean> {
+  const m = new Map<number, boolean>()
+  if (unkTagPayloadId === null) return m
   for (const r of rows) {
     const pid = num(r.parent_id)
     const tid = num(r.tags_id)
     if (pid === null || tid === null) continue
-    const newTid = tagIdMap.get(tid)
-    if (newTid === undefined) continue
-    if (!m.has(pid)) m.set(pid, [])
-    m.get(pid)!.push(newTid)
+    if (tid === unkTagPayloadId) m.set(pid, true)
   }
   return m
 }
 
 // ─── Apply: copy world entities (characters, locations, etc.) ─────────────────
 
-async function copyCharacters(tagIdMap: Map<number, number>): Promise<Map<number, number>> {
+async function copyCharacters(unkTagPayloadId: number | null): Promise<Map<number, number>> {
   console.log('\nCopying characters...')
   const rows = await p`
     SELECT id, code, slug, name, summary, status, gap_prompt, review_note,
@@ -289,7 +268,7 @@ async function copyCharacters(tagIdMap: Map<number, number>): Promise<Map<number
 
   const aliasMap = buildAliasMap(aliases as PayloadAliasRow[])
   const detailMap = buildDetailMap(details as PayloadDetailRow[])
-  const tagMap = buildTagMap(tagRels as PayloadRelRow[], tagIdMap)
+  const unkMap = buildUnkMap(tagRels as PayloadRelRow[], unkTagPayloadId)
   const idMap = new Map<number, number>()
 
   for (const r of rows as Row[]) {
@@ -314,7 +293,7 @@ async function copyCharacters(tagIdMap: Map<number, number>): Promise<Map<number
         body: body || null,
         aliases: aliasMap.get(pid) ?? [],
         details: detailMap.get(pid) ?? [],
-        tagIds: tagMap.get(pid) ?? [],
+        unk: unkMap.get(pid) ?? false,
         role: str(r.role),
         birthYear: num(r.birth_year),
         deathYear: num(r.death_year),
@@ -331,7 +310,7 @@ async function copyCharacters(tagIdMap: Map<number, number>): Promise<Map<number
           name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
+          details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
           role: str(r.role), birthYear: num(r.birth_year), deathYear: num(r.death_year),
         },
       })
@@ -344,7 +323,7 @@ async function copyCharacters(tagIdMap: Map<number, number>): Promise<Map<number
   return idMap
 }
 
-async function copyLocations(tagIdMap: Map<number, number>): Promise<Map<number, number>> {
+async function copyLocations(unkTagPayloadId: number | null): Promise<Map<number, number>> {
   console.log('\nCopying locations...')
   const rows = await p`
     SELECT id, code, slug, name, summary, status, gap_prompt, review_note,
@@ -357,7 +336,7 @@ async function copyLocations(tagIdMap: Map<number, number>): Promise<Map<number,
 
   const aliasMap = buildAliasMap(aliases as PayloadAliasRow[])
   const detailMap = buildDetailMap(details as PayloadDetailRow[])
-  const tagMap = buildTagMap(tagRels as PayloadRelRow[], tagIdMap)
+  const unkMap = buildUnkMap(tagRels as PayloadRelRow[], unkTagPayloadId)
   const idMap = new Map<number, number>()
 
   for (const r of rows as Row[]) {
@@ -372,7 +351,7 @@ async function copyLocations(tagIdMap: Map<number, number>): Promise<Map<number,
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
         body: body || null, aliases: aliasMap.get(pid) ?? [],
-        details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
+        details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
         kind: str(r.kind), parentId: null, cultureId: null, imageId: null,
       })
       .onConflictDoUpdate({
@@ -381,7 +360,7 @@ async function copyLocations(tagIdMap: Map<number, number>): Promise<Map<number,
           name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
+          details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
           kind: str(r.kind),
         },
       })
@@ -398,12 +377,12 @@ async function copyLocations(tagIdMap: Map<number, number>): Promise<Map<number,
 // payload DB is read-only, imports are one-time, never ongoing sync), so there is nothing left for
 // it to do; kept as a no-op (not deleted) so the rest of this file's id-mapping plumbing, which
 // still expects a Map<number, number> back, does not need its own special case for "no items".
-async function copyItems(_tagIdMap: Map<number, number>): Promise<Map<number, number>> {
+async function copyItems(_unkTagPayloadId: number | null): Promise<Map<number, number>> {
   console.log('\nSkipping items -- table retired in Phase 13 Stage 5, see the comment above copyItems()')
   return new Map<number, number>()
 }
 
-async function copyCultures(tagIdMap: Map<number, number>): Promise<Map<number, number>> {
+async function copyCultures(unkTagPayloadId: number | null): Promise<Map<number, number>> {
   console.log('\nCopying cultures...')
   const rows = await p`
     SELECT id, code, slug, name, summary, status, gap_prompt, review_note,
@@ -418,7 +397,7 @@ async function copyCultures(tagIdMap: Map<number, number>): Promise<Map<number, 
   const detailMap = buildDetailMap(details as PayloadDetailRow[])
   // Tags: path='tags'
   const tagOnlyRels = (tagRels as Row[]).filter(r => r.tags_id !== null && r.tags_id !== undefined)
-  const tagMap = buildTagMap(tagOnlyRels as unknown as PayloadRelRow[], tagIdMap)
+  const unkMap = buildUnkMap(tagOnlyRels as unknown as PayloadRelRow[], unkTagPayloadId)
   // Homelands: path='homelands', locations_id
   const homelandRelsMap = new Map<number, number[]>()
   for (const r of tagRels as Row[]) {
@@ -452,7 +431,7 @@ async function copyCultures(tagIdMap: Map<number, number>): Promise<Map<number, 
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
         body: body || null, aliases: aliasMap.get(pid) ?? [],
-        details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
+        details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
         foundedYear: num(r.founded_year), endedYear: num(r.ended_year),
         parentId: null, imageId: null,
         homelandIds: homelandRelsMap.get(pid) ?? [],
@@ -464,7 +443,7 @@ async function copyCultures(tagIdMap: Map<number, number>): Promise<Map<number, 
           name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
+          details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
           foundedYear: num(r.founded_year), endedYear: num(r.ended_year),
           homelandIds: homelandRelsMap.get(pid) ?? [],
           cultureLanguageIds: langRelsMap.get(pid) ?? [],
@@ -477,7 +456,7 @@ async function copyCultures(tagIdMap: Map<number, number>): Promise<Map<number, 
   return idMap
 }
 
-async function copyFactions(tagIdMap: Map<number, number>): Promise<Map<number, number>> {
+async function copyFactions(unkTagPayloadId: number | null): Promise<Map<number, number>> {
   console.log('\nCopying factions...')
   const rows = await p`
     SELECT id, code, slug, name, summary, status, gap_prompt, review_note,
@@ -490,7 +469,7 @@ async function copyFactions(tagIdMap: Map<number, number>): Promise<Map<number, 
 
   const aliasMap = buildAliasMap(aliases as PayloadAliasRow[])
   const detailMap = buildDetailMap(details as PayloadDetailRow[])
-  const tagMap = buildTagMap(tagRels as PayloadRelRow[], tagIdMap)
+  const unkMap = buildUnkMap(tagRels as PayloadRelRow[], unkTagPayloadId)
   const idMap = new Map<number, number>()
 
   for (const r of rows as Row[]) {
@@ -505,7 +484,7 @@ async function copyFactions(tagIdMap: Map<number, number>): Promise<Map<number, 
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
         body: body || null, aliases: aliasMap.get(pid) ?? [],
-        details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
+        details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
         kind: str(r.kind), foundedYear: num(r.founded_year), endedYear: num(r.ended_year),
         parentId: null, cultureId: null, imageId: null,
       })
@@ -515,7 +494,7 @@ async function copyFactions(tagIdMap: Map<number, number>): Promise<Map<number, 
           name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
+          details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
           kind: str(r.kind), foundedYear: num(r.founded_year), endedYear: num(r.ended_year),
         },
       })
@@ -526,7 +505,7 @@ async function copyFactions(tagIdMap: Map<number, number>): Promise<Map<number, 
   return idMap
 }
 
-async function copyRaces(tagIdMap: Map<number, number>): Promise<Map<number, number>> {
+async function copyRaces(unkTagPayloadId: number | null): Promise<Map<number, number>> {
   console.log('\nCopying races...')
   const rows = await p`
     SELECT id, code, slug, name, summary, status, gap_prompt, review_note,
@@ -539,7 +518,7 @@ async function copyRaces(tagIdMap: Map<number, number>): Promise<Map<number, num
 
   const aliasMap = buildAliasMap(aliases as PayloadAliasRow[])
   const detailMap = buildDetailMap(details as PayloadDetailRow[])
-  const tagMap = buildTagMap(tagRels as PayloadRelRow[], tagIdMap)
+  const unkMap = buildUnkMap(tagRels as PayloadRelRow[], unkTagPayloadId)
   const idMap = new Map<number, number>()
 
   for (const r of rows as Row[]) {
@@ -554,7 +533,7 @@ async function copyRaces(tagIdMap: Map<number, number>): Promise<Map<number, num
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
         body: body || null, aliases: aliasMap.get(pid) ?? [],
-        details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
+        details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
         parentId: null, imageId: null,
       })
       .onConflictDoUpdate({
@@ -563,7 +542,7 @@ async function copyRaces(tagIdMap: Map<number, number>): Promise<Map<number, num
           name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
+          details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
         },
       })
       .returning({ id: schema.races.id })
@@ -573,7 +552,7 @@ async function copyRaces(tagIdMap: Map<number, number>): Promise<Map<number, num
   return idMap
 }
 
-async function copyLanguages(tagIdMap: Map<number, number>): Promise<Map<number, number>> {
+async function copyLanguages(unkTagPayloadId: number | null): Promise<Map<number, number>> {
   console.log('\nCopying languages...')
   const rows = await p`
     SELECT id, code, slug, name, summary, status, gap_prompt, review_note,
@@ -586,7 +565,7 @@ async function copyLanguages(tagIdMap: Map<number, number>): Promise<Map<number,
 
   const aliasMap = buildAliasMap(aliases as PayloadAliasRow[])
   const detailMap = buildDetailMap(details as PayloadDetailRow[])
-  const tagMap = buildTagMap(tagRels as PayloadRelRow[], tagIdMap)
+  const unkMap = buildUnkMap(tagRels as PayloadRelRow[], unkTagPayloadId)
   const idMap = new Map<number, number>()
 
   for (const r of rows as Row[]) {
@@ -601,7 +580,7 @@ async function copyLanguages(tagIdMap: Map<number, number>): Promise<Map<number,
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
         body: body || null, aliases: aliasMap.get(pid) ?? [],
-        details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
+        details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
         parentId: null, imageId: null,
       })
       .onConflictDoUpdate({
@@ -610,7 +589,7 @@ async function copyLanguages(tagIdMap: Map<number, number>): Promise<Map<number,
           name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
+          details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
         },
       })
       .returning({ id: schema.languages.id })
@@ -620,7 +599,7 @@ async function copyLanguages(tagIdMap: Map<number, number>): Promise<Map<number,
   return idMap
 }
 
-async function copyLore(tagIdMap: Map<number, number>): Promise<Map<number, number>> {
+async function copyLore(unkTagPayloadId: number | null): Promise<Map<number, number>> {
   console.log('\nCopying lore...')
   const rows = await p`
     SELECT id, code, slug, name, summary, status, gap_prompt, review_note,
@@ -633,7 +612,7 @@ async function copyLore(tagIdMap: Map<number, number>): Promise<Map<number, numb
 
   const aliasMap = buildAliasMap(aliases as PayloadAliasRow[])
   const detailMap = buildDetailMap(details as PayloadDetailRow[])
-  const tagMap = buildTagMap(tagRels as PayloadRelRow[], tagIdMap)
+  const unkMap = buildUnkMap(tagRels as PayloadRelRow[], unkTagPayloadId)
   const idMap = new Map<number, number>()
 
   for (const r of rows as Row[]) {
@@ -648,7 +627,7 @@ async function copyLore(tagIdMap: Map<number, number>): Promise<Map<number, numb
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
         body: body || null, aliases: aliasMap.get(pid) ?? [],
-        details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
+        details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
         category: str(r.category), parentId: null, imageId: null,
       })
       .onConflictDoUpdate({
@@ -657,7 +636,7 @@ async function copyLore(tagIdMap: Map<number, number>): Promise<Map<number, numb
           name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
+          details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
           category: str(r.category),
         },
       })
@@ -787,7 +766,7 @@ async function fixWorldFKs(idMaps: WorldIdMaps): Promise<void> {
 
 // ─── Apply: copy events ────────────────────────────────────────────────────────
 
-async function copyEvents(tagIdMap: Map<number, number>, idMaps: WorldIdMaps): Promise<Map<number, number>> {
+async function copyEvents(unkTagPayloadId: number | null, idMaps: WorldIdMaps): Promise<Map<number, number>> {
   console.log('\nCopying events...')
   const rows = await p`
     SELECT id, code, slug, name, summary, status, gap_prompt, review_note,
@@ -807,7 +786,7 @@ async function copyEvents(tagIdMap: Map<number, number>, idMaps: WorldIdMaps): P
 
   const aliasMap = buildAliasMap(aliases as PayloadAliasRow[])
   const detailMap = buildDetailMap(details as PayloadDetailRow[])
-  const tagMap = buildTagMap(tagRels as PayloadRelRow[], tagIdMap)
+  const unkMap = buildUnkMap(tagRels as PayloadRelRow[], unkTagPayloadId)
   const idMap = new Map<number, number>()
 
   for (const r of rows as Row[]) {
@@ -825,7 +804,7 @@ async function copyEvents(tagIdMap: Map<number, number>, idMaps: WorldIdMaps): P
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
         body: body || null,
-        details: detailMap.get(pid) ?? [], tagIds: tagMap.get(pid) ?? [],
+        details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
         startYear: num(r.start_year), endYear: num(r.end_year),
         yearLabel: str(r.year_label), sortOrder: num(r.sort_order) ?? 0,
         locationId: locNew ?? null, parentId: null, imageId: null,
@@ -838,7 +817,7 @@ async function copyEvents(tagIdMap: Map<number, number>, idMaps: WorldIdMaps): P
           name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, details: detailMap.get(pid) ?? [],
-          tagIds: tagMap.get(pid) ?? [],
+          unk: unkMap.get(pid) ?? false,
           startYear: num(r.start_year), endYear: num(r.end_year),
           yearLabel: str(r.year_label), sortOrder: num(r.sort_order) ?? 0,
           locationId: locNew ?? null,
@@ -879,7 +858,7 @@ async function copyEvents(tagIdMap: Map<number, number>, idMaps: WorldIdMaps): P
 
 // ─── Apply: copy stories ──────────────────────────────────────────────────────
 
-async function copyStories(tagIdMap: Map<number, number>, idMaps: WorldIdMaps, eventIdMap: Map<number, number>): Promise<Map<number, number>> {
+async function copyStories(unkTagPayloadId: number | null, idMaps: WorldIdMaps, eventIdMap: Map<number, number>): Promise<Map<number, number>> {
   console.log('\nCopying stories...')
   const rows = await p`
     SELECT id, code, slug, name, summary, status, gap_prompt, review_note,
@@ -894,7 +873,7 @@ async function copyStories(tagIdMap: Map<number, number>, idMaps: WorldIdMaps, e
     FROM stories_rels WHERE path = 'involves' ORDER BY parent_id, "order"`
   const dramatizesRels = await p`SELECT parent_id, events_id FROM stories_rels WHERE path = 'dramatizes' ORDER BY parent_id, "order"`
 
-  const tagMap = buildTagMap(tagRels as PayloadRelRow[], tagIdMap)
+  const unkMap = buildUnkMap(tagRels as PayloadRelRow[], unkTagPayloadId)
   const idMap = new Map<number, number>()
 
   for (const r of rows as Row[]) {
@@ -907,7 +886,7 @@ async function copyStories(tagIdMap: Map<number, number>, idMaps: WorldIdMaps, e
         status: str(r.status) ?? 'in_development',
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
-        tagIds: tagMap.get(pid) ?? [],
+        unk: unkMap.get(pid) ?? false,
         stage: str(r.stage) ?? 'idea', format: str(r.format), era: str(r.era),
         startYear: num(r.start_year), endYear: num(r.end_year),
         yearLabel: str(r.year_label), floating: bool(r.floating),
@@ -918,7 +897,7 @@ async function copyStories(tagIdMap: Map<number, number>, idMaps: WorldIdMaps, e
         set: {
           name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
-          tagIds: tagMap.get(pid) ?? [],
+          unk: unkMap.get(pid) ?? false,
           stage: str(r.stage) ?? 'idea', format: str(r.format), era: str(r.era),
           startYear: num(r.start_year), endYear: num(r.end_year),
           yearLabel: str(r.year_label), floating: bool(r.floating),
@@ -972,7 +951,7 @@ async function copyStories(tagIdMap: Map<number, number>, idMaps: WorldIdMaps, e
 
 // ─── Apply: copy writing ──────────────────────────────────────────────────────
 
-async function copyWriting(tagIdMap: Map<number, number>, storyIdMap: Map<number, number>, idMaps: WorldIdMaps): Promise<Map<number, number>> {
+async function copyWriting(unkTagPayloadId: number | null, storyIdMap: Map<number, number>, idMaps: WorldIdMaps): Promise<Map<number, number>> {
   console.log('\nCopying writing...')
   const rows = await p`
     SELECT id, code, slug, name, review_note, source_doc_id, legacy_id,
@@ -986,7 +965,7 @@ async function copyWriting(tagIdMap: Map<number, number>, storyIdMap: Map<number
            cultures_id, factions_id, races_id, languages_id, lore_id
     FROM writing_rels WHERE path = 'mentions' ORDER BY parent_id, "order"`
 
-  const tagMap = buildTagMap(tagRels as PayloadRelRow[], tagIdMap)
+  const unkMap = buildUnkMap(tagRels as PayloadRelRow[], unkTagPayloadId)
   const idMap = new Map<number, number>()
 
   for (const r of rows as Row[]) {
@@ -1000,7 +979,7 @@ async function copyWriting(tagIdMap: Map<number, number>, storyIdMap: Map<number
       .values({
         code, slug, name,
         reviewNote: str(r.review_note), sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
-        tagIds: tagMap.get(pid) ?? [],
+        unk: unkMap.get(pid) ?? false,
         canonState: str(r.canon_state) ?? 'draft',
         kind: str(r.kind) ?? 'snippet',
         storyId: newStoryId ?? null,
@@ -1013,7 +992,7 @@ async function copyWriting(tagIdMap: Map<number, number>, storyIdMap: Map<number
       .onConflictDoUpdate({
         target: schema.writing.code,
         set: {
-          name, reviewNote: str(r.review_note), tagIds: tagMap.get(pid) ?? [],
+          name, reviewNote: str(r.review_note), unk: unkMap.get(pid) ?? false,
           canonState: str(r.canon_state) ?? 'draft', kind: str(r.kind) ?? 'snippet',
           storyId: newStoryId ?? null, order: num(r.order) ?? 0,
           startYear: num(r.start_year), text: textMd || null, plainText: str(r.plain_text),
@@ -1074,14 +1053,14 @@ async function buildAllCodeMaps(): Promise<Map<string, { collection: string; id:
 
 // ─── Apply: copy relationships ────────────────────────────────────────────────
 
-async function copyRelationships(tagIdMap: Map<number, number>, codeToEntry: Map<string, { collection: string; id: number }>): Promise<void> {
+async function copyRelationships(unkTagPayloadId: number | null, codeToEntry: Map<string, { collection: string; id: number }>): Promise<void> {
   console.log('\nCopying relationships...')
   const rows = await p`
     SELECT id, code, title, from_code, to_code, type, start_year, end_year,
            notes, review_note, updated_at, created_at
     FROM relationships ORDER BY id`
   const tagRels = await p`SELECT parent_id, tags_id FROM relationships_rels WHERE path = 'tags' ORDER BY parent_id`
-  const tagMap = buildTagMap(tagRels as PayloadRelRow[], tagIdMap)
+  const unkMap = buildUnkMap(tagRels as PayloadRelRow[], unkTagPayloadId)
 
   let copied = 0
   let skipped = 0
@@ -1108,7 +1087,7 @@ async function copyRelationships(tagIdMap: Map<number, number>, codeToEntry: Map
         notes: notes || null,
         startYear: num(r.start_year), endYear: num(r.end_year),
         title: str(r.title),
-        tagIds: tagMap.get(pid) ?? [],
+        unk: unkMap.get(pid) ?? false,
         reviewNote: str(r.review_note),
       })
       .onConflictDoUpdate({
@@ -1119,7 +1098,7 @@ async function copyRelationships(tagIdMap: Map<number, number>, codeToEntry: Map
           type: str(r.type) ?? 'related_to',
           notes: notes || null,
           startYear: num(r.start_year), endYear: num(r.end_year),
-          title: str(r.title), tagIds: tagMap.get(pid) ?? [],
+          title: str(r.title), unk: unkMap.get(pid) ?? false,
           reviewNote: str(r.review_note),
         },
       })
@@ -1168,17 +1147,17 @@ async function applyRun(): Promise<void> {
   console.log('=== copy-from-payload.ts APPLY ===')
   console.log('Reading from PAYLOAD_DATABASE_URL, writing to APP_DATABASE_URL\n')
 
-  const tagIdMap = await copyTags()
+  const unkTagPayloadId = await findUnkTagPayloadId()
 
   // Copy all world entity types (pass 1: core fields only, FKs set in pass 2)
-  const charIdMap = await copyCharacters(tagIdMap)
-  const locIdMap = await copyLocations(tagIdMap)
-  const itemIdMap = await copyItems(tagIdMap)
-  const cultIdMap = await copyCultures(tagIdMap)
-  const facIdMap = await copyFactions(tagIdMap)
-  const raceIdMap = await copyRaces(tagIdMap)
-  const langIdMap = await copyLanguages(tagIdMap)
-  const loreIdMap = await copyLore(tagIdMap)
+  const charIdMap = await copyCharacters(unkTagPayloadId)
+  const locIdMap = await copyLocations(unkTagPayloadId)
+  const itemIdMap = await copyItems(unkTagPayloadId)
+  const cultIdMap = await copyCultures(unkTagPayloadId)
+  const facIdMap = await copyFactions(unkTagPayloadId)
+  const raceIdMap = await copyRaces(unkTagPayloadId)
+  const langIdMap = await copyLanguages(unkTagPayloadId)
+  const loreIdMap = await copyLore(unkTagPayloadId)
 
   const idMaps: WorldIdMaps = {
     characters: charIdMap, locations: locIdMap, items: itemIdMap,
@@ -1190,13 +1169,13 @@ async function applyRun(): Promise<void> {
   await fixWorldFKs(idMaps)
 
   // Events, stories, writing, relationships
-  const eventIdMap = await copyEvents(tagIdMap, idMaps)
-  const storyIdMap = await copyStories(tagIdMap, idMaps, eventIdMap)
-  await copyWriting(tagIdMap, storyIdMap, idMaps)
+  const eventIdMap = await copyEvents(unkTagPayloadId, idMaps)
+  const storyIdMap = await copyStories(unkTagPayloadId, idMaps, eventIdMap)
+  await copyWriting(unkTagPayloadId, storyIdMap, idMaps)
 
   // Build code -> new entry map so relationships can resolve from_code / to_code
   const codeToEntry = await buildAllCodeMaps()
-  await copyRelationships(tagIdMap, codeToEntry)
+  await copyRelationships(unkTagPayloadId, codeToEntry)
 
   // Reset counters based on highest code in Payload DB
   await resetCounters()

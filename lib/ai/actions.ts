@@ -4,11 +4,9 @@ import { revalidatePath } from 'next/cache'
 import { eq, and } from 'drizzle-orm'
 import { appDb } from '@/db/index'
 import * as schema from '@/db/schema'
-import { ensureBuiltinTags } from '@/db/tags'
-import { updateDetailsAction, updateFieldAction, updateTagsAction, createRelationshipAction } from '@/lib/world/actions'
+import { updateDetailsAction, updateFieldAction, setUnkAction, createRelationshipAction } from '@/lib/world/actions'
 import { generateDetailProposals, listPendingProposalsForCode, type PendingProposal } from './proposals'
 import { generateInterviewProposals, generateInterviewFollowups, answerInterviewFollowup } from './interview'
-import { generateArcRoleProposals } from './arc-roles'
 import { getEntitySheet, ARCHETYPE_FIELD_NAME, type SheetSection } from '@/lib/sheets/templates'
 import { getEntryByCode } from '@/lib/world/queries'
 import { PREFIX_TO_SLUG } from '@/lib/codes'
@@ -38,13 +36,6 @@ async function getDetails(collection: string, id: number): Promise<DetailRow[]> 
   if (!table) return []
   const [row] = await appDb.select({ details: table.details }).from(table as never).where(eq(table.id, id)).limit(1)
   return ((row as { details: DetailRow[] | null } | undefined)?.details) ?? []
-}
-
-async function getTagIds(collection: string, id: number): Promise<number[]> {
-  const table = TABLE_MAP[collection]
-  if (!table) return []
-  const [row] = await appDb.select({ tagIds: table.tagIds }).from(table as never).where(eq(table.id, id)).limit(1)
-  return ((row as { tagIds: number[] | null } | undefined)?.tagIds) ?? []
 }
 
 // ─── generateProposalsAction ───────────────────────────────────────────────────
@@ -249,20 +240,6 @@ export async function generatePromptOptionsAction(
   }
 }
 
-// ─── generateArcRoleProposalsAction ──────────────────────────────────────────────
-// Phase 13 Stage 7: suggests a role (setup/pressure/choice/cost/echo/turn) for each event already
-// attached to an arc, queued the same way as every other AI proposal.
-export async function generateArcRoleProposalsAction(arcCode: string): Promise<{ ok: boolean; created?: number; error?: string }> {
-  try {
-    const result = await generateArcRoleProposals(arcCode)
-    if (result.error) return { ok: false, error: result.error }
-    revalidatePath('/arcs')
-    return { ok: true, created: result.created }
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) }
-  }
-}
-
 // ─── rejectProposalAction ───────────────────────────────────────────────────────
 export async function rejectProposalAction(id: number): Promise<{ ok: boolean; error?: string }> {
   const rows = await appDb.update(schema.aiProposals)
@@ -294,12 +271,11 @@ export async function acceptProposalAction(id: number): Promise<{ ok: boolean; e
       // directly rather than falling into the generic collection/targetId tagging below.
       const created = await createRelationshipAction(value.fromCode, value.toCode, value.type, undefined, undefined, undefined, value.offsetYears)
       if (!created.ok || !created.id) throw new Error(created.error ?? 'Could not save that relationship.')
-      const { unkId, aiId } = await ensureBuiltinTags()
-      await updateTagsAction('relationships', created.id, [unkId, aiId], `Added by the AI relative-timing check. Quote: "${value.quote}". Double check before removing UNK.`)
+      await setUnkAction('relationships', created.id, true, `Added by the AI relative-timing check. Quote: "${value.quote}". Double check before removing UNK.`)
     } else if (value.kind === 'arc_role') {
       // Writes straight to the event_arcs join row, same as the hand-built role picker
-      // (setEventArcAction in lib/arcs/actions.ts) -- there's no coded/tagged record to apply
-      // the generic UNK tagging below to, since event_arcs carries no tagIds of its own.
+      // (setEventArcAction in lib/arcs/actions.ts) -- there's no coded record to apply the
+      // generic UNK flagging below to, since event_arcs carries no unk column of its own.
       const arcId = proposal.targetId
       if (!arcId) throw new Error('This proposal has no target arc.')
       const eventId = await resolveIdForCode(value.eventCode, 'events')
@@ -327,10 +303,7 @@ export async function acceptProposalAction(id: number): Promise<{ ok: boolean; e
         throw new Error('Beat proposals need the beats collection, which step S5 adds.')
       }
 
-      const { unkId, aiId } = await ensureBuiltinTags()
-      const existingTags = await getTagIds(collection, targetId)
-      const nextTags = Array.from(new Set([...existingTags, unkId, aiId]))
-      await updateTagsAction(collection, targetId, nextTags, 'Added by AI suggestion. Double check before removing UNK.')
+      await setUnkAction(collection, targetId, true, 'Added by AI suggestion. Double check before removing UNK.')
     }
   } catch (err) {
     await appDb.update(schema.aiProposals)

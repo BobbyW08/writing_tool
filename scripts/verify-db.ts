@@ -11,15 +11,16 @@
  *  3. A parent cycle is refused by the application layer.
  *  4. Deleting a record that others reference is refused and lists the conflicts.
  *  5. Counters after cleanup equal counters before.
- *  6. getUnkQueue() finds a test record tagged UNK.
+ *  6. getUnkRecords() finds a test record with unk = true.
  *
  * All test rows are deleted. Counters increment-only (by design, same as Payload) so
  * the counter "after" value equals counter "before" + the number of test creates.
  */
 
+// lib/world/queries.ts has `import 'server-only'`, which breaks a plain tsx script, so the
+// UNK check below queries schema.characters directly rather than importing getUnkRecords.
 import { appDb } from '../db/index'
 import { assignNextCode } from '../db/codes'
-import { ensureBuiltinTags, getUnkQueue } from '../db/tags'
 import * as schema from '../db/schema'
 import { eq } from 'drizzle-orm'
 import { neon } from '@neondatabase/serverless'
@@ -27,11 +28,6 @@ import { slugify } from '../lib/codes'
 
 async function run() {
   console.log('=== verify-db.ts ===\n')
-
-  // ─── Setup: ensure built-in tags ──────────────────────────────────────────
-  console.log('Ensuring built-in tags...')
-  const { unkId } = await ensureBuiltinTags()
-  console.log(`  UNK tag id: ${unkId}`)
 
   // ─── Snapshot counters before ─────────────────────────────────────────────
   const counterBefore = await appDb
@@ -153,20 +149,21 @@ async function run() {
   }
   console.log('  Counter advanced correctly.')
 
-  // ─── 6. getUnkQueue finds tagged record ───────────────────────────────────
-  console.log('\n6. getUnkQueue finds a tagged-UNK record')
+  // ─── 6. unk = true finds a flagged record ─────────────────────────────────
+  console.log('\n6. A record with unk = true is found by the unk column')
   const unkCode = await assignNextCode('C')
   const unkSlug = `verify-unk-${unkCode.toLowerCase()}`
   const [unkRow] = await appDb.insert(schema.characters)
-    .values({ code: unkCode, slug: unkSlug, name: 'VERIFY_UNK_TEST', tagIds: [unkId], reviewNote: 'Verify test' })
+    .values({ code: unkCode, slug: unkSlug, name: 'VERIFY_UNK_TEST', unk: true, reviewNote: 'Verify test' })
     .returning({ id: schema.characters.id })
-  const queue = await getUnkQueue()
-  const found = queue.find(r => r.collection === 'characters' && r.id === unkRow.id)
+  const queue = await appDb.select({ id: schema.characters.id, code: schema.characters.code, name: schema.characters.name, reviewNote: schema.characters.reviewNote })
+    .from(schema.characters).where(eq(schema.characters.unk, true))
+  const found = queue.find(r => r.id === unkRow.id)
   if (!found) {
-    console.error('  FAIL: UNK record not found in getUnkQueue()')
+    console.error('  FAIL: UNK record not found via unk = true')
     process.exit(1)
   }
-  console.log(`  Found in UNK queue: ${found.code} "${found.name}" — reviewNote: "${found.reviewNote}"`)
+  console.log(`  Found via unk = true: ${found.code} "${found.name}" — reviewNote: "${found.reviewNote}"`)
   await appDb.delete(schema.characters).where(eq(schema.characters.id, unkRow.id))
   console.log('  UNK test record deleted.')
 
