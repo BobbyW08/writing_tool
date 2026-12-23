@@ -18,9 +18,10 @@ export function StoryInterviewOverlay({
 }: { storyId: number; storyCode: string; onClose: () => void }) {
   const [turn, setTurn] = useState<InterviewTurn | null>(null);
   const [answer, setAnswer] = useState("");
-  // True only right after clicking a suggestion, unedited -- tells the save action whether to tag
-  // this beat UNK + AI suggested (hard rule 13), matching the old "what if it went wrong" cards'
-  // tagging. Typing over or editing a suggestion counts as Bobby's own words, same as free-typing.
+  // True only right after clicking a suggestion, unedited -- tells the save action whether to leave
+  // a review note flagging the beat as AI-suggested (hard rule 4), matching the old "what if it
+  // went wrong" cards' tagging. Typing over or editing a suggestion counts as Bobby's own words,
+  // same as free-typing.
   const [pickedSuggestion, setPickedSuggestion] = useState(false);
   const [asked, setAsked] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();

@@ -6,17 +6,16 @@ import type { TableRow } from "@/components/collection-table-view";
 
 export default async function EventsPage() {
   const { docs } = await getCollectionList('events');
-  type Ev = { id: number; code?: string | null; name: string; yearLabel?: string | null; startYear?: number | null; eventType?: string | null; status?: string | null; unk?: boolean };
+  type Ev = { id: number; code?: string | null; name: string; yearLabel?: string | null; startYear?: number | null; eventType?: string | null; canon?: boolean };
   const typedDocs = docs as unknown as Ev[];
   const config = listViewConfigFor('events');
   const rows: TableRow[] = typedDocs.map((e) => ({
     id: e.id,
     code: e.code,
     name: e.name,
-    status: e.status,
     startYear: e.startYear,
     eventType: e.eventType,
-    unk: e.unk ?? false,
+    canon: e.canon ?? false,
   }));
 
   const placed = typedDocs.filter(e => e.startYear != null).sort((a, b) => (a.startYear ?? 0) - (b.startYear ?? 0));
@@ -31,9 +30,9 @@ export default async function EventsPage() {
               {e.yearLabel ?? (e.startYear != null ? `Year ${e.startYear}` : "")}
             </span>
             <span className="flex-1 text-sm font-medium">{e.name}</span>
-            {e.unk && (
-              <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:bg-amber-900/40 dark:text-amber-400">
-                UNK
+            {!e.canon && (
+              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">
+                Non-canon
               </span>
             )}
             <span className="shrink-0 font-mono text-xs text-muted-foreground">{e.code}</span>

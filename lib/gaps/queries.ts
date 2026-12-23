@@ -35,13 +35,13 @@ async function fieldGapRows(): Promise<{ collection: string; rows: GapRow[] }[]>
     const rows = await appDb
       .select({ id: table.id, code: table.code, name: table.name, gapPrompt: table.gapPrompt })
       .from(table as never)
-      .where(and(ne(table.status, "locked"), isNotNull(table.gapPrompt), ne(table.gapPrompt, "")));
+      .where(and(eq(table.canon, false), isNotNull(table.gapPrompt), ne(table.gapPrompt, "")));
     if (rows.length > 0) out.push({ collection, rows: rows as GapRow[] });
   }
   const eventRows = await appDb
     .select({ id: schema.events.id, code: schema.events.code, name: schema.events.name, gapPrompt: schema.events.gapPrompt })
     .from(schema.events)
-    .where(and(ne(schema.events.status, "locked"), isNotNull(schema.events.gapPrompt), ne(schema.events.gapPrompt, "")));
+    .where(and(eq(schema.events.canon, false), isNotNull(schema.events.gapPrompt), ne(schema.events.gapPrompt, "")));
   if (eventRows.length > 0) out.push({ collection: "events", rows: eventRows as GapRow[] });
   return out;
 }
@@ -165,7 +165,7 @@ async function storyNoProseCandidates(): Promise<GapCandidate[]> {
   const storyRows = await appDb
     .select({ id: schema.stories.id, code: schema.stories.code, name: schema.stories.name, stage: schema.stories.stage })
     .from(schema.stories)
-    .where(ne(schema.stories.status, "locked"));
+    .where(eq(schema.stories.canon, false));
   if (storyRows.length === 0) return [];
 
   const storyIds = storyRows.map((s) => s.id);

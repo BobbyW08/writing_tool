@@ -15,7 +15,7 @@ export type BoardStory = {
   floating?: boolean | null
   startYear?: number | null
   endYear?: number | null
-  unk?: boolean
+  canon?: boolean
 }
 
 const NONE = '__none__'
@@ -48,9 +48,9 @@ function StoryCard({ s }: { s: BoardStory }) {
             Open
           </Link>
         )}
-        {s.unk && (
-          <span className="rounded bg-amber-100 px-1 text-[9px] font-semibold uppercase text-amber-800 dark:bg-amber-900/40 dark:text-amber-400">
-            UNK
+        {!s.canon && (
+          <span className="rounded bg-muted px-1 text-[9px] font-semibold uppercase text-muted-foreground">
+            Non-canon
           </span>
         )}
       </div>

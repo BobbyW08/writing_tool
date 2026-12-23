@@ -375,7 +375,7 @@ export async function createEntityAction(
 // ─── updateFieldAction ────────────────────────────────────────────────────────
 // Label check (step S7, no AI): a numeric yearLabel that disagrees with startYear is a data
 // inconsistency the app can catch deterministically, with no model call. Flagged through the
-// same reviewNote + UNK mechanism every other best guess uses (hard rule 13), not a new table.
+// same reviewNote mechanism every other best guess uses (hard rule 4), not a new table.
 async function checkEventLabelMismatch(id: number): Promise<void> {
   const [row] = await appDb.select({
     startYear: schema.events.startYear,
@@ -393,7 +393,6 @@ async function checkEventLabelMismatch(id: number): Promise<void> {
 
   await appDb.update(schema.events).set({
     reviewNote: existingNote ? `${existingNote}\n${note}` : note,
-    unk: true,
     updatedAt: new Date(),
   }).where(eq(schema.events.id, id))
 }
@@ -784,31 +783,6 @@ export async function deleteRelationshipAction(id: number): Promise<{ ok: boolea
   }
 }
 
-// ─── setUnkAction ──────────────────────────────────────────────────────────────
-// Narrowed from the old general-purpose tag editor (step U4, 2026-12-22): UNK is the only tag that
-// was ever checked or shown, so a plain boolean column replaced the whole tags table (hard rule 13).
-export async function setUnkAction(
-  collection: string,
-  id: number,
-  unk: boolean,
-  reviewNote?: string
-): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const table = getTable(collection)
-    if (!table) return { ok: false, error: `No table for: ${collection}` }
-    const updateData: Record<string, unknown> = { unk, updatedAt: new Date() }
-    if (reviewNote !== undefined) updateData.reviewNote = reviewNote
-    await (appDb.update(table as never) as ReturnType<typeof appDb.update>)
-      .set(updateData as never)
-      .where(eq((table as typeof schema.characters).id, id))
-    revalidatePath(`/${collection}`)
-    revalidatePath('/review')
-    return { ok: true }
-  } catch (err) {
-    return { ok: false, error: String(err) }
-  }
-}
-
 // ─── bulkSetFieldAction ────────────────────────────────────────────────────────
 // Step U4: the table and board views' multi-select bulk bar and the board's drag-to-change-column
 // both set one field on several records at once. Reuses updateFieldAction per id so link index
@@ -821,19 +795,6 @@ export async function bulkSetFieldAction(
 ): Promise<{ ok: boolean; error?: string }> {
   for (const id of ids) {
     const result = await updateFieldAction(collection, id, field, value)
-    if (!result.ok) return result
-  }
-  return { ok: true }
-}
-
-// ─── bulkSetUnkAction ───────────────────────────────────────────────────────────
-export async function bulkSetUnkAction(
-  collection: string,
-  ids: number[],
-  unk: boolean
-): Promise<{ ok: boolean; error?: string }> {
-  for (const id of ids) {
-    const result = await setUnkAction(collection, id, unk)
     if (!result.ok) return result
   }
   return { ok: true }

@@ -8,7 +8,7 @@ import { BeatsBoard, type BoardBeat } from "@/components/beats-board";
 
 export default async function StoryBeatsPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const doc = await getStoryByCode(code) as { id: number; code: string; name: string; status?: string | null; details?: { label: string; value?: string | null; id?: string | null }[] | null } | null;
+  const doc = await getStoryByCode(code) as { id: number; code: string; name: string; canon?: boolean; details?: { label: string; value?: string | null; id?: string | null }[] | null } | null;
   if (!doc) {
     const moved = await movedTo(code);
     if (moved) redirect(`${moved}/beats`);
@@ -48,9 +48,9 @@ export default async function StoryBeatsPage({ params }: { params: Promise<{ cod
         <p className="text-sm text-muted-foreground">
           Plan beats for this story. A beat is plan, not canon, until you promote it to an event.
         </p>
-        {doc.status === "locked" && (
+        {doc.canon && (
           <span className="mt-1 inline-block rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold uppercase text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-400">
-            Locked (canon)
+            Canon
           </span>
         )}
       </div>

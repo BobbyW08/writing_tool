@@ -5,7 +5,6 @@ import { DeleteRecordButton } from './delete-record-button'
 import { MoveEntryButton } from './move-entry-button'
 import { ArchetypeButton } from './archetype-button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
-import { STATUS_OPTIONS } from '@/lib/world/fields'
 import { WORLD_SLUGS } from '@/lib/codes'
 
 interface RecordActionsProps {
@@ -13,7 +12,7 @@ interface RecordActionsProps {
   id: number
   code: string
   name: string
-  status: string | null | undefined
+  canon: boolean | null | undefined
   onDeleted?: () => void
   archetype?: {
     fieldName: string
@@ -30,12 +29,12 @@ const EXPORTABLE_COLLECTIONS: string[] = [...WORLD_SLUGS, 'events']
 const MOVABLE_COLLECTIONS: string[] = [...WORLD_SLUGS, 'events', 'stories']
 
 // One shared header-row control: step U1 in traveler-wiki-build-plan.md, placement refined in step
-// UX6 (board 9: "rarely used actions go under More"). Every coded collection (entries, events,
-// stories, boards, chronicles, maps, tables) carries a `status` column via sharedCols(), so the
-// status select is always shown; only the delete button's cleanup behavior varies per collection,
-// and that already lives inside DeleteRecordButton -- tucked under More since it is the one
-// destructive, rarely-used action here.
-export function RecordActions({ collection, id, code, name, status, onDeleted, archetype }: RecordActionsProps) {
+// UX6 (board 9: "rarely used actions go under More"). Every coded collection carries a `canon`
+// column via sharedCols() (hard rule 4, rewritten 2026-12-23: canon is binary, nothing in between),
+// so the canon checkbox is always shown; only the delete button's cleanup behavior varies per
+// collection, and that already lives inside DeleteRecordButton -- tucked under More since it is the
+// one destructive, rarely-used action here.
+export function RecordActions({ collection, id, code, name, canon, onDeleted, archetype }: RecordActionsProps) {
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2">
       {EXPORTABLE_COLLECTIONS.includes(collection) && (
@@ -56,7 +55,10 @@ export function RecordActions({ collection, id, code, name, status, onDeleted, a
           options={archetype.options}
         />
       )}
-      <EditableField collection={collection} docId={id} fieldName="status" value={status} kind="select" options={STATUS_OPTIONS} />
+      <div className="flex items-center gap-1 rounded border px-2 py-1 text-xs text-muted-foreground">
+        <span>Canon</span>
+        <EditableField collection={collection} docId={id} fieldName="canon" value={Boolean(canon)} kind="checkbox" />
+      </div>
       {MOVABLE_COLLECTIONS.includes(collection) && <MoveEntryButton collection={collection} id={id} name={name} />}
       <Popover>
         <PopoverTrigger asChild>

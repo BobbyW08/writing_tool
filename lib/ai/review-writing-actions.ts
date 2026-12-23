@@ -29,8 +29,8 @@ export async function getReviewWritingSuggestionsAction(
 
 // Applies exactly one accepted edit, by locating the "before" text again in the piece's current
 // stored markdown (never by position), so an edit made elsewhere in the meantime is never
-// clobbered. Tags the piece UNK and AI suggested (plan decision 6), the same as every other
-// accepted AI text, and reruns the continuity check since the prose changed.
+// clobbered. Leaves a review note flagging it as AI-suggested (plan decision 6), the same as
+// every other accepted AI text, and reruns the continuity check since the prose changed.
 export async function acceptReviewWritingSuggestionAction(
   writingId: number,
   before: string,
@@ -52,8 +52,7 @@ export async function acceptReviewWritingSuggestionAction(
   await appDb.update(schema.writing).set({
     text: nextText,
     plainText: nextPlain,
-    reviewNote: 'A sentence was reworded by Review writing (AI suggested). Double check before removing UNK.',
-    unk: true,
+    reviewNote: 'A sentence was reworded by Review writing (AI suggested). Double check this.',
     updatedAt: new Date(),
   }).where(eq(schema.writing.id, writingId))
 

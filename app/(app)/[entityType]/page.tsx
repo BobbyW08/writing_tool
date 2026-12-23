@@ -21,15 +21,14 @@ export default async function CollectionListPage({ params }: { params: Promise<{
   if (!label) notFound();
 
   const { docs } = await getCollectionList(entityType);
-  type Doc = { id: number; code?: string | null; name: string; status?: string | null; unk?: boolean };
+  type Doc = { id: number; code?: string | null; name: string; canon?: boolean };
   const typedDocs = docs as unknown as Doc[];
   const config = listViewConfigFor(entityType);
   const rows: TableRow[] = typedDocs.map((d) => ({
     id: d.id,
     code: d.code,
     name: d.name,
-    [config.statusField]: d.status,
-    unk: d.unk ?? false,
+    canon: d.canon ?? false,
   }));
 
   return (

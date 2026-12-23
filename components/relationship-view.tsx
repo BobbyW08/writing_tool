@@ -57,13 +57,13 @@ export function RelationshipView({ code, name, color, icon }: { code: string; na
         id: code,
         type: "graphNode",
         position: positions.get(code)!,
-        data: { code, name, color, icon, unk: false, isCenter: true } satisfies GraphNodeData,
+        data: { code, name, color, icon, canon: true, isCenter: true } satisfies GraphNodeData,
       },
       ...related.map(r => ({
         id: `${r.node.code}-${r.edge.id}`,
         type: "graphNode",
         position: positions.get(r.node.code) ?? { x: 0, y: 0 },
-        data: { code: r.node.code, name: r.node.name, color: r.node.color, icon: r.node.icon, unk: r.node.unk } satisfies GraphNodeData,
+        data: { code: r.node.code, name: r.node.name, color: r.node.color, icon: r.node.icon, canon: r.node.canon } satisfies GraphNodeData,
       })),
     ];
 

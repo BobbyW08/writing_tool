@@ -12,7 +12,7 @@ import { revalidatePath } from 'next/cache'
 import { eq } from 'drizzle-orm'
 import { appDb } from '@/db/index'
 import * as schema from '@/db/schema'
-import { createBeatAction, setUnkAction } from '@/lib/world/actions'
+import { createBeatAction, updateFieldAction } from '@/lib/world/actions'
 import { generateInterviewTurn, type InterviewTurnMode, type InterviewTurn } from '@/lib/ai/story-interview'
 import { detectRelativeTimingLinks } from '@/lib/ai/relative-timing'
 
@@ -46,10 +46,10 @@ export async function answerInterviewTurnAction(
     const result = await createBeatAction({ storyId, name: question, summary: trimmed, order: nextOrder })
     if (result.error) return { ok: false, error: result.error }
 
-    // Hard rule 13: an unedited AI-suggested answer is a guess until Bobby double-checks it, same
+    // Hard rule 4: an unedited AI-suggested answer is a guess until Bobby double-checks it, same
     // as the old "what if it went wrong" cards. An edited or freely typed answer is his own words.
     if (pickedSuggestion && result.id) {
-      await setUnkAction('beats', result.id, true, 'Added by Interview Mode\'s AI-suggested answer. Double check before removing UNK.')
+      await updateFieldAction('beats', result.id, 'reviewNote', 'Added by Interview Mode\'s AI-suggested answer. Double check this.')
     }
 
     // Best-effort, never blocks the answer from saving.

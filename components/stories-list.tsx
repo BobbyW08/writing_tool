@@ -15,7 +15,7 @@ type StoryRow = {
   endYear?: number | null;
   yearLabel?: string | null;
   floating?: boolean | null;
-  unk?: boolean;
+  canon?: boolean;
 };
 
 type WritingListItem = { id: number; code: string; name: string; kind: string };
@@ -29,7 +29,7 @@ export type StoryDetail = {
   involved: InvolvedEntry[];
   prev: StoryRow | null;
   next: StoryRow | null;
-  unk: boolean;
+  canon: boolean;
 };
 
 const KIND_LABELS: Record<string, string> = { chapter: "Chapter", scene: "Scene", snippet: "Snippet" };
@@ -86,7 +86,7 @@ export function StoriesList({ details }: { details: StoryDetail[] }) {
         {filtered.length === 0 ? (
           <p className="text-sm text-muted-foreground">No stories match this filter.</p>
         ) : (
-          filtered.map(({ story: s, writingList, timelineSnapshot, involved, prev, next, unk }) => (
+          filtered.map(({ story: s, writingList, timelineSnapshot, involved, prev, next, canon }) => (
             <section key={s.id} className="space-y-3 rounded-lg border p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -94,9 +94,9 @@ export function StoriesList({ details }: { details: StoryDetail[] }) {
                     <Link href={`/stories/${s.code ?? s.id}`} className="text-lg font-semibold hover:underline">
                       {s.name}
                     </Link>
-                    {unk && (
-                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:bg-amber-900/40 dark:text-amber-400">
-                        UNK
+                    {!canon && (
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">
+                        Non-canon
                       </span>
                     )}
                   </div>

@@ -26,7 +26,7 @@ type EventDoc = {
   yearLabel?: string | null;
   locationId?: number | null;
   details?: { label: string; value?: string | null }[] | null;
-  unk?: boolean;
+  canon?: boolean;
   reviewNote?: string | null;
   gapPrompt?: string | null;
   parentId?: number | null;
@@ -36,7 +36,6 @@ type EventDoc = {
   whatItCaused?: string | null;
   whatWasLearned?: string | null;
   body?: string | null;
-  status?: string | null;
   eventType?: string | null;
   importance?: string | null;
   lane?: number | null;
@@ -119,7 +118,7 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
   const codeMap = await buildCodeMap(allTexts);
   const locationRef = await getLocationRef(doc.locationId);
 
-  const unkTagged = doc.unk ?? false;
+  const nonCanon = !(doc.canon ?? false);
   const parent = doc.parent ?? null;
 
   function yearText() {
@@ -156,16 +155,16 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
               <h1 className="text-2xl font-semibold">
                 <EditableField collection="events" docId={doc.id} fieldName="name" value={doc.name} kind="text" className="text-2xl font-semibold" />
               </h1>
-              {unkTagged && (
-                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold uppercase text-amber-800 dark:bg-amber-900/40 dark:text-amber-400">
-                  UNK
+              {nonCanon && (
+                <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold uppercase text-muted-foreground">
+                  Non-canon
                 </span>
               )}
             </div>
             {yearText() && <p className="text-sm text-muted-foreground">{yearText()}</p>}
             {code && <p className="font-mono text-xs text-muted-foreground">{code}</p>}
           </div>
-          <RecordActions collection="events" id={doc.id} code={code} name={doc.name} status={doc.status} />
+          <RecordActions collection="events" id={doc.id} code={code} name={doc.name} canon={doc.canon} />
         </div>
       </div>
 
@@ -176,9 +175,9 @@ export default async function EventReadPage({ params }: { params: Promise<{ slug
         currentDetails={(doc.details ?? []).map(d => ({ label: d.label, value: d.value ?? "" }))}
       />
 
-      {unkTagged && (
-        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
-          <span className="font-semibold">Check this: </span>
+      {doc.reviewNote && (
+        <div className="rounded-md border px-4 py-3 text-sm">
+          <span className="font-semibold">Review note: </span>
           <EditableField collection="events" docId={doc.id} fieldName="reviewNote" value={doc.reviewNote} kind="textarea" placeholder="Add review note" />
         </div>
       )}

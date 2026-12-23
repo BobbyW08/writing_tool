@@ -18,7 +18,7 @@ type ArcDoc = {
   name: string;
   scale: string;
   claim: string | null;
-  status: string | null;
+  canon: boolean;
   reviewNote: string | null;
   gapPrompt: string | null;
   parent?: { id: number; code: string; name: string } | null;
@@ -78,7 +78,7 @@ export default async function ArcReadPage({ params }: { params: Promise<{ slug: 
             </div>
             {code && <p className="font-mono text-xs text-muted-foreground">{code}</p>}
           </div>
-          <RecordActions collection="arcs" id={doc.id} code={code} name={doc.name} status={doc.status} />
+          <RecordActions collection="arcs" id={doc.id} code={code} name={doc.name} canon={doc.canon} />
         </div>
         <Link href={`/timeline?highlight=${code}`} className="mt-1 inline-block text-xs text-blue-700 hover:underline dark:text-blue-300">
           View in the master timeline

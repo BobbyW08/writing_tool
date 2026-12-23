@@ -97,11 +97,11 @@ export default async function TimelinePage({
 
   type BoardStoryDoc = {
     id: number; code?: string | null; name: string; stage?: string | null; era?: string | null;
-    floating?: boolean | null; startYear?: number | null; endYear?: number | null; unk?: boolean;
+    floating?: boolean | null; startYear?: number | null; endYear?: number | null; canon?: boolean;
   };
   const boardStories: BoardStory[] = (boardStoryDocs as BoardStoryDoc[]).map(s => ({
     id: s.id, code: s.code, name: s.name, stage: s.stage, era: s.era, floating: s.floating,
-    startYear: s.startYear, endYear: s.endYear, unk: s.unk ?? false,
+    startYear: s.startYear, endYear: s.endYear, canon: s.canon ?? false,
   }));
 
   return (

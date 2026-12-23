@@ -285,7 +285,7 @@ async function copyCharacters(unkTagPayloadId: number | null): Promise<Map<numbe
         slug,
         name,
         summary: str(r.summary),
-        status: str(r.status) ?? 'in_development',
+        canon: str(r.status) === 'locked',
         gapPrompt: str(r.gap_prompt),
         reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id),
@@ -293,7 +293,6 @@ async function copyCharacters(unkTagPayloadId: number | null): Promise<Map<numbe
         body: body || null,
         aliases: aliasMap.get(pid) ?? [],
         details: detailMap.get(pid) ?? [],
-        unk: unkMap.get(pid) ?? false,
         role: str(r.role),
         birthYear: num(r.birth_year),
         deathYear: num(r.death_year),
@@ -307,10 +306,10 @@ async function copyCharacters(unkTagPayloadId: number | null): Promise<Map<numbe
       .onConflictDoUpdate({
         target: schema.characters.code,
         set: {
-          name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
+          name, summary: str(r.summary), canon: str(r.status) === 'locked',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
+          details: detailMap.get(pid) ?? [],
           role: str(r.role), birthYear: num(r.birth_year), deathYear: num(r.death_year),
         },
       })
@@ -347,20 +346,20 @@ async function copyLocations(unkTagPayloadId: number | null): Promise<Map<number
     const [inserted] = await appDb.insert(schema.locations)
       .values({
         code, slug, name, summary: str(r.summary),
-        status: str(r.status) ?? 'in_development',
+        canon: str(r.status) === 'locked',
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
         body: body || null, aliases: aliasMap.get(pid) ?? [],
-        details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
+        details: detailMap.get(pid) ?? [],
         kind: str(r.kind), parentId: null, cultureId: null, imageId: null,
       })
       .onConflictDoUpdate({
         target: schema.locations.code,
         set: {
-          name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
+          name, summary: str(r.summary), canon: str(r.status) === 'locked',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
+          details: detailMap.get(pid) ?? [],
           kind: str(r.kind),
         },
       })
@@ -427,11 +426,11 @@ async function copyCultures(unkTagPayloadId: number | null): Promise<Map<number,
     const [inserted] = await appDb.insert(schema.cultures)
       .values({
         code, slug, name, summary: str(r.summary),
-        status: str(r.status) ?? 'in_development',
+        canon: str(r.status) === 'locked',
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
         body: body || null, aliases: aliasMap.get(pid) ?? [],
-        details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
+        details: detailMap.get(pid) ?? [],
         foundedYear: num(r.founded_year), endedYear: num(r.ended_year),
         parentId: null, imageId: null,
         homelandIds: homelandRelsMap.get(pid) ?? [],
@@ -440,10 +439,10 @@ async function copyCultures(unkTagPayloadId: number | null): Promise<Map<number,
       .onConflictDoUpdate({
         target: schema.cultures.code,
         set: {
-          name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
+          name, summary: str(r.summary), canon: str(r.status) === 'locked',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
+          details: detailMap.get(pid) ?? [],
           foundedYear: num(r.founded_year), endedYear: num(r.ended_year),
           homelandIds: homelandRelsMap.get(pid) ?? [],
           cultureLanguageIds: langRelsMap.get(pid) ?? [],
@@ -480,21 +479,21 @@ async function copyFactions(unkTagPayloadId: number | null): Promise<Map<number,
     const [inserted] = await appDb.insert(schema.factions)
       .values({
         code, slug, name, summary: str(r.summary),
-        status: str(r.status) ?? 'in_development',
+        canon: str(r.status) === 'locked',
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
         body: body || null, aliases: aliasMap.get(pid) ?? [],
-        details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
+        details: detailMap.get(pid) ?? [],
         kind: str(r.kind), foundedYear: num(r.founded_year), endedYear: num(r.ended_year),
         parentId: null, cultureId: null, imageId: null,
       })
       .onConflictDoUpdate({
         target: schema.factions.code,
         set: {
-          name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
+          name, summary: str(r.summary), canon: str(r.status) === 'locked',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
+          details: detailMap.get(pid) ?? [],
           kind: str(r.kind), foundedYear: num(r.founded_year), endedYear: num(r.ended_year),
         },
       })
@@ -529,20 +528,20 @@ async function copyRaces(unkTagPayloadId: number | null): Promise<Map<number, nu
     const [inserted] = await appDb.insert(schema.races)
       .values({
         code, slug, name, summary: str(r.summary),
-        status: str(r.status) ?? 'in_development',
+        canon: str(r.status) === 'locked',
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
         body: body || null, aliases: aliasMap.get(pid) ?? [],
-        details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
+        details: detailMap.get(pid) ?? [],
         parentId: null, imageId: null,
       })
       .onConflictDoUpdate({
         target: schema.races.code,
         set: {
-          name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
+          name, summary: str(r.summary), canon: str(r.status) === 'locked',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
+          details: detailMap.get(pid) ?? [],
         },
       })
       .returning({ id: schema.races.id })
@@ -576,20 +575,20 @@ async function copyLanguages(unkTagPayloadId: number | null): Promise<Map<number
     const [inserted] = await appDb.insert(schema.languages)
       .values({
         code, slug, name, summary: str(r.summary),
-        status: str(r.status) ?? 'in_development',
+        canon: str(r.status) === 'locked',
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
         body: body || null, aliases: aliasMap.get(pid) ?? [],
-        details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
+        details: detailMap.get(pid) ?? [],
         parentId: null, imageId: null,
       })
       .onConflictDoUpdate({
         target: schema.languages.code,
         set: {
-          name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
+          name, summary: str(r.summary), canon: str(r.status) === 'locked',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
+          details: detailMap.get(pid) ?? [],
         },
       })
       .returning({ id: schema.languages.id })
@@ -623,20 +622,20 @@ async function copyLore(unkTagPayloadId: number | null): Promise<Map<number, num
     const [inserted] = await appDb.insert(schema.lore)
       .values({
         code, slug, name, summary: str(r.summary),
-        status: str(r.status) ?? 'in_development',
+        canon: str(r.status) === 'locked',
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
         body: body || null, aliases: aliasMap.get(pid) ?? [],
-        details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
+        details: detailMap.get(pid) ?? [],
         category: str(r.category), parentId: null, imageId: null,
       })
       .onConflictDoUpdate({
         target: schema.lore.code,
         set: {
-          name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
+          name, summary: str(r.summary), canon: str(r.status) === 'locked',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, aliases: aliasMap.get(pid) ?? [],
-          details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
+          details: detailMap.get(pid) ?? [],
           category: str(r.category),
         },
       })
@@ -800,11 +799,11 @@ async function copyEvents(unkTagPayloadId: number | null, idMaps: WorldIdMaps): 
     const [inserted] = await appDb.insert(schema.events)
       .values({
         code, slug, name, summary: str(r.summary),
-        status: str(r.status) ?? 'in_development',
+        canon: str(r.status) === 'locked',
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
         body: body || null,
-        details: detailMap.get(pid) ?? [], unk: unkMap.get(pid) ?? false,
+        details: detailMap.get(pid) ?? [],
         startYear: num(r.start_year), endYear: num(r.end_year),
         yearLabel: str(r.year_label), sortOrder: num(r.sort_order) ?? 0,
         locationId: locNew ?? null, parentId: null, imageId: null,
@@ -814,10 +813,9 @@ async function copyEvents(unkTagPayloadId: number | null, idMaps: WorldIdMaps): 
       .onConflictDoUpdate({
         target: schema.events.code,
         set: {
-          name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
+          name, summary: str(r.summary), canon: str(r.status) === 'locked',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
           body: body || null, details: detailMap.get(pid) ?? [],
-          unk: unkMap.get(pid) ?? false,
           startYear: num(r.start_year), endYear: num(r.end_year),
           yearLabel: str(r.year_label), sortOrder: num(r.sort_order) ?? 0,
           locationId: locNew ?? null,
@@ -883,10 +881,9 @@ async function copyStories(unkTagPayloadId: number | null, idMaps: WorldIdMaps, 
     const [inserted] = await appDb.insert(schema.stories)
       .values({
         code, slug, name, summary: str(r.summary),
-        status: str(r.status) ?? 'in_development',
+        canon: str(r.status) === 'locked',
         gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
         sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
-        unk: unkMap.get(pid) ?? false,
         stage: str(r.stage) ?? 'idea', format: str(r.format), era: str(r.era),
         startYear: num(r.start_year), endYear: num(r.end_year),
         yearLabel: str(r.year_label), floating: bool(r.floating),
@@ -895,9 +892,8 @@ async function copyStories(unkTagPayloadId: number | null, idMaps: WorldIdMaps, 
       .onConflictDoUpdate({
         target: schema.stories.code,
         set: {
-          name, summary: str(r.summary), status: str(r.status) ?? 'in_development',
+          name, summary: str(r.summary), canon: str(r.status) === 'locked',
           gapPrompt: str(r.gap_prompt), reviewNote: str(r.review_note),
-          unk: unkMap.get(pid) ?? false,
           stage: str(r.stage) ?? 'idea', format: str(r.format), era: str(r.era),
           startYear: num(r.start_year), endYear: num(r.end_year),
           yearLabel: str(r.year_label), floating: bool(r.floating),
@@ -979,7 +975,6 @@ async function copyWriting(unkTagPayloadId: number | null, storyIdMap: Map<numbe
       .values({
         code, slug, name,
         reviewNote: str(r.review_note), sourceDocId: str(r.source_doc_id), legacyId: str(r.legacy_id),
-        unk: unkMap.get(pid) ?? false,
         canonState: str(r.canon_state) ?? 'draft',
         kind: str(r.kind) ?? 'snippet',
         storyId: newStoryId ?? null,
@@ -992,7 +987,7 @@ async function copyWriting(unkTagPayloadId: number | null, storyIdMap: Map<numbe
       .onConflictDoUpdate({
         target: schema.writing.code,
         set: {
-          name, reviewNote: str(r.review_note), unk: unkMap.get(pid) ?? false,
+          name, reviewNote: str(r.review_note),
           canonState: str(r.canon_state) ?? 'draft', kind: str(r.kind) ?? 'snippet',
           storyId: newStoryId ?? null, order: num(r.order) ?? 0,
           startYear: num(r.start_year), text: textMd || null, plainText: str(r.plain_text),
@@ -1087,7 +1082,6 @@ async function copyRelationships(unkTagPayloadId: number | null, codeToEntry: Ma
         notes: notes || null,
         startYear: num(r.start_year), endYear: num(r.end_year),
         title: str(r.title),
-        unk: unkMap.get(pid) ?? false,
         reviewNote: str(r.review_note),
       })
       .onConflictDoUpdate({
@@ -1098,7 +1092,7 @@ async function copyRelationships(unkTagPayloadId: number | null, codeToEntry: Ma
           type: str(r.type) ?? 'related_to',
           notes: notes || null,
           startYear: num(r.start_year), endYear: num(r.end_year),
-          title: str(r.title), unk: unkMap.get(pid) ?? false,
+          title: str(r.title),
           reviewNote: str(r.review_note),
         },
       })

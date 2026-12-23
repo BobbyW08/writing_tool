@@ -58,9 +58,9 @@ export async function WhatLinksHere({ code, sources, heading, emptyText }: { cod
                       />
                       {entry.other.name}
                       <span className="font-mono text-xs text-muted-foreground">{entry.other.code}</span>
-                      {entry.other.unk && (
-                        <span className="rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:bg-amber-900/40 dark:text-amber-400">
-                          UNK
+                      {!entry.other.canon && (
+                        <span className="rounded bg-muted px-1 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">
+                          Non-canon
                         </span>
                       )}
                     </span>

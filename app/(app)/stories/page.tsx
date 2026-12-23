@@ -15,7 +15,7 @@ type StoryRow = {
   endYear?: number | null;
   yearLabel?: string | null;
   floating?: boolean | null;
-  unk?: boolean;
+  canon?: boolean;
 };
 
 type RelRow = { fromCode: string; fromCollection: string; toCode: string; toCollection: string };
@@ -65,7 +65,7 @@ export default async function StoriesPage() {
       const prev = i > 0 ? sortedByTimeline[i - 1] : null;
       const next = i < sortedByTimeline.length - 1 ? sortedByTimeline[i + 1] : null;
 
-      return { story: s, writingList, timelineSnapshot, involved, prev, next, unk: s.unk ?? false };
+      return { story: s, writingList, timelineSnapshot, involved, prev, next, canon: s.canon ?? false };
     }),
   );
 

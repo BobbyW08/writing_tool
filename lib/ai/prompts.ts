@@ -47,9 +47,9 @@ export async function getPromptById(id: number): Promise<PromptRow | null> {
 
 // ─── Ask AI for one prompt ──────────────────────────────────────────────────────
 
-const PROMPT_ANSWER_SYSTEM = `You help an author of a fictional world answer one specific worldbuilding question about a record. You are given everything already recorded about it and its connections, each labeled with its standing (Locked canon, In development, UNK, or from Draft writing).
+const PROMPT_ANSWER_SYSTEM = `You help an author of a fictional world answer one specific worldbuilding question about a record. You are given everything already recorded about it and its connections, each labeled with its standing (Canon, Not yet canon, or from Draft writing).
 
-Answer the single question you are given with exactly three distinct, specific, short candidate answers (one to three sentences each). Each must be consistent with everything marked Locked canon or UNK; do not contradict it. Never invent a name, a relationship, or a plot event that is not already implied by the context. Never write a scene or a passage of prose, only a direct answer to the question.`
+Answer the single question you are given with exactly three distinct, specific, short candidate answers (one to three sentences each). Each must be consistent with everything marked Canon; do not contradict it. Never invent a name, a relationship, or a plot event that is not already implied by the context. Never write a scene or a passage of prose, only a direct answer to the question.`
 
 const promptAnswerSchema = z.object({
   answers: z.array(z.string().min(1).max(600)).length(3),

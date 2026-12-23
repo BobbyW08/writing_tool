@@ -12,8 +12,7 @@ export type Node = {
   collection: string
   name: string
   summary: string | null
-  status: string
-  unk: boolean
+  canon: boolean
   startYear?: number | null
   endYear?: number | null
   yearLabel?: string | null
@@ -55,8 +54,7 @@ export type GraphDoc = {
   code: string
   name: string
   summary?: string | null
-  status?: string | null
-  unk?: boolean
+  canon?: boolean
   startYear?: number | null
   endYear?: number | null
   yearLabel?: string | null
@@ -72,8 +70,7 @@ export function toNode(collection: string, doc: GraphDoc): Node {
     collection,
     name: doc.name,
     summary: doc.summary ?? null,
-    status: doc.status ?? 'locked',
-    unk: doc.unk ?? false,
+    canon: doc.canon ?? false,
     startYear: doc.startYear ?? undefined,
     endYear: doc.endYear ?? undefined,
     yearLabel: doc.yearLabel ?? undefined,

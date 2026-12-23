@@ -59,7 +59,7 @@ async function ThemeSide({ theme, pairCandidates }: { theme: ThemeWithInverse; p
         <h3 className="font-semibold">
           <EditableField collection="themes" docId={theme.id} fieldName="name" value={theme.name} kind="text" className="font-semibold" />
         </h3>
-        <RecordActions collection="themes" id={theme.id} code={theme.code} name={theme.name} status={theme.status} />
+        <RecordActions collection="themes" id={theme.id} code={theme.code} name={theme.name} canon={theme.canon} />
       </div>
       <div className="flex items-center gap-2">
         <p className="font-mono text-xs text-muted-foreground">{theme.code}</p>

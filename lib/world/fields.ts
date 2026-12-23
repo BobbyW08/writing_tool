@@ -16,13 +16,6 @@ export interface FieldDef {
   description?: string
 }
 
-export const STATUS_OPTIONS = [
-  { label: 'Locked (canon)', value: 'locked' },
-  { label: 'In development', value: 'in_development' },
-  { label: 'Needs a name', value: 'needs_name' },
-  { label: 'Placeholder (still to decide)', value: 'placeholder' },
-]
-
 const opts = (values: string[]) =>
   values.map((v) => ({ label: v[0].toUpperCase() + v.slice(1), value: v }))
 
@@ -30,7 +23,7 @@ const opts = (values: string[]) =>
 const COMMON: FieldDef[] = [
   { name: 'name', label: 'Name', kind: 'text', required: true },
   { name: 'summary', label: 'Summary', kind: 'textarea' },
-  { name: 'status', label: 'Status', kind: 'select', options: STATUS_OPTIONS },
+  { name: 'canon', label: 'Canon', kind: 'checkbox' },
   { name: 'gapPrompt', label: 'Gap prompt', kind: 'textarea' },
 ]
 
@@ -106,7 +99,7 @@ export const COLLECTION_FIELDS: Record<string, FieldDef[]> = {
   events: [
     { name: 'name', label: 'Name', kind: 'text', required: true },
     { name: 'summary', label: 'Summary', kind: 'textarea' },
-    { name: 'status', label: 'Status', kind: 'select', options: STATUS_OPTIONS },
+    { name: 'canon', label: 'Canon', kind: 'checkbox' },
     { name: 'startYear', label: 'Year', kind: 'number' },
     { name: 'endYear', label: 'End year', kind: 'number' },
     { name: 'yearLabel', label: 'Year label', kind: 'text' },

@@ -118,9 +118,12 @@ the table above. A code with no record renders as plain text, never as a broken 
 3. **`startYear` and `yearLabel` are independent.** Year 0 is the year SERO is born, and prequels
    use negative years. Dragging an event on the timeline updates `startYear` only. Never rewrite
    a vague `yearLabel` (for example "Age 150-350") from a drag. Prompt the user instead.
-4. **Placeholders are first-class records, not errors.** Any entry with `status` other than
-   `locked` (`in_development`, `needs_name`, `placeholder`) is a normal row, visually flagged.
-   Creating a stub must generate a `gapPrompt`.
+4. **Canon is binary, nothing in between (rewritten 2026-12-23, retiring the old `status` enum and
+   folding in rule 13's UNK tag).** Every entry has one `canon` boolean, defaulting to `false`.
+   A new entry, whether typed by the user or auto-created by the continuity check or another AI
+   flow, starts non-canon; only the user marks one canon, after he confirms it belongs. A
+   non-canon entry is a normal row, visually flagged, not an error. `gapPrompt` stays available on
+   every entry for "what still needs deciding," but creating one no longer requires it.
 5. **An event's `involves` list is required machinery, not optional.** "Every event involving X",
    the timeline filter, and the convergence view all depend on it. Never flatten it.
 6. **A code is never edited in place and never reused.** Codes are assigned automatically on create
@@ -147,12 +150,8 @@ the table above. A code with no record renders as plain text, never as a broken 
     password against `APP_PASSWORD` and sets that cookie. No user accounts, no per-user sessions,
     no OAuth, no password reset flow, no admin UI. Do not grow this into real auth or reuse it for
     anything beyond gating the whole app at the edge.
-13. **UNK means "double check this".** Any record, link or piece of writing can carry tags.
-    Whenever the data layer, an import, or the migration fills something in on a best guess (a
-    matched name, a guessed era or format, a rewritten link, an auto-created record), it applies
-    its best tags, adds the `UNK` tag, and writes what to verify in the record's `reviewNote`.
-    Never leave a guess untagged. Only the user removes `UNK`, after he confirms.
-    `GET /api/unk` returns the review queue.
+13. *(Retired 2026-12-23 -- the `UNK` tag is gone. Folded into rule 4: a guess simply starts
+    non-canon, the column default, and whatever needs verifying goes in `reviewNote`.)*
 14. **The link index is derived, and every connection goes through it.** The `links` table is kept
     in step with the records by sync calls inside the data layer's write functions, and rebuilt by
     `scripts/rebuild-links.ts`. Never edit it by hand and never treat it as canon. Views, trees

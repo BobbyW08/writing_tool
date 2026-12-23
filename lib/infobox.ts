@@ -7,7 +7,6 @@ export type InfoboxFieldDef = { label: string; field: string }
 export const INFOBOX_FIELDS: Record<string, InfoboxFieldDef[]> = {
   characters: [
     { label: 'Role', field: 'role' },
-    { label: 'Status', field: 'status' },
     { label: 'Born', field: 'birthYear' },
     { label: 'Died', field: 'deathYear' },
     { label: 'Birthplace', field: 'birthplace' },
@@ -16,38 +15,31 @@ export const INFOBOX_FIELDS: Record<string, InfoboxFieldDef[]> = {
   ],
   locations: [
     { label: 'Kind', field: 'kind' },
-    { label: 'Status', field: 'status' },
     { label: 'Culture', field: 'culture' },
     { label: 'Founded', field: 'foundedYear' },
   ],
   items: [
     { label: 'Type', field: 'itemType' },
-    { label: 'Status', field: 'status' },
     { label: 'Created', field: 'createdYear' },
     { label: 'Current owner', field: 'currentOwner' },
     { label: 'Current location', field: 'currentLocation' },
   ],
   cultures: [
-    { label: 'Status', field: 'status' },
     { label: 'Emerged', field: 'foundedYear' },
     { label: 'Ended', field: 'endedYear' },
   ],
   factions: [
     { label: 'Kind', field: 'kind' },
-    { label: 'Status', field: 'status' },
     { label: 'Culture', field: 'culture' },
     { label: 'Founded', field: 'foundedYear' },
     { label: 'Ended', field: 'endedYear' },
   ],
   races: [
-    { label: 'Status', field: 'status' },
   ],
   languages: [
-    { label: 'Status', field: 'status' },
   ],
   lore: [
     { label: 'Category', field: 'category' },
-    { label: 'Status', field: 'status' },
   ],
   events: [
     { label: 'Year', field: 'startYear' },

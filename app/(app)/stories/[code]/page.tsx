@@ -37,7 +37,7 @@ type StoryDoc = {
   beats?: { beat: string; id?: string | null }[] | null;
   gapPrompt?: string | null;
   details?: { label: string; value?: string | null; id?: string | null }[] | null;
-  unk?: boolean;
+  canon?: boolean;
   reviewNote?: string | null;
 };
 
@@ -87,7 +87,7 @@ export default async function StoryReadPage({ params }: { params: Promise<{ code
   const rels = storyCode ? await getRelationshipsByCode(storyCode) : { from: [], to: [] };
   const answers = sheetAnswers(doc.details);
   const codeMap = await buildCodeMap([doc.summary, doc.gapPrompt, ...(doc.beats?.map(b => b.beat) ?? []), ...Object.values(answers)]);
-  const unkTagged = doc.unk ?? false;
+  const nonCanon = !(doc.canon ?? false);
 
   // Step U3: "keep writing" section. Opens the story's most recently edited writing record,
   // or starts a new draft snippet for it if none exists yet (get-or-create, idempotent once
@@ -149,9 +149,9 @@ export default async function StoryReadPage({ params }: { params: Promise<{ code
               <h1 className="text-2xl font-semibold">
                 <EditableField collection="stories" docId={doc.id} fieldName="name" value={doc.name} kind="text" className="text-2xl font-semibold" />
               </h1>
-              {unkTagged && (
-                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold uppercase text-amber-800 dark:bg-amber-900/40 dark:text-amber-400">
-                  UNK
+              {nonCanon && (
+                <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold uppercase text-muted-foreground">
+                  Non-canon
                 </span>
               )}
             </div>
@@ -165,7 +165,7 @@ export default async function StoryReadPage({ params }: { params: Promise<{ code
         actions={(
           <div className="flex items-center gap-2">
             <StoryInterviewLauncher storyId={doc.id} storyCode={storyCode} />
-            <RecordActions collection="stories" id={doc.id} code={storyCode} name={doc.name} status={(doc as Record<string, unknown>).status as string} />
+            <RecordActions collection="stories" id={doc.id} code={storyCode} name={doc.name} canon={doc.canon} />
           </div>
         )}
         tabs={[
@@ -176,9 +176,9 @@ export default async function StoryReadPage({ params }: { params: Promise<{ code
               <>
                 <EditableField collection="stories" docId={doc.id} fieldName="summary" value={doc.summary} kind="textarea" placeholder="Click to add summary" className="text-sm" />
 
-                {unkTagged && (
-                  <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
-                    <span className="font-semibold">Check this: </span>
+                {doc.reviewNote && (
+                  <div className="rounded-md border px-4 py-3 text-sm">
+                    <span className="font-semibold">Review note: </span>
                     <EditableField collection="stories" docId={doc.id} fieldName="reviewNote" value={doc.reviewNote} kind="textarea" placeholder="Add review note" />
                   </div>
                 )}

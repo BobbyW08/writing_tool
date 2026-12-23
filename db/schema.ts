@@ -18,12 +18,12 @@ function sharedCols() {
     name: text('name').notNull(),
     aliases: jsonb('aliases').$type<{ alias: string }[]>().default(sql`'[]'::jsonb`),
     summary: text('summary'),
-    status: text('status').notNull().default('in_development'),
     gapPrompt: text('gap_prompt'),
     reviewNote: text('review_note'),
-    // Unverified: filled in by Claude or an import on a best guess (hard rule 13). Replaced the
-    // general tags table/tagIds array 2026-12-22 -- UNK was the only tag ever checked or shown.
-    unk: boolean('unk').default(false).notNull(),
+    // Canon is binary, nothing in between (hard rule 4, rewritten 2026-12-23). Replaces the old
+    // `status` enum (locked/in_development/needs_name/placeholder) and the `unk` boolean: a new or
+    // guessed record simply starts non-canon (the column default), and only the user flips it.
+    canon: boolean('canon').default(false).notNull(),
     sourceDocId: text('source_doc_id'),
     legacyId: text('legacy_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -371,7 +371,6 @@ export const writing = pgTable('writing', {
   startYear: integer('start_year'),
   text: text('text'),
   plainText: text('plain_text'),
-  unk: boolean('unk').default(false).notNull(),
   reviewNote: text('review_note'),
   sourceDocId: text('source_doc_id'),
   legacyId: text('legacy_id'),
@@ -415,7 +414,6 @@ export const relationships = pgTable('relationships', {
   // Relative timing for a `follows` relationship: how many years after `toCode` that `fromCode` occurs.
   offsetYears: integer('offset_years'),
   title: text('title'),
-  unk: boolean('unk').default(false).notNull(),
   reviewNote: text('review_note'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

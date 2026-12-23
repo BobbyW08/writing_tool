@@ -38,7 +38,7 @@ export function AiProposalCard({
     startTransition(async () => {
       const result = await acceptProposalAction(id);
       if (result.ok) {
-        toast.success("Added, tagged UNK and AI suggested.");
+        toast.success("Added, flagged for review and AI suggested.");
         onResolved?.();
         router.refresh();
       } else {

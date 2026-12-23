@@ -10,9 +10,9 @@ import { buildAiContext, formatContextForPrompt, resolveIdForCode } from './cont
 import { askAI } from './model'
 import type { AiTask, ProposedValue } from './types'
 
-const SUGGEST_SYSTEM = `You help an author of a fictional world think through what is unresolved on one of their records. You are given everything already recorded about it and its connections, each labeled with its standing (Locked canon, In development, UNK, or from Draft writing).
+const SUGGEST_SYSTEM = `You help an author of a fictional world think through what is unresolved on one of their records. You are given everything already recorded about it and its connections, each labeled with its standing (Canon, Not yet canon, or from Draft writing).
 
-Propose a short list of concrete questions, options, or tensions grounded in what is actually recorded here and in its linked entries -- never a settled fact, a finished answer, or a passage of prose. A vague restatement of what is already written is not useful: point at something specific and unresolved -- an open question worth deciding, two or three distinct directions this could take, or a tension implied by what is already recorded but never spelled out. Each must be consistent with and never contradict anything marked Locked canon or UNK, and never invent a name, a relationship, or a plot event.
+Propose a short list of concrete questions, options, or tensions grounded in what is actually recorded here and in its linked entries -- never a settled fact, a finished answer, or a passage of prose. A vague restatement of what is already written is not useful: point at something specific and unresolved -- an open question worth deciding, two or three distinct directions this could take, or a tension implied by what is already recorded but never spelled out. Each must be consistent with and never contradict anything marked Canon, and never invent a name, a relationship, or a plot event.
 
 Each proposal targets either "summary" (a short note added to the record's summary field; use this rarely, only when the summary is thin or missing) or "detail" (a short label, one to three words, Title Case, and a value of one to three sentences posing the question, option, or tension). Reuse an existing detail label when it continues the same open question rather than inventing a near-duplicate.
 

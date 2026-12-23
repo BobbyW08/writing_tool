@@ -335,7 +335,7 @@ export async function getStoriesForTimeline() {
     id: schema.stories.id, code: schema.stories.code, name: schema.stories.name,
     startYear: schema.stories.startYear, endYear: schema.stories.endYear,
     yearLabel: schema.stories.yearLabel, floating: schema.stories.floating, stage: schema.stories.stage,
-    unk: schema.stories.unk,
+    canon: schema.stories.canon,
   }).from(schema.stories)
 }
 
@@ -473,34 +473,6 @@ export async function getStoryByCode(code: string) {
   const rows = await appDb.select().from(schema.stories).where(eq(schema.stories.code, code.toUpperCase())).limit(1)
   if (!rows[0]) return null
   return enrichWorldRow(rows[0] as unknown as Record<string, unknown>, 'stories')
-}
-
-// ─── getUnkRecords ────────────────────────────────────────────────────────────
-export async function getUnkRecords() {
-  const allCollections = [...ENTITY_SLUGS, 'relationships'] as string[]
-  const results: { collection: string; docs: Record<string, unknown>[]; totalDocs: number }[] = []
-
-  for (const col of allCollections) {
-    let rows: Record<string, unknown>[] = []
-    if (col === 'relationships') {
-      rows = await appDb.select({ id: schema.relationships.id, code: schema.relationships.code, name: schema.relationships.title, reviewNote: schema.relationships.reviewNote, updatedAt: schema.relationships.updatedAt }).from(schema.relationships).where(eq(schema.relationships.unk, true))
-    } else if (col === 'events') {
-      rows = await appDb.select({ id: schema.events.id, code: schema.events.code, name: schema.events.name, reviewNote: schema.events.reviewNote, updatedAt: schema.events.updatedAt }).from(schema.events).where(eq(schema.events.unk, true))
-    } else if (col === 'stories') {
-      rows = await appDb.select({ id: schema.stories.id, code: schema.stories.code, name: schema.stories.name, reviewNote: schema.stories.reviewNote, updatedAt: schema.stories.updatedAt }).from(schema.stories).where(eq(schema.stories.unk, true))
-    } else if (col === 'writing') {
-      rows = await appDb.select({ id: schema.writing.id, code: schema.writing.code, name: schema.writing.name, reviewNote: schema.writing.reviewNote, updatedAt: schema.writing.updatedAt }).from(schema.writing).where(eq(schema.writing.unk, true))
-    } else {
-      const table = getWorldTable(col)
-      if (!table) continue
-      rows = await appDb.select({ id: table.id, code: table.code, name: table.name, reviewNote: table.reviewNote, updatedAt: table.updatedAt }).from(table as never).where(eq(table.unk, true))
-    }
-    if (rows.length > 0) {
-      results.push({ collection: col, docs: rows, totalDocs: rows.length })
-    }
-  }
-
-  return results
 }
 
 // ─── buildCodeMap ─────────────────────────────────────────────────────────────
@@ -687,10 +659,10 @@ export async function getCollectionCount(collection: string): Promise<number> {
 }
 
 // Step UX1: "[n] entries, [n] need attention" on the home launcher's type cards. Matches the
-// Gaps page's own definition of a gap -- any entry not yet Locked (hard rule 4).
+// Gaps page's own definition of a gap -- any entry not yet canon (hard rule 4).
 export async function getCollectionNeedsAttentionCount(collection: string): Promise<number> {
   const list = await getCollectionList(collection)
-  return list.docs.filter(d => (d as Record<string, unknown>).status !== 'locked').length
+  return list.docs.filter(d => !(d as Record<string, unknown>).canon).length
 }
 
 export async function getRecentEdits(limit = 10): Promise<{
@@ -731,7 +703,7 @@ export async function getRecentEdits(limit = 10): Promise<{
 // compile order, same spirit as tables.rows); this resolves each one to a display-ready row and
 // silently drops a code whose record was since deleted rather than erroring the whole page.
 export type CompilationKind = 'age' | 'chapter' | 'custom'
-export type CompilationItem = { code: string; collection: string; name: string; status: string }
+export type CompilationItem = { code: string; collection: string; name: string; canon: boolean }
 
 export async function resolveCompilationItems(codes: string[]): Promise<CompilationItem[]> {
   const resolved = await Promise.all(codes.map(async (code) => {
@@ -739,7 +711,7 @@ export async function resolveCompilationItems(codes: string[]): Promise<Compilat
     if (!collection) return null
     const doc = await getEntryByCode(collection, code) as Record<string, unknown> | null
     if (!doc) return null
-    return { code: code.toUpperCase(), collection, name: String(doc.name ?? code), status: String(doc.status ?? 'in_development') }
+    return { code: code.toUpperCase(), collection, name: String(doc.name ?? code), canon: Boolean(doc.canon) }
   }))
   return resolved.filter((r): r is CompilationItem => r !== null)
 }

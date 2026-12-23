@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { eq, and } from 'drizzle-orm'
 import { appDb } from '@/db/index'
 import * as schema from '@/db/schema'
-import { updateDetailsAction, updateFieldAction, setUnkAction, createRelationshipAction } from '@/lib/world/actions'
+import { updateDetailsAction, updateFieldAction, createRelationshipAction } from '@/lib/world/actions'
 import { generateDetailProposals, listPendingProposalsForCode, type PendingProposal } from './proposals'
 import { generateInterviewProposals, generateInterviewFollowups, answerInterviewFollowup } from './interview'
 import { getEntitySheet, ARCHETYPE_FIELD_NAME, type SheetSection } from '@/lib/sheets/templates'
@@ -253,8 +253,8 @@ export async function rejectProposalAction(id: number): Promise<{ ok: boolean; e
 
 // ─── acceptProposalAction ───────────────────────────────────────────────────────
 // Applies the proposal through the same write functions as everything else (updateDetailsAction /
-// updateFieldAction), so the link index stays in sync, then tags the record UNK and AI suggested
-// (plan decision 6). Nothing here is applied without this explicit accept.
+// updateFieldAction), so the link index stays in sync, then leaves a review note flagging it as
+// AI-suggested (plan decision 6). Nothing here is applied without this explicit accept.
 export async function acceptProposalAction(id: number): Promise<{ ok: boolean; error?: string }> {
   const claimed = await appDb.update(schema.aiProposals)
     .set({ state: 'accepted', resolvedAt: new Date() })
@@ -271,11 +271,11 @@ export async function acceptProposalAction(id: number): Promise<{ ok: boolean; e
       // directly rather than falling into the generic collection/targetId tagging below.
       const created = await createRelationshipAction(value.fromCode, value.toCode, value.type, undefined, undefined, undefined, value.offsetYears)
       if (!created.ok || !created.id) throw new Error(created.error ?? 'Could not save that relationship.')
-      await setUnkAction('relationships', created.id, true, `Added by the AI relative-timing check. Quote: "${value.quote}". Double check before removing UNK.`)
+      await updateFieldAction('relationships', created.id, 'reviewNote', `Added by the AI relative-timing check. Quote: "${value.quote}". Double check this.`)
     } else if (value.kind === 'arc_role') {
       // Writes straight to the event_arcs join row, same as the hand-built role picker
       // (setEventArcAction in lib/arcs/actions.ts) -- there's no coded record to apply the
-      // generic UNK flagging below to, since event_arcs carries no unk column of its own.
+      // generic review-note flagging below to, since event_arcs carries no review note of its own.
       const arcId = proposal.targetId
       if (!arcId) throw new Error('This proposal has no target arc.')
       const eventId = await resolveIdForCode(value.eventCode, 'events')
@@ -303,7 +303,7 @@ export async function acceptProposalAction(id: number): Promise<{ ok: boolean; e
         throw new Error('Beat proposals need the beats collection, which step S5 adds.')
       }
 
-      await setUnkAction(collection, targetId, true, 'Added by AI suggestion. Double check before removing UNK.')
+      await updateFieldAction(collection, targetId, 'reviewNote', 'Added by AI suggestion. Double check this.')
     }
   } catch (err) {
     await appDb.update(schema.aiProposals)

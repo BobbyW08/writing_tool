@@ -13,7 +13,7 @@ import type { AiTask } from './types'
 
 const BEAT_CARDS_SYSTEM = `You help an author plan the next beat in one of their stories. You are given the story's own recorded facts and connections, each labeled with its standing, and the beats already planned for it, in order.
 
-Propose up to 3 different, distinct possibilities for what could happen next. Each is a short beat: a name (a few words) and a summary of one or two sentences describing what happens, not how it reads. Vary the three in direction or tone (for example a quiet beat, a complication, a turn) rather than three versions of the same idea. Never write a scene, a line of dialogue, or any prose meant to be read as the story itself -- only what could happen. Never contradict anything marked Locked canon or UNK.`
+Propose up to 3 different, distinct possibilities for what could happen next. Each is a short beat: a name (a few words) and a summary of one or two sentences describing what happens, not how it reads. Vary the three in direction or tone (for example a quiet beat, a complication, a turn) rather than three versions of the same idea. Never write a scene, a line of dialogue, or any prose meant to be read as the story itself -- only what could happen. Never contradict anything marked Canon.`
 
 const beatCardsSchema = z.object({
   cards: z.array(z.object({

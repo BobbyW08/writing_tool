@@ -46,7 +46,7 @@ type EntryDoc = {
   slug?: string | null;
   aliases?: unknown[] | null;
   summary?: string | null;
-  status?: string | null;
+  canon?: boolean;
   gapPrompt?: string | null;
   details?: { label: string; value?: string | null; inInfobox?: boolean | null; id?: string | null }[] | null;
   category?: string | null;
@@ -54,7 +54,6 @@ type EntryDoc = {
   kind?: string | null;
   itemType?: string | null;
   body?: string | null;
-  unk?: boolean;
   reviewNote?: string | null;
   parentId?: number | null;
   parent?: { id: number; code: string; name: string } | null;
@@ -128,7 +127,7 @@ export default async function EntityReadPage({
   const gaps = (interviewGaps ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const allTexts = [doc.summary, doc.gapPrompt, ...(doc.details?.map(d => d.value) ?? [])];
   const codeMap = await buildCodeMap(allTexts);
-  const unkTagged = doc.unk ?? false;
+  const nonCanon = !(doc.canon ?? false);
   const parentEntry = doc.parent ?? null;
 
   // The archetype/kind/category field gets its own "Change archetype" header action (item 4)
@@ -138,7 +137,7 @@ export default async function EntityReadPage({
   // them again here as a static "set via Relationships below" line was pure duplication.
   const collFields = (COLLECTION_FIELDS[entityType] ?? []).filter(
     (f): f is FieldDef & { kind: Exclude<FieldDef["kind"], "relationship"> } =>
-      f.kind !== "relationship" && !["name", "summary", "status", "gapPrompt", "parent", archetypeFieldName].includes(f.name)
+      f.kind !== "relationship" && !["name", "summary", "canon", "gapPrompt", "parent", archetypeFieldName].includes(f.name)
   );
 
   type RelEditorEntry = { id: number; code: string; collection: string; name: string; type: string; direction: "from" | "to"; startYear: number | null; endYear: number | null; offsetYears: number | null; notes: string | null };
@@ -229,11 +228,6 @@ export default async function EntityReadPage({
               <h1 className="text-2xl font-semibold">
                 <EditableField collection={entityType} docId={doc.id} fieldName="name" value={doc.name} kind="text" className="text-2xl font-semibold" />
               </h1>
-              {unkTagged && (
-                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold uppercase text-amber-800 dark:bg-amber-900/40 dark:text-amber-400">
-                  UNK
-                </span>
-              )}
               {archetypeLabel && (
                 <span className="rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground">
                   {archetypeLabel}
@@ -246,9 +240,9 @@ export default async function EntityReadPage({
                 Also known as: {(doc.aliases as { alias: string }[]).map(a => a.alias).join(", ")}
               </p>
             )}
-            {doc.status && (
+            {nonCanon && (
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-                <StatusBadge status={doc.status} />
+                <StatusBadge canon={doc.canon ?? false} />
               </div>
             )}
           </div>
@@ -264,7 +258,7 @@ export default async function EntityReadPage({
             id={doc.id}
             code={code}
             name={doc.name}
-            status={doc.status}
+            canon={doc.canon}
             archetype={archetypeFieldName && archetypeOptions ? { fieldName: archetypeFieldName, value: archetypeValue, options: archetypeOptions } : null}
           />
         }
@@ -279,9 +273,9 @@ export default async function EntityReadPage({
                 <EditableField collection={entityType} docId={doc.id} fieldName="summary" value={doc.summary} kind="textarea" placeholder="Click to add summary" className="text-sm" />
 
 
-                {unkTagged && (
-                  <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
-                    <span className="font-semibold">Check this: </span>
+                {doc.reviewNote && (
+                  <div className="rounded-md border px-4 py-3 text-sm">
+                    <span className="font-semibold">Review note: </span>
                     <EditableField collection={entityType} docId={doc.id} fieldName="reviewNote" value={doc.reviewNote} kind="textarea" placeholder="Add review note" />
                   </div>
                 )}

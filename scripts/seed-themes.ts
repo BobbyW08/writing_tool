@@ -32,7 +32,7 @@ async function upsertTheme(name: string, strand: string, question: string): Prom
   const code = await assignNextCode('Z')
   const slug = `${slugify(name)}-${code.toLowerCase()}`
   const [row] = await appDb.insert(schema.themes)
-    .values({ code, slug, name, strand, question, status: 'locked' })
+    .values({ code, slug, name, strand, question, canon: true })
     .returning({ id: schema.themes.id })
   return row.id
 }

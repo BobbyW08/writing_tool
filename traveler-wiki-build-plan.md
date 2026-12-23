@@ -230,10 +230,10 @@ New shared fields:
   top of the read page. The fixed fields that always appear in the infobox for each collection
   (birth year, culture, kind and so on) are listed in `lib/infobox.ts`.
 
-Every record also has `tags` and a `reviewNote`. See "Tags and the UNK tag" below.
+Every record also has a `reviewNote`.
 
-`status` keeps the four values the old app used, so nothing is lost: `locked`, `in_development`,
-`needs_name`, `placeholder`. Every field is always visible, blank when empty.
+**Updated 2026-12-23**, see the Working log: `status` and `unk` were replaced by a single `canon`
+boolean, defaulting to `false`. Every field is always visible, blank when empty.
 
 `writing` omits `details`, `body` and `image`.
 
@@ -478,23 +478,22 @@ plus `parent`.
 
 ---
 
-## Tags and the UNK tag
+## Canon and review notes
 
-Every record (entries, relationships, writing, stories) has a `tags` field and an always-visible
-`reviewNote` ("Check this").
+**Updated 2026-12-23**, see the Working log. The old `UNK` tag and the `status` enum are gone,
+replaced by hard rule 4's single `canon` boolean on every record (entries, relationships, writing,
+stories). Every record also has an always-visible `reviewNote` ("Check this").
 
-**UNK means "I applied what I think is right, but you should double check it."** Wherever Claude, an
-import, or the migration fills something in on a best guess, it applies its best tags, adds `UNK`, and
+**Canon defaults to `false`, meaning "not yet confirmed."** Wherever Claude, an import, or the
+migration fills something in on a best guess, it leaves the record non-canon (the default) and
 writes what to verify in `reviewNote`. Examples: a placeholder name matched to an existing character, a
 guessed era or format on a story, a wiki-link rewritten to a code, an entry's category chosen during
 the migration, and every record the continuity check creates on its own.
 
-- Only the user removes `UNK`, after he has confirmed the record.
-- `GET /api/unk` returns the review queue across all collections. The data layer can also filter any
-  list by the UNK tag.
-- Frontend views show UNK records with a visible marker, and the node map draws them with a dashed outline.
-- Text accepted from an AI proposal carries the built-in **AI suggested** tag as well as UNK until the user clears both.
-- The suggestion pane never writes tags or fields. It only suggests.
+- Only the user marks a record canon, after he has confirmed it.
+- Frontend views show non-canon records with a visible "Non-canon" marker.
+- Text accepted from an AI proposal gets a `reviewNote` flagging it as AI-suggested; the record stays non-canon until the user confirms it.
+- The suggestion pane never writes fields. It only suggests.
 
 ---
 
@@ -3115,6 +3114,35 @@ layout here are our own. Do not reuse its code, artwork, icons, names or prompts
 Old build guide: `git show f488683:BUILD_GUIDE.md` holds the per-step detail through 2026-11-10 (root
 causes, verification traces, file lists for U1 to U6, W3 to W6 and Phases 4 to 8).
 
+### Session 2026-12-23: status + UNK collapsed into a single canon boolean
+
+Bobby: remove the `status` enum (`locked`/`in_development`/`needs_name`/`placeholder`) and the `unk`
+boolean entirely. Replace both with one `canon` boolean on every record that had either, defaulting to
+`false`. Every `locked` record became canon; every `in_development`/`placeholder`/`needs_name` record
+became non-canon. No more UNK badge, no more gapPrompt-on-create requirement, no more "needs a name"
+distinction -- just canon or not. World tree flags, the Continuity inbox, and every other view that read
+`status` or `unk` now read `canon` instead.
+
+Hard rule 4 was rewritten to describe this (canon is binary, nothing in between) and hard rule 13 (the
+old UNK rule) was retired in place, folded into rule 4, without renumbering any other rule.
+
+Touched the schema (`db/schema.ts`), migration `0025_narrow_status_unk_to_canon.sql` (adds `canon` to
+14 tables, backfills from `status = 'locked'`, drops `status` from those 14 and `unk` from 16), and
+every consumer: all entity/collection/list/table pages, `lib/world/listViews.ts` and
+`collection-table-view.tsx` (the Canon column + bulk "Mark canon"/"Clear canon" actions, replacing the
+fixed UNK column), the timeline and story-board views, `lib/world/queries.ts` (deleted the dead
+`getUnkRecords()`), `lib/gaps/queries.ts`, `lib/continuity/actions.ts` and `run-check.ts`,
+`lib/world/actions.ts` (deleted `setUnkAction`/`bulkSetUnkAction`, now superseded by the generic
+`bulkSetFieldAction`), `lib/world/move.ts`, `lib/ai/context.ts` (the `Standing` enum collapsed from
+four values to three: `canon`/`non_canon`/`draft`), `lib/graph/types.ts` (the shared `Node`/`GraphDoc`
+shape, hard rule 15), every graph/relationship-view/node-card component, `lib/export/markdown.ts`,
+`lib/infobox.ts`, and the one-time `scripts/copy-from-payload.ts` and `scripts/verify-db.ts` (kept
+buildable, mapped old `status = 'locked'` to `canon = true` on import). `npm run build` passes with
+zero errors.
+
+Migration 0025 is written but **not yet applied to the live Neon database** -- applying it is a
+destructive action that needs Bobby's own go-ahead before it runs.
+
 ### Session 2026-12-22: scope-trim decisions ahead of a frontend design-system pass
 
 Bobby: the frontend "feels like Frankenstein" -- both inconsistent-looking (different phases built
@@ -4500,8 +4528,8 @@ record popups under `@modal`. Login is at `app/(auth)/login`.
   (text) are independent. Years are whole numbers.
 - Items and artifacts are one `items` table. Cultures are their own table (U). Factions (F) sit inside a
   culture, and many factions can share one culture.
-- Every record can carry tags. UNK means "applied on a best guess, double check it". Only the user removes it.
-- The four statuses (`locked`, `in_development`, `needs_name`, `placeholder`) carry over unchanged.
+- Every record has a single `canon` boolean (hard rule 4, updated 2026-12-23), defaulting to `false`.
+  Only the user marks a record canon. The old `status` enum and `UNK` tag are gone.
 - One shared password gate (`proxy.ts`, `/login`, `/api/login`) and nothing more. No user accounts, no per-user sessions.
 - Off-the-shelf libraries are pre-selected: `react-calendar-timeline` (single line), `i-storyline-js`
   (convergence), React Flow (node map, trees, Story Builder canvas), `shadcn-multi-select-component`

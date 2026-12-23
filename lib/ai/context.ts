@@ -26,12 +26,11 @@ const WORLD_TABLE_MAP: Record<string, AnyWorldTable> = {
   beats: schema.beats as unknown as AnyWorldTable,
 }
 
-export type Standing = 'locked' | 'in_development' | 'unk' | 'draft'
+export type Standing = 'canon' | 'non_canon' | 'draft'
 
 export const STANDING_LABEL: Record<Standing, string> = {
-  locked: 'Locked canon',
-  in_development: 'In development',
-  unk: 'UNK, needs review',
+  canon: 'Canon',
+  non_canon: 'Not yet canon',
   draft: 'From Draft writing, not yet canon',
 }
 
@@ -48,10 +47,8 @@ export type AiContext = {
 
 type DetailRow = { label: string; value: string }
 
-function standingForRecord(status: string, unk: boolean): Standing {
-  if (unk) return 'unk'
-  if (status === 'locked') return 'locked'
-  return 'in_development'
+function standingForRecord(canon: boolean): Standing {
+  return canon ? 'canon' : 'non_canon'
 }
 
 function detailFacts(details: unknown, standing: Standing): ContextFact[] {
@@ -63,11 +60,11 @@ function detailFacts(details: unknown, standing: Standing): ContextFact[] {
 async function loadOwnFacts(
   code: string,
   collection: string
-): Promise<{ name: string; status: string; unk: boolean; facts: ContextFact[] } | null> {
+): Promise<{ name: string; canon: boolean; facts: ContextFact[] } | null> {
   if (collection === 'events') {
     const [row] = await appDb.select().from(schema.events).where(eq(schema.events.code, code)).limit(1)
     if (!row) return null
-    const standing = standingForRecord(row.status, row.unk)
+    const standing = standingForRecord(row.canon)
     const facts: ContextFact[] = []
     if (row.summary) facts.push({ label: 'Summary', value: row.summary, standing })
     const textFields: [string | null, string][] = [
@@ -79,31 +76,31 @@ async function loadOwnFacts(
     ]
     for (const [value, label] of textFields) if (value) facts.push({ label, value, standing })
     facts.push(...detailFacts(row.details, standing))
-    return { name: row.name, status: row.status, unk: row.unk, facts }
+    return { name: row.name, canon: row.canon, facts }
   }
 
   if (collection === 'stories') {
     const [row] = await appDb.select().from(schema.stories).where(eq(schema.stories.code, code)).limit(1)
     if (!row) return null
-    const standing = standingForRecord(row.status, row.unk)
+    const standing = standingForRecord(row.canon)
     const facts: ContextFact[] = []
     if (row.summary) facts.push({ label: 'Summary', value: row.summary, standing })
     if (row.body) facts.push({ label: 'Body', value: row.body, standing })
     facts.push(...detailFacts(row.details, standing))
-    return { name: row.name, status: row.status, unk: row.unk, facts }
+    return { name: row.name, canon: row.canon, facts }
   }
 
   const table = WORLD_TABLE_MAP[collection]
   if (!table) return null
   const [row] = await appDb.select().from(table as never).where(eq(table.code, code)).limit(1)
   if (!row) return null
-  const r = row as { name: string; status: string; unk: boolean; summary: string | null; body: string | null; details: unknown }
-  const standing = standingForRecord(r.status, r.unk)
+  const r = row as { name: string; canon: boolean; summary: string | null; body: string | null; details: unknown }
+  const standing = standingForRecord(r.canon)
   const facts: ContextFact[] = []
   if (r.summary) facts.push({ label: 'Summary', value: r.summary, standing })
   if (r.body) facts.push({ label: 'Body', value: r.body, standing })
   facts.push(...detailFacts(r.details, standing))
-  return { name: r.name, status: r.status, unk: r.unk, facts }
+  return { name: r.name, canon: r.canon, facts }
 }
 
 // The standing of the other side of a link. Set aside writing returns null (excluded entirely,
@@ -117,27 +114,27 @@ async function loadOtherStanding(code: string): Promise<{ name: string; collecti
       .from(schema.writing).where(eq(schema.writing.code, code)).limit(1)
     if (!row) return null
     if (row.canonState === 'set_aside') return null
-    return { name: row.name, collection, standing: row.canonState === 'draft' ? 'draft' : 'locked' }
+    return { name: row.name, collection, standing: row.canonState === 'draft' ? 'draft' : 'canon' }
   }
   if (collection === 'events') {
-    const [row] = await appDb.select({ name: schema.events.name, status: schema.events.status, unk: schema.events.unk })
+    const [row] = await appDb.select({ name: schema.events.name, canon: schema.events.canon })
       .from(schema.events).where(eq(schema.events.code, code)).limit(1)
     if (!row) return null
-    return { name: row.name, collection, standing: standingForRecord(row.status, row.unk) }
+    return { name: row.name, collection, standing: standingForRecord(row.canon) }
   }
   if (collection === 'stories') {
-    const [row] = await appDb.select({ name: schema.stories.name, status: schema.stories.status, unk: schema.stories.unk })
+    const [row] = await appDb.select({ name: schema.stories.name, canon: schema.stories.canon })
       .from(schema.stories).where(eq(schema.stories.code, code)).limit(1)
     if (!row) return null
-    return { name: row.name, collection, standing: standingForRecord(row.status, row.unk) }
+    return { name: row.name, collection, standing: standingForRecord(row.canon) }
   }
   const table = WORLD_TABLE_MAP[collection]
   if (!table) return null
-  const [row] = await appDb.select({ name: table.name, status: table.status, unk: table.unk })
+  const [row] = await appDb.select({ name: table.name, canon: table.canon })
     .from(table as never).where(eq(table.code, code)).limit(1)
   if (!row) return null
-  const r = row as { name: string; status: string; unk: boolean }
-  return { name: r.name, collection, standing: standingForRecord(r.status, r.unk) }
+  const r = row as { name: string; canon: boolean }
+  return { name: r.name, collection, standing: standingForRecord(r.canon) }
 }
 
 // The numeric row id behind a code, for the Accept and Reject inbox to write to. Returns null for
@@ -187,7 +184,7 @@ export async function buildAiContext(rawCode: string): Promise<AiContext | null>
     })
   }
 
-  const standing = standingForRecord(own.status, own.unk)
+  const standing = standingForRecord(own.canon)
 
   // Step AR8: when an event or story belongs to an arc, pull in the arc's own claim, its parent
   // chain (era > arc > story) and its linked themes with stance -- one hop further than the link
@@ -204,13 +201,11 @@ export async function buildAiContext(rawCode: string): Promise<AiContext | null>
   return { code, name: own.name, collection, standing, facts, connections }
 }
 
-// Standing is not tracked per arc/theme the way world records are (they carry only `status`, no
-// UNK review flow of their own) -- 'locked' unless still in_development, matching standingForRecord
-// with unk forced false.
+// Arcs/themes carry the same `canon` column as every other world record (hard rule 4).
 async function loadArcClaimContext(arcCode: string): Promise<ContextFact[]> {
   const [arc] = await appDb.select().from(schema.arcs).where(eq(schema.arcs.code, arcCode)).limit(1)
   if (!arc) return []
-  const standing = standingForRecord(arc.status, false)
+  const standing = standingForRecord(arc.canon)
   const facts: ContextFact[] = []
 
   if (arc.claim) facts.push({ label: `Arc claim (${arc.code} ${arc.name})`, value: arc.claim, standing })

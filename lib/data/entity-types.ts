@@ -18,21 +18,3 @@ export const ENTITY_TYPES: EntityTypeConfig[] = [
 export function entityTypeByDbType(dbType: string): EntityTypeConfig | undefined {
   return ENTITY_TYPES.find((t) => t.dbType === dbType);
 }
-
-export const STATUS_OPTIONS = ["locked", "in_development", "needs_name", "placeholder"] as const;
-export type EntityStatus = (typeof STATUS_OPTIONS)[number];
-
-export function statusLabel(status: string): string {
-  switch (status) {
-    case "locked":
-      return "Locked";
-    case "in_development":
-      return "In development";
-    case "needs_name":
-      return "Needs a name";
-    case "placeholder":
-      return "Placeholder";
-    default:
-      return status;
-  }
-}

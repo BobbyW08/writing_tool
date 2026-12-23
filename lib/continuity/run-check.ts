@@ -4,7 +4,7 @@ import { appDb } from '@/db/index'
 import * as schema from '@/db/schema'
 import { assignNextCode } from '@/db/codes'
 import { WORLD_SLUGS } from '@/lib/codes'
-import { createEntityAction, updateDetailsAction, setUnkAction } from '@/lib/world/actions'
+import { createEntityAction, updateDetailsAction } from '@/lib/world/actions'
 import { getCollectionList } from '@/lib/world/queries'
 import { aiAnalyzer, type Analyzer } from './analyze'
 import { EXPECTED_LABELS, type EntityDbType } from './constants'
@@ -19,7 +19,7 @@ type DetailRow = { label: string; value: string; inInfobox: boolean; id?: string
 // What applyPlan needs to turn a plan entry (keyed by code, same id the pure logic uses)
 // back into a real world record: which collection/table it lives in, its numeric id, and
 // its current details array (so a new detail can be appended without a re-fetch).
-type Ref = { collection: EntityDbType; dbId: number; details: DetailRow[]; unk: boolean }
+type Ref = { collection: EntityDbType; dbId: number; details: DetailRow[] }
 
 // Marks a piece of writing as being checked. Returns false when a check is already running,
 // so two saves in a row cannot run the same check twice. A check stuck for ten minutes is dead.
@@ -50,7 +50,6 @@ async function loadWorldIndex(): Promise<{ entities: EntityForCheck[]; refs: Map
         collection,
         dbId: doc.id as number,
         details,
-        unk: Boolean(doc.unk),
       })
     }
   }
@@ -174,15 +173,13 @@ async function applyPlan(writingId: number, writingName: string, sourceCanonStat
     const gapPrompt = buildNewRecordGapPrompt(writingName, EXPECTED_LABELS[newEntity.type], labels)
 
     const created = await createEntityAction(newEntity.type, {
-      status: 'in_development',
       gapPrompt,
       reviewNote: `Created automatically by the continuity check from "${writingName}". Verify the details.`,
-      unk: true,
       details: detailsArr,
     })
     if (created.error || !created.code) continue
 
-    refs.set(created.code, { collection: newEntity.type, dbId: created.id, details: detailsArr, unk: true })
+    refs.set(created.code, { collection: newEntity.type, dbId: created.id, details: detailsArr })
 
     const flagCode = await assignNextCode('Q')
     await appDb.batch([
@@ -250,10 +247,6 @@ async function applyPlan(writingId: number, writingName: string, sourceCanonStat
     }
 
     await updateDetailsAction(ref.collection, ref.dbId, nextDetails)
-    if (!ref.unk) {
-      await setUnkAction(ref.collection, ref.dbId, true)
-      ref.unk = true
-    }
     ref.details = nextDetails
   }
 

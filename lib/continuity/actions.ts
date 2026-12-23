@@ -69,7 +69,7 @@ export async function resolveFlagAction(flagCode: string, input: ResolveInput): 
   if (!table) return { ok: false, error: 'The entry this refers to no longer exists.' }
 
   try {
-    const [entry] = await appDb.select({ id: table.id, details: table.details, status: table.status, gapPrompt: table.gapPrompt })
+    const [entry] = await appDb.select({ id: table.id, details: table.details, canon: table.canon, gapPrompt: table.gapPrompt })
       .from(table as never).where(eq(table.id, flag.entryId)).limit(1)
     if (!entry) throw new Error('The entry this refers to no longer exists.')
     const details = [...(((entry as { details: DetailRow[] }).details) ?? [])]
@@ -101,10 +101,10 @@ export async function resolveFlagAction(flagCode: string, input: ResolveInput): 
     } else if (choice === 'decide_later') {
       const [writing] = await appDb.select({ name: schema.writing.name }).from(schema.writing).where(eq(schema.writing.id, flag.writingId)).limit(1)
       const note = `Unresolved continuity from "${writing?.name ?? 'a piece of writing'}" (${flag.fieldLabel}): canon says "${flag.existingExcerpt ?? ''}" but the writing says "${flag.newQuote}".`
-      const entryStatus = (entry as { status: string }).status
+      const entryCanon = (entry as { canon: boolean }).canon
       const entryGapPrompt = (entry as { gapPrompt: string | null }).gapPrompt
       await updateFieldAction(flag.entryCollection, flag.entryId, 'gapPrompt', entryGapPrompt ? `${entryGapPrompt}\n${note}` : note)
-      if (entryStatus === 'locked') await updateFieldAction(flag.entryCollection, flag.entryId, 'status', 'in_development')
+      if (entryCanon) await updateFieldAction(flag.entryCollection, flag.entryId, 'canon', false)
     }
     // keep_canon changes nothing in canon. The decision log keeps the quote.
   } catch (err) {

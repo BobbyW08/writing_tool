@@ -70,7 +70,7 @@ function PromptRowView({
       }
       const others = (options ?? []).filter((o) => o.id !== chosen.id);
       await Promise.all(others.map((o) => rejectProposalAction(o.id)));
-      toast.success("Added, tagged UNK and AI suggested.");
+      toast.success("Added, flagged for review and AI suggested.");
       setOptions(null);
       router.refresh();
     });

@@ -13,7 +13,7 @@ export type ArcTreeNode = {
   slug: string
   scale: string
   claim: string | null
-  status: string | null
+  canon: boolean
   parentId: number | null
 }
 
@@ -74,7 +74,7 @@ function Row({
           {node.name}
         </Link>
         {node.claim && <span className="hidden max-w-xs truncate text-xs italic text-muted-foreground sm:inline">{node.claim}</span>}
-        {node.status && <StatusBadge status={node.status} className="shrink-0" />}
+        <StatusBadge canon={node.canon} className="shrink-0" />
         <Link
           href={`/arcs/new?parentId=${node.id}&scale=${nextScale}`}
           className="shrink-0 text-xs text-muted-foreground opacity-0 hover:text-foreground group-hover:opacity-100"

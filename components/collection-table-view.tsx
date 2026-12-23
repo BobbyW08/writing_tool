@@ -12,7 +12,7 @@ export interface TableRow {
   id: number
   code?: string | null
   name: string
-  unk?: boolean
+  canon?: boolean
   [key: string]: unknown
 }
 
@@ -77,15 +77,16 @@ export function CollectionTableView({ collection, rows: initialRows, config }: C
   }
 
   async function handleBulkStatus(value: string) {
+    if (!config.statusField) return
     const ids = Array.from(selected)
     await bulkSetFieldAction(collection, ids, config.statusField, value)
-    setRows(prev => prev.map(r => (ids.includes(r.id) ? { ...r, [config.statusField]: value } : r)))
+    setRows(prev => prev.map(r => (ids.includes(r.id) ? { ...r, [config.statusField as string]: value } : r)))
   }
 
-  async function handleBulkUnk(unk: boolean) {
+  async function handleBulkCanon(canon: boolean) {
     const ids = Array.from(selected)
-    await bulkSetFieldAction(collection, ids, 'unk', unk)
-    setRows(prev => prev.map(r => (ids.includes(r.id) ? { ...r, unk } : r)))
+    await bulkSetFieldAction(collection, ids, 'canon', canon)
+    setRows(prev => prev.map(r => (ids.includes(r.id) ? { ...r, canon } : r)))
   }
 
   async function handleBulkDelete() {
@@ -99,7 +100,7 @@ export function CollectionTableView({ collection, rows: initialRows, config }: C
       : '')
   }
 
-  const columns = ['code', 'name', config.statusField, 'unk', ...config.keyFields.map(f => f.name)]
+  const columns = ['code', 'name', ...(config.statusField ? [config.statusField] : []), 'canon', ...config.keyFields.map(f => f.name)]
 
   return (
     <div className="space-y-2">
@@ -114,16 +115,18 @@ export function CollectionTableView({ collection, rows: initialRows, config }: C
         {selected.size > 0 && (
           <div className="flex flex-1 items-center gap-2 rounded-md border bg-accent/40 px-2 py-1 text-xs">
             <span>{selected.size} selected</span>
-            <select
-              onChange={(e) => { if (e.target.value) { handleBulkStatus(e.target.value); e.target.value = '' } }}
-              className="rounded border bg-background px-1.5 py-1"
-              defaultValue=""
-            >
-              <option value="" disabled>Set status...</option>
-              {config.statusOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-            <button type="button" onClick={() => handleBulkUnk(true)} className="rounded border px-2 py-1 hover:bg-accent">Mark UNK</button>
-            <button type="button" onClick={() => handleBulkUnk(false)} className="rounded border px-2 py-1 hover:bg-accent">Clear UNK</button>
+            {config.statusField && config.statusOptions && (
+              <select
+                onChange={(e) => { if (e.target.value) { handleBulkStatus(e.target.value); e.target.value = '' } }}
+                className="rounded border bg-background px-1.5 py-1"
+                defaultValue=""
+              >
+                <option value="" disabled>Set {config.statusColumnLabel ?? 'status'}...</option>
+                {config.statusOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            )}
+            <button type="button" onClick={() => handleBulkCanon(true)} className="rounded border px-2 py-1 hover:bg-accent">Mark canon</button>
+            <button type="button" onClick={() => handleBulkCanon(false)} className="rounded border px-2 py-1 hover:bg-accent">Clear canon</button>
             <div className="ml-auto flex items-center gap-1">
               {confirmingDelete ? (
                 <>
@@ -150,7 +153,7 @@ export function CollectionTableView({ collection, rows: initialRows, config }: C
               </th>
               {columns.map(col => (
                 <th key={col} className="cursor-pointer select-none p-2 text-xs font-semibold text-muted-foreground" onClick={() => toggleSort(col)}>
-                  {col === config.statusField ? 'Status' : col === 'unk' ? 'UNK' : (config.keyFields.find(f => f.name === col)?.label ?? col[0].toUpperCase() + col.slice(1))}
+                  {col === config.statusField ? (config.statusColumnLabel ?? 'Status') : col === 'canon' ? 'Canon' : (config.keyFields.find(f => f.name === col)?.label ?? col[0].toUpperCase() + col.slice(1))}
                   {sortKey === col && (sortDir === 'asc' ? ' ↑' : ' ↓')}
                 </th>
               ))}
@@ -169,17 +172,19 @@ export function CollectionTableView({ collection, rows: initialRows, config }: C
                 <td className="p-2">
                   <EditableField collection={collection} docId={row.id} fieldName="name" value={row.name} kind="text" />
                 </td>
-                <td className="p-2">
-                  <EditableField collection={collection} docId={row.id} fieldName={config.statusField} value={row[config.statusField] as string} kind="select" options={config.statusOptions} />
-                </td>
+                {config.statusField && config.statusOptions && (
+                  <td className="p-2">
+                    <EditableField collection={collection} docId={row.id} fieldName={config.statusField} value={row[config.statusField] as string} kind="select" options={config.statusOptions} />
+                  </td>
+                )}
                 <td className="p-2">
                   <EditableField
                     collection={collection}
                     docId={row.id}
-                    fieldName="unk"
-                    value={row.unk ?? false}
+                    fieldName="canon"
+                    value={row.canon ?? false}
                     kind="checkbox"
-                    onSaved={(newValue) => setRows(prev => prev.map(r => r.id === row.id ? { ...r, unk: Boolean(newValue) } : r))}
+                    onSaved={(newValue) => setRows(prev => prev.map(r => r.id === row.id ? { ...r, canon: Boolean(newValue) } : r))}
                   />
                 </td>
                 {config.keyFields.map(f => (

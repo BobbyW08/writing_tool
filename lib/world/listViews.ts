@@ -1,9 +1,8 @@
-// Step U4: per-collection config for the Table and Board views on collection list pages. No new
-// collections or columns -- just which extra fields each one's table/board surfaces beyond the
-// shared code/name/status/tags, and which field drives the board's columns (status for most,
-// stage for stories).
-
-import { STATUS_OPTIONS } from './fields'
+// Step U4: per-collection config for the Table view on collection list pages. No new
+// collections or columns -- just which extra fields each one's table surfaces beyond the
+// shared code/name/canon. Only `stories` still has its own select-style status column (`stage`);
+// every other collection's canon/non-canon state shows in the shared `canon` column instead
+// (hard rule 4, rewritten 2026-12-23: canon is binary, nothing in between).
 
 export interface ListViewKeyField {
   name: string
@@ -13,8 +12,9 @@ export interface ListViewKeyField {
 }
 
 export interface ListViewConfig {
-  statusField: string
-  statusOptions: { label: string; value: string }[]
+  statusField?: string
+  statusOptions?: { label: string; value: string }[]
+  statusColumnLabel?: string
   keyFields: ListViewKeyField[]
 }
 
@@ -47,7 +47,7 @@ const ERA_OPTIONS = [
   { label: 'Era Seven: The Search', value: 'era_seven' },
 ]
 
-const DEFAULT_CONFIG: ListViewConfig = { statusField: 'status', statusOptions: STATUS_OPTIONS, keyFields: [] }
+const DEFAULT_CONFIG: ListViewConfig = { keyFields: [] }
 
 export const LIST_VIEW_CONFIG: Record<string, ListViewConfig> = {
   characters: DEFAULT_CONFIG,
@@ -59,8 +59,6 @@ export const LIST_VIEW_CONFIG: Record<string, ListViewConfig> = {
   languages: DEFAULT_CONFIG,
   lore: DEFAULT_CONFIG,
   events: {
-    statusField: 'status',
-    statusOptions: STATUS_OPTIONS,
     keyFields: [
       { name: 'startYear', label: 'Start year', kind: 'number' },
       { name: 'eventType', label: 'Type', kind: 'select', options: EVENT_TYPE_OPTIONS },
@@ -69,6 +67,7 @@ export const LIST_VIEW_CONFIG: Record<string, ListViewConfig> = {
   stories: {
     statusField: 'stage',
     statusOptions: STAGE_OPTIONS,
+    statusColumnLabel: 'Stage',
     keyFields: [
       { name: 'era', label: 'Era', kind: 'select', options: ERA_OPTIONS },
       { name: 'floating', label: 'Floating', kind: 'checkbox' },

@@ -134,7 +134,7 @@ export async function getGraphFromCode(code: string, opts: GraphFromCodeOptions 
 
 export type FilteredGraphOptions = {
   collections?: string[]
-  unkOnly?: boolean
+  nonCanonOnly?: boolean
   yearFrom?: number
   yearTo?: number
 }
@@ -149,7 +149,7 @@ export async function getFilteredGraph(opts: FilteredGraphOptions = {}): Promise
   }
 
   const filtered = nodes.filter((n) => {
-    if (opts.unkOnly && !n.unk) return false
+    if (opts.nonCanonOnly && n.canon) return false
     if (opts.yearFrom !== undefined && (n.startYear ?? n.endYear) !== undefined && (n.startYear ?? n.endYear ?? 0) < opts.yearFrom) return false
     if (opts.yearTo !== undefined && (n.endYear ?? n.startYear) !== undefined && (n.endYear ?? n.startYear ?? 0) > opts.yearTo) return false
     return true

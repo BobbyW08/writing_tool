@@ -153,10 +153,6 @@ export async function moveEntry(
   }
   if (toCols.has('details')) insertValues.details = [...existingDetails, ...extras]
   if (toCols.has('reviewNote')) insertValues.reviewNote = `${prevNote}${noteParts.join(' ')}`
-  // Hard rule 13: a guessed field mapping is flagged UNK so it gets a second look.
-  if ((extras.length > 0 || dropped.length > 0) && toCols.has('unk')) {
-    insertValues.unk = true
-  }
 
   let newId: number
   try {

@@ -11,7 +11,7 @@
  *  3. A parent cycle is refused by the application layer.
  *  4. Deleting a record that others reference is refused and lists the conflicts.
  *  5. Counters after cleanup equal counters before.
- *  6. getUnkRecords() finds a test record with unk = true.
+ *  6. A test record with canon = false is found via the canon column.
  *
  * All test rows are deleted. Counters increment-only (by design, same as Payload) so
  * the counter "after" value equals counter "before" + the number of test creates.
@@ -149,23 +149,23 @@ async function run() {
   }
   console.log('  Counter advanced correctly.')
 
-  // ─── 6. unk = true finds a flagged record ─────────────────────────────────
-  console.log('\n6. A record with unk = true is found by the unk column')
-  const unkCode = await assignNextCode('C')
-  const unkSlug = `verify-unk-${unkCode.toLowerCase()}`
-  const [unkRow] = await appDb.insert(schema.characters)
-    .values({ code: unkCode, slug: unkSlug, name: 'VERIFY_UNK_TEST', unk: true, reviewNote: 'Verify test' })
+  // ─── 6. canon = false finds a flagged record ──────────────────────────────
+  console.log('\n6. A record with canon = false is found by the canon column')
+  const flagCode = await assignNextCode('C')
+  const flagSlug = `verify-canon-${flagCode.toLowerCase()}`
+  const [flagRow] = await appDb.insert(schema.characters)
+    .values({ code: flagCode, slug: flagSlug, name: 'VERIFY_CANON_TEST', canon: false, reviewNote: 'Verify test' })
     .returning({ id: schema.characters.id })
   const queue = await appDb.select({ id: schema.characters.id, code: schema.characters.code, name: schema.characters.name, reviewNote: schema.characters.reviewNote })
-    .from(schema.characters).where(eq(schema.characters.unk, true))
-  const found = queue.find(r => r.id === unkRow.id)
+    .from(schema.characters).where(eq(schema.characters.canon, false))
+  const found = queue.find(r => r.id === flagRow.id)
   if (!found) {
-    console.error('  FAIL: UNK record not found via unk = true')
+    console.error('  FAIL: non-canon record not found via canon = false')
     process.exit(1)
   }
-  console.log(`  Found via unk = true: ${found.code} "${found.name}" — reviewNote: "${found.reviewNote}"`)
-  await appDb.delete(schema.characters).where(eq(schema.characters.id, unkRow.id))
-  console.log('  UNK test record deleted.')
+  console.log(`  Found via canon = false: ${found.code} "${found.name}" — reviewNote: "${found.reviewNote}"`)
+  await appDb.delete(schema.characters).where(eq(schema.characters.id, flagRow.id))
+  console.log('  Test record deleted.')
 
   console.log('\n=== All checks passed ===')
   process.exit(0)
