@@ -2,30 +2,28 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { CollectionTableView, type TableRow } from './collection-table-view'
-import { CollectionBoardView } from './collection-board-view'
 import type { ListViewConfig } from '@/lib/world/listViews'
 
-type ViewMode = 'list' | 'table' | 'board'
+type ViewMode = 'list' | 'table'
 
 interface CollectionViewSwitchProps {
   collection: string
   listView: ReactNode
   rows: TableRow[]
   config: ListViewConfig
-  allTags: { id: number; name: string }[]
 }
 
 function storageKey(collection: string) {
   return `traveler:list-view:${collection}`
 }
 
-export function CollectionViewSwitch({ collection, listView, rows, config, allTags }: CollectionViewSwitchProps) {
+export function CollectionViewSwitch({ collection, listView, rows, config }: CollectionViewSwitchProps) {
   const [mode, setMode] = useState<ViewMode>('list')
 
   useEffect(() => {
     try {
       const stored = localStorage.getItem(storageKey(collection))
-      if (stored === 'list' || stored === 'table' || stored === 'board') setMode(stored)
+      if (stored === 'list' || stored === 'table') setMode(stored)
     } catch {
       // ignore
     }
@@ -43,7 +41,7 @@ export function CollectionViewSwitch({ collection, listView, rows, config, allTa
   return (
     <div className="space-y-4">
       <div className="flex gap-1 rounded-md border bg-muted/30 p-0.5 text-sm w-fit">
-        {(['list', 'table', 'board'] as const).map(m => (
+        {(['list', 'table'] as const).map(m => (
           <button
             key={m}
             type="button"
@@ -56,8 +54,7 @@ export function CollectionViewSwitch({ collection, listView, rows, config, allTa
       </div>
 
       {mode === 'list' && listView}
-      {mode === 'table' && <CollectionTableView collection={collection} rows={rows} config={config} allTags={allTags} />}
-      {mode === 'board' && <CollectionBoardView collection={collection} rows={rows} config={config} />}
+      {mode === 'table' && <CollectionTableView collection={collection} rows={rows} config={config} />}
     </div>
   )
 }

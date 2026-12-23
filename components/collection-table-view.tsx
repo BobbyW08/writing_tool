@@ -3,9 +3,8 @@
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { EditableField } from './editable-field'
-import { MultiSelect } from './ui/multi-select'
 import { DeleteRecordButton } from './delete-record-button'
-import { bulkSetFieldAction, bulkSetTagAction, bulkDeleteAction, updateTagsAction } from '@/lib/world/actions'
+import { bulkSetFieldAction, bulkDeleteAction } from '@/lib/world/actions'
 import { compareCodes } from '@/lib/codes'
 import type { ListViewConfig } from '@/lib/world/listViews'
 
@@ -13,8 +12,7 @@ export interface TableRow {
   id: number
   code?: string | null
   name: string
-  tagIds?: number[] | null
-  tags?: { id: number; name: string }[]
+  unk?: boolean
   [key: string]: unknown
 }
 
@@ -22,7 +20,6 @@ interface CollectionTableViewProps {
   collection: string
   rows: TableRow[]
   config: ListViewConfig
-  allTags: { id: number; name: string }[]
 }
 
 function cellHref(collection: string, code: string | null | undefined) {
@@ -32,17 +29,14 @@ function cellHref(collection: string, code: string | null | undefined) {
   return `/${collection}/${code}`
 }
 
-export function CollectionTableView({ collection, rows: initialRows, config, allTags }: CollectionTableViewProps) {
+export function CollectionTableView({ collection, rows: initialRows, config }: CollectionTableViewProps) {
   const [rows, setRows] = useState(initialRows)
   const [filter, setFilter] = useState('')
   const [sortKey, setSortKey] = useState<string>('code')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [selected, setSelected] = useState<Set<number>>(new Set())
-  const [bulkTagId, setBulkTagId] = useState('')
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [skippedMsg, setSkippedMsg] = useState('')
-
-  const tagOptions = useMemo(() => allTags.map(t => ({ value: String(t.id), label: t.name })), [allTags])
 
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase()
@@ -88,20 +82,10 @@ export function CollectionTableView({ collection, rows: initialRows, config, all
     setRows(prev => prev.map(r => (ids.includes(r.id) ? { ...r, [config.statusField]: value } : r)))
   }
 
-  async function handleBulkTag(add: boolean) {
-    if (!bulkTagId) return
-    const tagId = Number(bulkTagId)
+  async function handleBulkUnk(unk: boolean) {
     const ids = Array.from(selected)
-    await bulkSetTagAction(collection, ids, tagId, add)
-    setRows(prev => prev.map(r => {
-      if (!ids.includes(r.id)) return r
-      const current = r.tagIds ?? []
-      const nextIds = add ? Array.from(new Set([...current, tagId])) : current.filter(t => t !== tagId)
-      const nextTags = add
-        ? [...(r.tags ?? []), allTags.find(t => t.id === tagId)].filter((t): t is { id: number; name: string } => !!t)
-        : (r.tags ?? []).filter(t => t.id !== tagId)
-      return { ...r, tagIds: nextIds, tags: nextTags }
-    }))
+    await bulkSetFieldAction(collection, ids, 'unk', unk)
+    setRows(prev => prev.map(r => (ids.includes(r.id) ? { ...r, unk } : r)))
   }
 
   async function handleBulkDelete() {
@@ -115,7 +99,7 @@ export function CollectionTableView({ collection, rows: initialRows, config, all
       : '')
   }
 
-  const columns = ['code', 'name', config.statusField, 'tags', ...config.keyFields.map(f => f.name)]
+  const columns = ['code', 'name', config.statusField, 'unk', ...config.keyFields.map(f => f.name)]
 
   return (
     <div className="space-y-2">
@@ -138,12 +122,8 @@ export function CollectionTableView({ collection, rows: initialRows, config, all
               <option value="" disabled>Set status...</option>
               {config.statusOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-            <select value={bulkTagId} onChange={(e) => setBulkTagId(e.target.value)} className="rounded border bg-background px-1.5 py-1">
-              <option value="">Choose a tag...</option>
-              {allTags.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-            <button type="button" onClick={() => handleBulkTag(true)} disabled={!bulkTagId} className="rounded border px-2 py-1 hover:bg-accent disabled:opacity-50">+ Tag</button>
-            <button type="button" onClick={() => handleBulkTag(false)} disabled={!bulkTagId} className="rounded border px-2 py-1 hover:bg-accent disabled:opacity-50">- Tag</button>
+            <button type="button" onClick={() => handleBulkUnk(true)} className="rounded border px-2 py-1 hover:bg-accent">Mark UNK</button>
+            <button type="button" onClick={() => handleBulkUnk(false)} className="rounded border px-2 py-1 hover:bg-accent">Clear UNK</button>
             <div className="ml-auto flex items-center gap-1">
               {confirmingDelete ? (
                 <>
@@ -170,7 +150,7 @@ export function CollectionTableView({ collection, rows: initialRows, config, all
               </th>
               {columns.map(col => (
                 <th key={col} className="cursor-pointer select-none p-2 text-xs font-semibold text-muted-foreground" onClick={() => toggleSort(col)}>
-                  {col === config.statusField ? 'Status' : col === 'tags' ? 'Tags' : (config.keyFields.find(f => f.name === col)?.label ?? col[0].toUpperCase() + col.slice(1))}
+                  {col === config.statusField ? 'Status' : col === 'unk' ? 'UNK' : (config.keyFields.find(f => f.name === col)?.label ?? col[0].toUpperCase() + col.slice(1))}
                   {sortKey === col && (sortDir === 'asc' ? ' ↑' : ' ↓')}
                 </th>
               ))}
@@ -192,16 +172,14 @@ export function CollectionTableView({ collection, rows: initialRows, config, all
                 <td className="p-2">
                   <EditableField collection={collection} docId={row.id} fieldName={config.statusField} value={row[config.statusField] as string} kind="select" options={config.statusOptions} />
                 </td>
-                <td className="min-w-[160px] p-2">
-                  <MultiSelect
-                    options={tagOptions}
-                    selected={(row.tagIds ?? []).map(String)}
-                    onChange={async (values) => {
-                      const tagIds = values.map(Number)
-                      await updateTagsAction(collection, row.id, tagIds)
-                      setRows(prev => prev.map(r => r.id === row.id ? { ...r, tagIds, tags: allTags.filter(t => tagIds.includes(t.id)) } : r))
-                    }}
-                    placeholder="No tags"
+                <td className="p-2">
+                  <EditableField
+                    collection={collection}
+                    docId={row.id}
+                    fieldName="unk"
+                    value={row.unk ?? false}
+                    kind="checkbox"
+                    onSaved={(newValue) => setRows(prev => prev.map(r => r.id === row.id ? { ...r, unk: Boolean(newValue) } : r))}
                   />
                 </td>
                 {config.keyFields.map(f => (

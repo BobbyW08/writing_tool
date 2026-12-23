@@ -22,8 +22,6 @@ const WORLD_TABLE_MAP: Record<string, AnyTable> = {
   languages: schema.languages as unknown as AnyTable,
   lore: schema.lore as unknown as AnyTable,
   eras: schema.eras as unknown as AnyTable,
-  boards: schema.boards as unknown as AnyTable,
-  tables: schema.tables as unknown as AnyTable,
   compilations: schema.compilations as unknown as AnyTable,
   beats: schema.beats as unknown as AnyTable,
   arcs: schema.arcs as unknown as AnyTable,
@@ -323,16 +321,6 @@ async function extractTextLinks(
           if (!fieldNameOf.has(code)) fieldNameOf.set(code, `details.${d.label}`)
         }
       }
-    } else if (spec.kind === 'rows') {
-      const rows = (record.rows ?? []) as Record<string, unknown>[]
-      for (const row of rows) {
-        for (const [key, value] of Object.entries(row)) {
-          if (typeof value !== 'string' || !value) continue
-          for (const code of extractCodes(value)) {
-            if (!fieldNameOf.has(code)) fieldNameOf.set(code, `rows.${key}`)
-          }
-        }
-      }
     }
   }
 
@@ -394,7 +382,6 @@ async function writeOwnedLinks(ownerCode: string, pending: PendingLink[]): Promi
 // the field maps it mirrors, so the two can never drift apart.
 export function isLinkRelevantField(collection: string, field: string): boolean {
   if (field === 'parentId' || field === 'details') return true
-  if (collection === 'tables' && field === 'rows') return true
   if (SIMPLE_FIELD_LINKS[collection]?.some(s => s.idField === field)) return true
   if (ARRAY_FIELD_LINKS[collection]?.some(s => s.idsField === field)) return true
   if (TEXT_FIELDS[collection]?.some(s => s.kind === 'plain' && s.field === field)) return true

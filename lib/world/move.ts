@@ -8,18 +8,6 @@ import { assignNextCode, slugify } from '@/db/codes'
 import { ENTITY_PREFIXES } from '@/lib/codes'
 import { syncLinksForCode, syncLinksForRecord, removeRecordLinks } from '@/lib/graph/sync'
 
-// A local copy, not an import from lib/world/queries.ts: that module starts with `import
-// 'server-only'`, which throws when loaded outside Next's own bundler (e.g. a plain tsx script
-// calling moveEntry directly). lib/ai/context.ts keeps its own copy for the same reason.
-const UNK_TAG_ID_CACHE: { id: number | null } = { id: null }
-async function getUnkTagId(): Promise<number | null> {
-  if (UNK_TAG_ID_CACHE.id) return UNK_TAG_ID_CACHE.id
-  const rows = await appDb.select({ id: schema.tags.id }).from(schema.tags)
-    .where(eq(schema.tags.name, 'UNK')).limit(1)
-  if (rows[0]) UNK_TAG_ID_CACHE.id = rows[0].id
-  return UNK_TAG_ID_CACHE.id
-}
-
 type AnyTable = typeof schema.characters
 type DetailRow = { label: string; value: string; inInfobox: boolean; id?: string }
 
@@ -88,18 +76,9 @@ async function blockers(collection: string, id: number): Promise<string[]> {
 const swapCodes = (list: string[] | null | undefined, from: string, to: string) =>
   (list ?? []).map((c) => (c === from ? to : c))
 
-// Boards and compilations hold plain lists of codes. Repoint them so they name the new code
-// rather than relying on the old one resolving.
+// Compilations hold a plain list of codes. Repoint it so it names the new code rather than
+// relying on the old one resolving.
 async function repointCodeLists(oldCode: string, newCode: string): Promise<void> {
-  for (const b of await appDb.select({ id: schema.boards.id, rootCodes: schema.boards.rootCodes, nodePositions: schema.boards.nodePositions }).from(schema.boards)) {
-    const positions = (b.nodePositions ?? {}) as Record<string, unknown>
-    const hasRoot = (b.rootCodes ?? []).includes(oldCode)
-    const hasPos = oldCode in positions
-    if (!hasRoot && !hasPos) continue
-    const nextPositions = { ...positions }
-    if (hasPos) { nextPositions[newCode] = nextPositions[oldCode]; delete nextPositions[oldCode] }
-    await appDb.update(schema.boards).set({ rootCodes: swapCodes(b.rootCodes, oldCode, newCode), nodePositions: nextPositions as never, updatedAt: new Date() }).where(eq(schema.boards.id, b.id))
-  }
   for (const comp of await appDb.select({ id: schema.compilations.id, items: schema.compilations.items }).from(schema.compilations)) {
     if (!(comp.items ?? []).includes(oldCode)) continue
     await appDb.update(schema.compilations).set({ items: swapCodes(comp.items, oldCode, newCode), updatedAt: new Date() }).where(eq(schema.compilations.id, comp.id))
@@ -174,10 +153,9 @@ export async function moveEntry(
   }
   if (toCols.has('details')) insertValues.details = [...existingDetails, ...extras]
   if (toCols.has('reviewNote')) insertValues.reviewNote = `${prevNote}${noteParts.join(' ')}`
-  // Hard rule 13: a guessed field mapping is tagged UNK so it gets a second look.
-  if ((extras.length > 0 || dropped.length > 0) && toCols.has('tagIds')) {
-    const unk = await getUnkTagId()
-    if (unk) insertValues.tagIds = [...new Set([...((source.tagIds as number[] | null) ?? []), unk])]
+  // Hard rule 13: a guessed field mapping is flagged UNK so it gets a second look.
+  if ((extras.length > 0 || dropped.length > 0) && toCols.has('unk')) {
+    insertValues.unk = true
   }
 
   let newId: number

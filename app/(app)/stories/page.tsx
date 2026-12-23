@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getCollectionList, getRelationshipsByCode, getEventsForStory, getBeatsForStory, buildCodeMap, isUnk } from "@/lib/world/queries";
+import { getCollectionList, getRelationshipsByCode, getEventsForStory, getBeatsForStory, buildCodeMap } from "@/lib/world/queries";
 import { getWritingListByStory } from "@/lib/studio/queries";
 import { StoriesList } from "@/components/stories-list";
 import { StoriesTimelineRail } from "@/components/stories-timeline-rail";
@@ -15,7 +15,7 @@ type StoryRow = {
   endYear?: number | null;
   yearLabel?: string | null;
   floating?: boolean | null;
-  tagIds?: number[] | null;
+  unk?: boolean;
 };
 
 type RelRow = { fromCode: string; fromCollection: string; toCode: string; toCollection: string };
@@ -65,7 +65,7 @@ export default async function StoriesPage() {
       const prev = i > 0 ? sortedByTimeline[i - 1] : null;
       const next = i < sortedByTimeline.length - 1 ? sortedByTimeline[i + 1] : null;
 
-      return { story: s, writingList, timelineSnapshot, involved, prev, next, unk: isUnk(s.tagIds ?? null) };
+      return { story: s, writingList, timelineSnapshot, involved, prev, next, unk: s.unk ?? false };
     }),
   );
 

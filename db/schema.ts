@@ -21,7 +21,9 @@ function sharedCols() {
     status: text('status').notNull().default('in_development'),
     gapPrompt: text('gap_prompt'),
     reviewNote: text('review_note'),
-    tagIds: jsonb('tag_ids').$type<number[]>().default(sql`'[]'::jsonb`),
+    // Unverified: filled in by Claude or an import on a best guess (hard rule 13). Replaced the
+    // general tags table/tagIds array 2026-12-22 -- UNK was the only tag ever checked or shown.
+    unk: boolean('unk').default(false).notNull(),
     sourceDocId: text('source_doc_id'),
     legacyId: text('legacy_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -369,7 +371,7 @@ export const writing = pgTable('writing', {
   startYear: integer('start_year'),
   text: text('text'),
   plainText: text('plain_text'),
-  tagIds: jsonb('tag_ids').$type<number[]>().default(sql`'[]'::jsonb`),
+  unk: boolean('unk').default(false).notNull(),
   reviewNote: text('review_note'),
   sourceDocId: text('source_doc_id'),
   legacyId: text('legacy_id'),
@@ -413,7 +415,7 @@ export const relationships = pgTable('relationships', {
   // Relative timing for a `follows` relationship: how many years after `toCode` that `fromCode` occurs.
   offsetYears: integer('offset_years'),
   title: text('title'),
-  tagIds: jsonb('tag_ids').$type<number[]>().default(sql`'[]'::jsonb`),
+  unk: boolean('unk').default(false).notNull(),
   reviewNote: text('review_note'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -466,15 +468,6 @@ export const codeHistory = pgTable('code_history', {
 ])
 
 // ─── Tags ─────────────────────────────────────────────────────────────────────
-
-export const tags = pgTable('tags', {
-  id: serial('id').primaryKey(),
-  code: text('code').unique().notNull(),
-  name: text('name').unique().notNull(),
-  description: text('description'),
-  builtIn: boolean('built_in').default(false).notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-})
 
 // ─── Media ────────────────────────────────────────────────────────────────────
 
@@ -578,45 +571,9 @@ export const continuityConfirmations = pgTable('continuity_confirmations', {
   index('continuity_confirmations_writing_idx').on(t.writingId),
 ])
 
-// A board never creates edges in the link index — it only draws them (saved node maps, trees, the
-// story map, and whiteboards over the same canvas). See traveler-wiki-build-plan.md "boards".
-export const boards = pgTable('boards', {
-  ...worldSharedCols(),
-  kind: text('kind').notNull().default('node_map'), // node_map | content_tree | family_tree | causal_tree | story_map | whiteboard | story_canvas
-  rootCodes: jsonb('root_codes').$type<string[]>().default(sql`'[]'::jsonb`),
-  query: jsonb('query')
-    .$type<{ collections: string[]; relationshipTypes: string[]; sources: string[]; direction: 'out' | 'in' | 'both'; depth: number; yearFrom: number | null; yearTo: number | null }>()
-    .default(sql`'{"collections":[],"relationshipTypes":[],"sources":[],"direction":"both","depth":2,"yearFrom":null,"yearTo":null}'::jsonb`),
-  layoutMode: text('layout_mode').notNull().default('auto_tree'), // auto_tree | auto_force | manual
-  nodePositions: jsonb('node_positions')
-    .$type<Record<string, { x: number; y: number; collapsed?: boolean; pinned?: boolean }>>()
-    .default(sql`'{}'::jsonb`),
-  // Opaque JSON owned by the whiteboard library (tldraw's store snapshot). Only meaningful when kind = 'whiteboard'.
-  scene: jsonb('scene').$type<unknown>(),
-  viewport: jsonb('viewport').$type<{ x: number; y: number; zoom: number } | null>(),
-}, (t) => [
-  index('boards_code_idx').on(t.code),
-  index('boards_parent_idx').on(t.parentId),
-])
-
-// An interactive table (step W6) — a magic system's tiers, a ruler list, anything tabular. A cell
-// can hold an ID code, which renders as a link and is indexed as a text mention (see TEXT_FIELDS'
-// 'rows' kind in lib/graph/extract.ts) — never a separate relationship or join row.
-export const tables = pgTable('tables', {
-  ...worldSharedCols(),
-  columns: jsonb('columns')
-    .$type<{ key: string; label: string; type: 'text' | 'number' | 'date' | 'link' | 'tag'; width: number | null }[]>()
-    .default(sql`'[]'::jsonb`),
-  rows: jsonb('rows').$type<Record<string, string>[]>().default(sql`'[]'::jsonb`),
-}, (t) => [
-  index('tables_code_idx').on(t.code),
-  index('tables_parent_idx').on(t.parentId),
-])
-
 // An ordered set of events and entries, typed as age, chapter or custom (step Phase 7). `items`
-// is the ordered list of codes -- array order is the compile order, same spirit as `tables.rows`.
-// A compilation never creates link-index edges itself -- it only orders existing records, same as
-// a board only draws them (see traveler-wiki-build-plan.md "boards").
+// is the ordered list of codes -- array order is the compile order. A compilation never creates
+// link-index edges itself -- it only orders existing records.
 export const compilations = pgTable('compilations', {
   ...worldSharedCols(),
   kind: text('kind').notNull().default('custom'), // age | chapter | custom

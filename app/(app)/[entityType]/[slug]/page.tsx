@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { movedTo } from "@/lib/codes-history";
-import { getEntryByCode, getEntryBySlug, getSubItems, getRelationshipsByCode, getEventsInvolving, getErasList, buildCodeMap, isUnk } from "@/lib/world/queries";
+import { getEntryByCode, getEntryBySlug, getSubItems, getRelationshipsByCode, getEventsInvolving, getErasList, buildCodeMap } from "@/lib/world/queries";
 import { getMotifEvents } from "@/lib/arcs/queries";
 import { EntryTimelineTab, type EntryTimelineItem, type EntryTimelineEra } from "@/components/entry-timeline-tab";
 import { StatusBadge } from "@/components/status-badge";
@@ -39,7 +39,6 @@ const WORLD_COLLECTIONS: Record<string, string> = {
 
 const CODE_RE = /^[CLEIFURGK]\d{1,6}$/i;
 
-type ResolvedTag = { id: number; code: string; name: string };
 type EntryDoc = {
   id: number;
   code: string;
@@ -55,8 +54,7 @@ type EntryDoc = {
   kind?: string | null;
   itemType?: string | null;
   body?: string | null;
-  tagIds?: number[] | null;
-  tags?: ResolvedTag[] | null;
+  unk?: boolean;
   reviewNote?: string | null;
   parentId?: number | null;
   parent?: { id: number; code: string; name: string } | null;
@@ -130,7 +128,7 @@ export default async function EntityReadPage({
   const gaps = (interviewGaps ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const allTexts = [doc.summary, doc.gapPrompt, ...(doc.details?.map(d => d.value) ?? [])];
   const codeMap = await buildCodeMap(allTexts);
-  const unkTagged = isUnk(doc.tagIds ?? null);
+  const unkTagged = doc.unk ?? false;
   const parentEntry = doc.parent ?? null;
 
   // The archetype/kind/category field gets its own "Change archetype" header action (item 4)

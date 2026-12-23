@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getEventsList, getErasList, getConvergenceCandidates, getTimelineSettings, getEntryByCode, getEventsInvolving, getEventsForStory, getStoriesForTimeline, getStoriesList, isUnk } from "@/lib/world/queries";
+import { getEventsList, getErasList, getConvergenceCandidates, getTimelineSettings, getEntryByCode, getEventsInvolving, getEventsForStory, getStoriesForTimeline, getStoriesList } from "@/lib/world/queries";
 import { getArcEvents, getThemeEvents } from "@/lib/arcs/queries";
 import { PREFIX_TO_SLUG } from "@/lib/codes";
 import { TimelineView } from "@/components/timeline-view";
@@ -97,11 +97,11 @@ export default async function TimelinePage({
 
   type BoardStoryDoc = {
     id: number; code?: string | null; name: string; stage?: string | null; era?: string | null;
-    floating?: boolean | null; startYear?: number | null; endYear?: number | null; tagIds?: number[] | null;
+    floating?: boolean | null; startYear?: number | null; endYear?: number | null; unk?: boolean;
   };
   const boardStories: BoardStory[] = (boardStoryDocs as BoardStoryDoc[]).map(s => ({
     id: s.id, code: s.code, name: s.name, stage: s.stage, era: s.era, floating: s.floating,
-    startYear: s.startYear, endYear: s.endYear, unk: isUnk(s.tagIds ?? null),
+    startYear: s.startYear, endYear: s.endYear, unk: s.unk ?? false,
   }));
 
   return (

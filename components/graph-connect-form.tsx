@@ -6,8 +6,7 @@ import { RELATIONSHIP_TYPES } from '@/lib/relationshipTypes'
 
 // Step U5: drag-from-node-to-node in the node map or relationship view ends here instead of
 // silently creating a relationship with a guessed type -- the user picks one, matching the
-// codebase's no-window.prompt convention for inline creation (see DeleteRecordButton,
-// CollectionBoardView's "+").
+// codebase's no-window.prompt convention for inline creation (see DeleteRecordButton).
 export function GraphConnectForm({
   fromCode, toCode, onClose, onCreated,
 }: { fromCode: string; toCode: string; onClose: () => void; onCreated: () => void }) {

@@ -63,46 +63,14 @@ export default async function StoryBuilderActionsPage({ params }: { params: Prom
         {yearRange && <span className="text-sm text-muted-foreground">{yearRange}</span>}
       </div>
 
-      <div className="text-lg font-semibold">What do you want to do?</div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Link
-          href={activeWritingCode ? `/write/${activeWritingCode}` : "/write"}
-          className="flex min-h-[170px] flex-col gap-2 rounded-xl border border-blue-600 bg-blue-600 p-5 text-white hover:bg-blue-500"
-        >
-          <span className="text-xl font-bold">Write it myself</span>
-          <span className="text-sm text-blue-100">A blank page that saves as you type. Type a name and press Tab to link it.</span>
-          <span className="mt-auto text-xs text-blue-100">Opens: the writing studio, on this story</span>
-        </Link>
-
-        <Link
-          href={`/story-builder/${storyCode}/canvas`}
-          className="flex min-h-[170px] flex-col gap-2 rounded-xl border bg-card p-5 hover:bg-accent/40"
-        >
-          <span className="text-xl font-bold">Use the Story Builder</span>
-          <span className="text-sm text-muted-foreground">
-            Lay this story out with its characters, places and years. Select a beat to get ideas for what happens next.
-          </span>
-          <span className="mt-auto text-xs text-muted-foreground">Opens: this story&apos;s own canvas</span>
-        </Link>
-
-        {stats.hasProse ? (
-          <Link
-            href={`/story-builder/${storyCode}/review`}
-            className="flex min-h-[170px] flex-col gap-2 rounded-xl border bg-card p-5 hover:bg-accent/40"
-          >
-            <span className="text-xl font-bold">Review what I have so far</span>
-            <span className="text-sm text-muted-foreground">Grammar, style and flow suggestions, and a fact check against your canon.</span>
-            <span className="mt-auto text-xs text-muted-foreground">{stats.wordCount.toLocaleString()} words written</span>
-          </Link>
-        ) : (
-          <div className="flex min-h-[170px] cursor-not-allowed flex-col gap-2 rounded-xl border border-dashed p-5 text-muted-foreground">
-            <span className="text-xl font-bold">Review what I have so far</span>
-            <span className="text-sm">Grammar, style and flow suggestions, and a fact check against your canon.</span>
-            <span className="mt-auto text-xs">Unavailable: no written prose yet. Notes and data do not count.</span>
-          </div>
-        )}
-      </div>
+      <Link
+        href={activeWritingCode ? `/write/${activeWritingCode}` : "/write"}
+        className="flex min-h-[170px] max-w-sm flex-col gap-2 rounded-xl border border-blue-600 bg-blue-600 p-5 text-white hover:bg-blue-500"
+      >
+        <span className="text-xl font-bold">Write it myself</span>
+        <span className="text-sm text-blue-100">A blank page that saves as you type. Type a name and press Tab to link it.</span>
+        <span className="mt-auto text-xs text-blue-100">Opens: the writing studio, on this story</span>
+      </Link>
 
       <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
         <span>Written: {stats.wordCount.toLocaleString()} words</span>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { movedTo } from "@/lib/codes-history";
-import { getStoryByCode, getRelationshipsByCode, getEventsForStory, getBeatsForStory, getErasList, buildCodeMap, isUnk } from "@/lib/world/queries";
+import { getStoryByCode, getRelationshipsByCode, getEventsForStory, getBeatsForStory, getErasList, buildCodeMap } from "@/lib/world/queries";
 import { getWritingListByStory, getWritingByCode, getStoryList } from "@/lib/studio/queries";
 import { getCheckSummary } from "@/lib/continuity/queries";
 import { createWriting } from "@/lib/studio/actions";
@@ -37,7 +37,7 @@ type StoryDoc = {
   beats?: { beat: string; id?: string | null }[] | null;
   gapPrompt?: string | null;
   details?: { label: string; value?: string | null; id?: string | null }[] | null;
-  tagIds?: number[] | null;
+  unk?: boolean;
   reviewNote?: string | null;
 };
 
@@ -87,7 +87,7 @@ export default async function StoryReadPage({ params }: { params: Promise<{ code
   const rels = storyCode ? await getRelationshipsByCode(storyCode) : { from: [], to: [] };
   const answers = sheetAnswers(doc.details);
   const codeMap = await buildCodeMap([doc.summary, doc.gapPrompt, ...(doc.beats?.map(b => b.beat) ?? []), ...Object.values(answers)]);
-  const unkTagged = isUnk(doc.tagIds ?? null);
+  const unkTagged = doc.unk ?? false;
 
   // Step U3: "keep writing" section. Opens the story's most recently edited writing record,
   // or starts a new draft snippet for it if none exists yet (get-or-create, idempotent once
